@@ -1,6 +1,5 @@
 interface Session {
   id: string;
-  location: string;
   createdAt: string;
   expiresAt: string;
   ipAddress: string;
@@ -8,6 +7,9 @@ interface Session {
   deviceType: string;
   isCurrent: boolean;
   lastUsedAt: string;
+  latitude: null | number;
+  location: null | string;
+  longitude: null | number;
 }
 
 export type { Session };

@@ -2,6 +2,7 @@ import { ReactNode } from 'react';
 import { cookies } from 'next/headers';
 
 import { cn } from '@/lib/utils';
+import { SessionLocationCapture } from '@/components/session-location-capture';
 import { LayoutControls } from './(dashboard)/_components/sidebar/layout-controls';
 import { CurrentUserStoreProvider } from '@/stores/current-user/current-user-provider';
 import { SidebarInset, SidebarTrigger, SidebarProvider } from '@/components/ui/sidebar';
@@ -13,6 +14,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
 
   return (
     <CurrentUserStoreProvider>
+      <SessionLocationCapture />
       <SidebarProvider defaultOpen={defaultOpen}>
         <AppSidebar />
         <SidebarInset

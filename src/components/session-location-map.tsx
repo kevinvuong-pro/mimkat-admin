@@ -1,0 +1,66 @@
+'use client';
+
+import { useState } from 'react';
+
+import { Session } from '@/types/session';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogTitle, DialogHeader, DialogContent } from '@/components/ui/dialog';
+
+function getOpenStreetMapEmbedUrl(latitude: number, longitude: number) {
+  const delta = 0.01;
+  const params = new URLSearchParams({
+    bbox: `${longitude - delta},${latitude - delta},${longitude + delta},${latitude + delta}`,
+    layer: 'mapnik',
+    marker: `${latitude},${longitude}`,
+  });
+
+  return `https://www.openstreetmap.org/export/embed.html?${params.toString()}`;
+}
+
+export function SessionLocationMap({ session }: { session: Session }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const { latitude, longitude } = session;
+  const hasCoordinates =
+    latitude !== null &&
+    longitude !== null &&
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude) &&
+    latitude >= -90 &&
+    latitude <= 90 &&
+    longitude >= -180 &&
+    longitude <= 180;
+
+  if (!hasCoordinates) {
+    return <span>Unknown</span>;
+  }
+
+  const location = session.location || 'Unknown';
+  const embedUrl = getOpenStreetMapEmbedUrl(latitude, longitude);
+
+  return (
+    <>
+      <Button
+        type="button"
+        variant="link"
+        className="h-auto p-0 text-left"
+        onClick={() => setIsOpen(true)}
+      >
+        {location}
+      </Button>
+      <Dialog open={isOpen} onOpenChange={setIsOpen}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>{location}</DialogTitle>
+          </DialogHeader>
+          <iframe
+            title={`Map showing ${location}`}
+            src={embedUrl}
+            className="h-[min(60vh,480px)] w-full rounded-md border"
+            loading="lazy"
+            referrerPolicy="no-referrer"
+          />
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

@@ -38,7 +38,7 @@ export function LoginForm() {
     if (accessToken && refreshToken) {
       setTokens(accessToken, refreshToken);
       window.history.replaceState(null, '', window.location.pathname);
-      window.location.href = '/default';
+      window.location.replace('/default');
     }
   }, []);
 
