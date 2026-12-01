@@ -34,8 +34,8 @@ export function SessionLocationMap({ session }: { session: Session }) {
     return <span>Unknown</span>;
   }
 
-  const location = session.location || 'Unknown';
   const embedUrl = getOpenStreetMapEmbedUrl(latitude, longitude);
+  const location = session.location || `${latitude}, ${longitude}`;
 
   return (
     <>
