@@ -18,7 +18,7 @@ export default function GoogleAuthCallbackPage() {
       return;
     }
 
-    setTokens(accessToken, refreshToken);
+    setTokens(accessToken, refreshToken, true);
     window.location.replace('/default');
   }, []);
 

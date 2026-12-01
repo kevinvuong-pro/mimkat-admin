@@ -36,7 +36,7 @@ export function LoginForm() {
     const refreshToken = params.get('refreshToken');
 
     if (accessToken && refreshToken) {
-      setTokens(accessToken, refreshToken);
+      setTokens(accessToken, refreshToken, true);
       window.history.replaceState(null, '', window.location.pathname);
       window.location.replace('/default');
     }
