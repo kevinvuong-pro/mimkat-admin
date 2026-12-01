@@ -180,25 +180,46 @@ const hasKnownInstalledPwa = (): boolean => {
   }
 };
 
+const clearKnownInstalledPwa = (): void => {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem('pwa-installed');
+  } catch {
+    // Ignore storage access errors.
+  }
+};
+
+const hasInstalledRelatedPwa = (apps: unknown): boolean =>
+  Array.isArray(apps) &&
+  apps.some(
+    (app) =>
+      typeof app === 'object' && app !== null && 'platform' in app && app.platform === 'webapp',
+  );
+
 const isPwaInstalled = async (): Promise<boolean> => {
   if (typeof window === 'undefined') return false;
   if (isStandalone()) return true;
-  if (hasKnownInstalledPwa()) return true;
 
-  if (typeof navigator !== 'undefined' && 'getInstalledRelatedApps' in navigator) {
-    try {
-      const apps = await (
-        navigator as Navigator & {
-          getInstalledRelatedApps?: () => Promise<unknown[]>;
-        }
-      ).getInstalledRelatedApps?.();
-      return Array.isArray(apps) && apps.length > 0;
-    } catch {
-      return false;
+  if (typeof navigator !== 'undefined') {
+    const getInstalledRelatedApps = (
+      navigator as Navigator & {
+        getInstalledRelatedApps?: () => Promise<unknown>;
+      }
+    ).getInstalledRelatedApps;
+
+    if (typeof getInstalledRelatedApps === 'function') {
+      try {
+        const apps = await getInstalledRelatedApps.call(navigator);
+        const installed = hasInstalledRelatedPwa(apps);
+        if (!installed) clearKnownInstalledPwa();
+        return installed;
+      } catch {
+        return hasKnownInstalledPwa();
+      }
     }
   }
 
-  return false;
+  return hasKnownInstalledPwa();
 };
 
 export {
@@ -211,5 +232,6 @@ export {
   isMobileBrowser,
   openInstalledApp,
   hasKnownInstalledPwa,
+  hasInstalledRelatedPwa,
   type BeforeInstallPromptEvent,
 };

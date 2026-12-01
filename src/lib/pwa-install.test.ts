@@ -1,6 +1,6 @@
 import { it, expect, describe } from 'vitest';
 
-import { isWebView, isMobileBrowser } from './pwa-install';
+import { isWebView, isMobileBrowser, hasInstalledRelatedPwa } from './pwa-install';
 
 describe('pwa environment detection', () => {
   it('detects mobile browsers', () => {
@@ -18,5 +18,12 @@ describe('pwa environment detection', () => {
         'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1',
       ),
     ).toBe(false);
+  });
+
+  it('detects an installed related PWA, not other related app types', () => {
+    expect(hasInstalledRelatedPwa([{ platform: 'webapp', id: 'https://example.com/' }])).toBe(true);
+    expect(hasInstalledRelatedPwa([{ platform: 'play', id: 'com.example.app' }])).toBe(false);
+    expect(hasInstalledRelatedPwa([])).toBe(false);
+    expect(hasInstalledRelatedPwa(null)).toBe(false);
   });
 });
