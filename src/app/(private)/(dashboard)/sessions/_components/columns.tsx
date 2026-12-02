@@ -28,6 +28,7 @@ import { formatDate } from '@/lib/formatters';
 import { Button } from '@/components/ui/button';
 import { logoutDevice } from '@/services/users';
 import { Checkbox } from '@/components/ui/checkbox';
+import { SessionLocationMap } from '@/components/session-location-map';
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header';
 
 const getDeviceIcon = (deviceType: string) => {
@@ -151,8 +152,8 @@ export const sessionsColumns: ColumnDef<Session>[] = [
   },
   {
     enableSorting: false,
-    accessorKey: 'location',
-    cell: ({ row }) => <span>{row.original.location}</span>,
+    id: 'location',
+    cell: ({ row }) => <SessionLocationMap session={row.original} />,
     header: ({ column }) => <DataTableColumnHeader column={column} title="Location" />,
   },
   // {

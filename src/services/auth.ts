@@ -16,7 +16,7 @@ const login = async (data: LoginRequest) => {
     const endpoint = '/auth/login';
 
     const response: LoginResponse = await apiClient.post(endpoint, data);
-    setTokens(response.data.accessToken, response.data.refreshToken);
+    setTokens(response.data.accessToken, response.data.refreshToken, true);
 
     return response.data;
   } catch (error) {
