@@ -125,6 +125,7 @@ export const sessionsColumns: ColumnDef<Session>[] = [
   {
     enableHiding: false,
     enableSorting: false,
+    meta: { title: 'Device' },
     accessorKey: 'deviceName',
     header: ({ column }) => <DataTableColumnHeader column={column} title="Device" />,
     cell: ({ row }) => (
@@ -136,6 +137,7 @@ export const sessionsColumns: ColumnDef<Session>[] = [
   },
   {
     enableSorting: false,
+    meta: { title: 'Type' },
     accessorKey: 'deviceType',
     header: ({ column }) => <DataTableColumnHeader column={column} title="Type" />,
     cell: ({ row }) => (
@@ -147,12 +149,14 @@ export const sessionsColumns: ColumnDef<Session>[] = [
   {
     enableSorting: false,
     accessorKey: 'ipAddress',
+    meta: { title: 'IP Address' },
     header: ({ column }) => <DataTableColumnHeader column={column} title="IP Address" />,
     cell: ({ row }) => <span className="font-mono text-sm">{row.original.ipAddress}</span>,
   },
   {
-    enableSorting: false,
     id: 'location',
+    enableSorting: false,
+    meta: { title: 'Location' },
     cell: ({ row }) => <SessionLocationMap session={row.original} />,
     header: ({ column }) => <DataTableColumnHeader column={column} title="Location" />,
   },
@@ -174,6 +178,7 @@ export const sessionsColumns: ColumnDef<Session>[] = [
   {
     enableSorting: false,
     accessorKey: 'createdAt',
+    meta: { title: 'Created' },
     header: ({ column }) => <DataTableColumnHeader column={column} title="Created" />,
     cell: ({ row }) => (
       <span className="text-muted-foreground">
@@ -186,10 +191,11 @@ export const sessionsColumns: ColumnDef<Session>[] = [
   },
   {
     accessorKey: 'isCurrent',
+    meta: { title: 'Status' },
     header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
     cell: ({ row }) =>
       row.original.isCurrent ? (
-        <Badge variant="default">Current Session</Badge>
+        <Badge variant="default">Current</Badge>
       ) : (
         <Badge variant="outline">Active</Badge>
       ),

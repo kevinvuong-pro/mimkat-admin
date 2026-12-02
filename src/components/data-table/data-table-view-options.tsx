@@ -21,7 +21,7 @@ export function DataTableViewOptions<TData>({ table }: DataTableViewOptionsProps
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="ml-auto hidden h-8 lg:flex">
+        <Button variant="outline" size="sm" className="ml-auto flex h-8">
           <Settings2 />
           View
         </Button>
@@ -31,8 +31,10 @@ export function DataTableViewOptions<TData>({ table }: DataTableViewOptionsProps
         <DropdownMenuSeparator />
         {table
           .getAllColumns()
-          .filter((column) => typeof column.accessorFn !== 'undefined' && column.getCanHide())
+          .filter((column) => column.getCanHide())
           .map((column) => {
+            const meta = column.columnDef.meta as { title?: string } | undefined;
+
             return (
               <DropdownMenuCheckboxItem
                 key={column.id}
@@ -40,7 +42,7 @@ export function DataTableViewOptions<TData>({ table }: DataTableViewOptionsProps
                 checked={column.getIsVisible()}
                 onCheckedChange={(value) => column.toggleVisibility(!!value)}
               >
-                {column.id}
+                {meta?.title ?? column.id}
               </DropdownMenuCheckboxItem>
             );
           })}

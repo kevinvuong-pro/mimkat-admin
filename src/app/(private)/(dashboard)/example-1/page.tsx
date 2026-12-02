@@ -1,15 +1,14 @@
-import { TableCards } from './_components/table-cards';
-import { InsightCards } from './_components/insight-cards';
-import { OverviewCards } from './_components/overview-cards';
-import { OperationalCards } from './_components/operational-cards';
+import data from './_components/data.json';
+import { DataTable } from './_components/data-table';
+import { SectionCards } from './_components/section-cards';
+import { ChartAreaInteractive } from './_components/chart-area-interactive';
 
 export default function Page() {
   return (
-    <div className="flex flex-col gap-4 md:gap-6">
-      <OverviewCards />
-      <InsightCards />
-      <OperationalCards />
-      <TableCards />
+    <div className="@container/main flex flex-col gap-4 md:gap-6">
+      <SectionCards />
+      <ChartAreaInteractive />
+      <DataTable data={data} />
     </div>
   );
 }

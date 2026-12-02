@@ -303,6 +303,9 @@ export default function ProfilePage() {
               </Avatar>
               <div className="flex-1">
                 <p className="font-medium">{currentUser?.fullName || 'Your profile photo'}</p>
+                {currentUser?.username && (
+                  <p className="text-muted-foreground truncate text-sm">@{currentUser.username}</p>
+                )}
               </div>
               <input
                 ref={avatarInputRef}

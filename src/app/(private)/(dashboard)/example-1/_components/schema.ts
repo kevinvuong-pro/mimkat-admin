@@ -1,10 +1,11 @@
-import z from 'zod';
+import { z } from 'zod';
 
-export const recentLeadSchema = z.object({
-  id: z.string(),
-  name: z.string(),
+export const sectionSchema = z.object({
+  id: z.number(),
+  type: z.string(),
+  limit: z.string(),
+  header: z.string(),
   status: z.string(),
-  source: z.string(),
-  company: z.string(),
-  lastActivity: z.string(),
+  target: z.string(),
+  reviewer: z.string(),
 });

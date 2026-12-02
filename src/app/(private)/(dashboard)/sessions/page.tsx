@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { Download } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import type { PaginationState } from '@tanstack/react-table';
 
@@ -13,7 +12,6 @@ import {
   CardContent,
   CardDescription,
 } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { getSessions } from '@/services/sessions';
 import { Skeleton } from '@/components/ui/skeleton';
 import { sessionsColumns } from './_components/columns';
@@ -54,10 +52,6 @@ export default function SessionsPage() {
           <CardAction>
             <div className="flex items-center gap-2">
               <DataTableViewOptions table={table} />
-              <Button variant="outline" size="sm">
-                <Download />
-                <span className="hidden lg:inline">Export</span>
-              </Button>
             </div>
           </CardAction>
         </CardHeader>
