@@ -52,9 +52,14 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   icon: LayoutDashboard,
                 },
                 {
-                  url: '/crm',
-                  title: 'CRM',
                   icon: ChartBar,
+                  url: '/example-1',
+                  title: 'Example 1',
+                },
+                {
+                  icon: ChartBar,
+                  url: '/example-2',
+                  title: 'Example 2',
                 },
               ],
             },
