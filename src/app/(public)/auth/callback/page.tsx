@@ -19,7 +19,7 @@ export default function GoogleAuthCallbackPage() {
     }
 
     setTokens(accessToken, refreshToken, true);
-    window.location.replace('/default');
+    window.location.replace('/home');
   }, []);
 
   return null;

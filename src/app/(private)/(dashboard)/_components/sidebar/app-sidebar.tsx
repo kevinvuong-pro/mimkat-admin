@@ -31,7 +31,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild>
-              <Link prefetch={false} href="/default">
+              <Link prefetch={false} href="/home">
                 <Command />
                 <span className="text-base font-semibold">Mimkat Admin</span>
               </Link>
@@ -47,8 +47,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               label: 'Dashboards',
               items: [
                 {
-                  url: '/default',
-                  title: 'Default',
+                  url: '/home',
+                  title: 'Home',
                   icon: LayoutDashboard,
                 },
                 {

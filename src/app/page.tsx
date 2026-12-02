@@ -60,7 +60,7 @@ export default function Home() {
                 </Link>
               ) : (
                 <Link
-                  href="/default"
+                  href="/home"
                   className="rounded-full border border-white/20 px-6 py-3 font-semibold transition hover:border-white/50 hover:bg-white/10"
                 >
                   Xem dashboard
