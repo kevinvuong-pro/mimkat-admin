@@ -24,11 +24,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
-import { formatDate } from '@/lib/formatters';
 import { Button } from '@/components/ui/button';
 import { logoutDevice } from '@/services/users';
 import { Checkbox } from '@/components/ui/checkbox';
-import { SessionLocationMap } from '@/components/session-location-map';
+import { formatDate } from '@/lib/formatting/formatters';
+import { SessionLocationMap } from '@/components/session-location/session-location-map';
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header';
 
 const getDeviceIcon = (deviceType: string) => {

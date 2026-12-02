@@ -6,8 +6,13 @@ import {
   redirectToLogin,
   isRefreshEndpoint,
 } from './api-client-helpers';
-import { getDeviceHeaders } from './device-info';
-import { setTokens, clearTokens, getAccessToken, getRefreshToken } from './auth-token-storage';
+import { getDeviceHeaders } from '../device/device-info';
+import {
+  setTokens,
+  clearTokens,
+  getAccessToken,
+  getRefreshToken,
+} from '../auth/auth-token-storage';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 

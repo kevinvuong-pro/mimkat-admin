@@ -2,7 +2,7 @@
 
 import { useLayoutEffect } from 'react';
 
-import { setTokens } from '@/lib/auth-token-storage';
+import { setTokens } from '@/lib/auth/auth-token-storage';
 
 export default function GoogleAuthCallbackPage() {
   useLayoutEffect(() => {

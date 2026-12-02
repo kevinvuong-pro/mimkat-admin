@@ -1,7 +1,7 @@
 'use client';
 
-import { setClientCookie } from '../cookie.client';
-import { setLocalStorageValue } from '../local-storage.client';
+import { setClientCookie } from '../storage/cookie.client';
+import { setLocalStorageValue } from '../storage/local-storage.client';
 import { PreferenceKey, PREFERENCE_PERSISTENCE } from './preferences-config';
 
 export async function persistPreference(key: PreferenceKey, value: string) {

@@ -13,7 +13,7 @@ import {
   isMobileBrowser,
   openInstalledApp,
   type BeforeInstallPromptEvent,
-} from '@/lib/pwa-install';
+} from '@/lib/pwa/pwa-install';
 import { Button } from '@/components/ui/button';
 
 type ManagerState = 'ios' | 'hidden' | 'browser' | 'install' | 'installed';

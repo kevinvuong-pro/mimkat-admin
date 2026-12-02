@@ -3,7 +3,7 @@
 import { toast } from 'sonner';
 import { useRef, useEffect } from 'react';
 
-import { collectSessionLocationAfterLogin } from '@/lib/session-location';
+import { collectSessionLocationAfterLogin } from '@/lib/sessions/session-location';
 
 export function SessionLocationCapture() {
   const started = useRef(false);

@@ -26,7 +26,7 @@ import {
 } from '@/components/ui/chart';
 import { useI18n } from '@/context/i18n';
 import { Button } from '@/components/ui/button';
-import { formatNumber } from '@/lib/formatters';
+import { formatNumber } from '@/lib/formatting/formatters';
 import { Card, CardTitle, CardHeader, CardFooter, CardContent } from '@/components/ui/card';
 
 export function InsightCards() {

@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import Image from 'next/image';
 
-import { getAccessToken } from '@/lib/auth-token-storage';
-import { PwaInstallManager } from '@/components/pwa-install-manager';
+import { getAccessToken } from '@/lib/auth/auth-token-storage';
+import { PwaInstallManager } from '@/components/pwa/pwa-install-manager';
 
 const features = [
   ['Quản lý tập trung', 'Theo dõi người dùng, phiên đăng nhập và dữ liệu vận hành tại một nơi.'],

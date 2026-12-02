@@ -6,13 +6,22 @@ interface GetSessionsRequest {
   limit?: number;
 }
 
+interface UpdateCurrentSessionLocationRequest {
+  latitude: number;
+  longitude: number;
+}
+
 // Responses
 interface GetSessionsResponse extends SuccessResponse<PaginatedData<Session>> {}
+
+interface UpdateCurrentSessionLocationResponse extends SuccessResponse<null> {}
 
 export type {
   // Requests
   GetSessionsRequest,
+  UpdateCurrentSessionLocationRequest,
 
   // Responses
   GetSessionsResponse,
+  UpdateCurrentSessionLocationResponse,
 };

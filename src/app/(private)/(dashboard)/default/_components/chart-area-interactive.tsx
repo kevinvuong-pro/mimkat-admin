@@ -26,7 +26,7 @@ import {
 } from '@/components/ui/select';
 import { useI18n } from '@/context/i18n';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { formatShortDate } from '@/lib/formatters';
+import { formatShortDate } from '@/lib/formatting/formatters';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 
 export const description = 'An interactive area chart';

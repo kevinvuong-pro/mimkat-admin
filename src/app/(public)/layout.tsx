@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
-import { getAccessToken } from '@/lib/auth-token-storage';
+import { getAccessToken } from '@/lib/auth/auth-token-storage';
 
 export default function PublicLayout({
   children,

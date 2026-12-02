@@ -2,11 +2,11 @@ import { ReactNode } from 'react';
 import { cookies } from 'next/headers';
 
 import { cn } from '@/lib/utils';
-import { SessionLocationCapture } from '@/components/session-location-capture';
 import { LayoutControls } from './(dashboard)/_components/sidebar/layout-controls';
 import { CurrentUserStoreProvider } from '@/stores/current-user/current-user-provider';
 import { SidebarInset, SidebarTrigger, SidebarProvider } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/app/(private)/(dashboard)/_components/sidebar/app-sidebar';
+import { SessionLocationCapture } from '@/components/session-location/session-location-capture';
 
 export default async function Layout({ children }: Readonly<{ children: ReactNode }>) {
   const cookieStore = await cookies();

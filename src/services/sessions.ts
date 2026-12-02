@@ -1,6 +1,11 @@
-import { apiClient } from '@/lib/api-client';
-import { handleApiError } from '@/lib/error-handler';
-import { GetSessionsRequest, GetSessionsResponse } from '@/types';
+import {
+  GetSessionsRequest,
+  GetSessionsResponse,
+  UpdateCurrentSessionLocationRequest,
+  UpdateCurrentSessionLocationResponse,
+} from '@/types';
+import { apiClient } from '@/lib/api/api-client';
+import { handleApiError } from '@/lib/api/error-handler';
 
 const getSessions = async (params: GetSessionsRequest) => {
   try {
@@ -14,4 +19,16 @@ const getSessions = async (params: GetSessionsRequest) => {
   }
 };
 
-export { getSessions };
+const updateCurrentSessionLocation = async (data: UpdateCurrentSessionLocationRequest) => {
+  try {
+    const endpoint = '/users/sessions/current/location';
+
+    const response: UpdateCurrentSessionLocationResponse = await apiClient.put(endpoint, data);
+
+    return response.data;
+  } catch (error) {
+    throw handleApiError(error);
+  }
+};
+
+export { getSessions, updateCurrentSessionLocation };

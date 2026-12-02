@@ -1,6 +1,6 @@
-import { apiClient } from '@/lib/api-client';
+import { apiClient } from '@/lib/api/api-client';
 import { CurrentUser, GetMeResponse } from '@/types';
-import { handleApiError } from '@/lib/error-handler';
+import { handleApiError } from '@/lib/api/error-handler';
 
 const getMe = async (): Promise<CurrentUser> => {
   try {

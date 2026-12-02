@@ -1,6 +1,8 @@
-import { apiClient } from '@/lib/api-client';
-import { handleApiError } from '@/lib/error-handler';
-import { hasCapturedSessionLocation, markSessionLocationCaptured } from '@/lib/auth-token-storage';
+import {
+  hasCapturedSessionLocation,
+  markSessionLocationCaptured,
+} from '@/lib/auth/auth-token-storage';
+import { updateCurrentSessionLocation } from '@/services/sessions';
 
 export const collectSessionLocationAfterLogin = async (): Promise<void> => {
   if (typeof window === 'undefined' || hasCapturedSessionLocation() || !navigator.geolocation)
@@ -16,13 +18,9 @@ export const collectSessionLocationAfterLogin = async (): Promise<void> => {
 
   if (!position) return;
 
-  try {
-    await apiClient.put('/users/sessions/current/location', {
-      latitude: position.coords.latitude,
-      longitude: position.coords.longitude,
-    });
-    markSessionLocationCaptured();
-  } catch (error) {
-    throw handleApiError(error);
-  }
+  await updateCurrentSessionLocation({
+    latitude: position.coords.latitude,
+    longitude: position.coords.longitude,
+  });
+  markSessionLocationCaptured();
 };

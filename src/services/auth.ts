@@ -7,9 +7,9 @@ import {
   VerifyEmailRequest,
   VerifyEmailResponse,
 } from '@/types';
-import { apiClient } from '@/lib/api-client';
-import { handleApiError } from '@/lib/error-handler';
-import { setTokens, clearTokens, getRefreshToken } from '@/lib/auth-token-storage';
+import { apiClient } from '@/lib/api/api-client';
+import { handleApiError } from '@/lib/api/error-handler';
+import { setTokens, clearTokens, getRefreshToken } from '@/lib/auth/auth-token-storage';
 
 const login = async (data: LoginRequest) => {
   try {

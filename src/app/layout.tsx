@@ -7,7 +7,7 @@ import { fontVars } from '@/lib/fonts/registry';
 import { Toaster } from '@/components/ui/sonner';
 import { ThemeBootScript } from '@/scripts/theme-boot';
 import { QueryProvider } from '@/providers/query-provider';
-import { PwaServiceWorker } from '@/components/pwa-service-worker';
+import { PwaServiceWorker } from '@/components/pwa/pwa-service-worker';
 import { PREFERENCE_DEFAULTS } from '@/lib/preferences/preferences-config';
 import { PreferencesStoreProvider } from '@/stores/preferences/preferences-provider';
 

@@ -19,7 +19,7 @@ import { login } from '@/services/auth';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useSearchParams } from 'next/navigation';
-import { setTokens } from '@/lib/auth-token-storage';
+import { setTokens } from '@/lib/auth/auth-token-storage';
 
 const FormSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email address.' }),
