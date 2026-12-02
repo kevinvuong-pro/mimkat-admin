@@ -112,8 +112,9 @@ The admin consumes the API's stable error response contract:
 optional `errors` array for validation failures. Stack traces and internal
 server details are not part of client-facing responses.
 
-Dates and numbers are formatted through `src/lib/formatters.ts` according to
-the active English or Vietnamese locale.
+Dates and numbers are formatted through
+`src/lib/formatting/formatters.ts` according to the active English or Vietnamese
+locale.
 
 ## License
 
