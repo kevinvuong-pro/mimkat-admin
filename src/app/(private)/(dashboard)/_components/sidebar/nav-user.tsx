@@ -16,7 +16,6 @@ import {
   DropdownMenu,
   DropdownMenuItem,
   DropdownMenuGroup,
-  DropdownMenuLabel,
   DropdownMenuContent,
   DropdownMenuTrigger,
   DropdownMenuSeparator,
@@ -65,8 +64,11 @@ export function NavUser() {
             align="end"
             sideOffset={4}
           >
-            <DropdownMenuLabel className="p-0 font-normal">
-              <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
+            <DropdownMenuItem asChild className="cursor-pointer p-0 font-normal">
+              <Link
+                href="/profile"
+                className="hover:bg-accent focus:bg-accent flex items-center gap-2 px-1 py-1.5 text-left text-sm outline-none"
+              >
                 <Avatar className="h-8 w-8 rounded-lg">
                   <AvatarImage
                     src={currentUser?.avatar || '/images/default-avatar.png'}
@@ -80,12 +82,12 @@ export function NavUser() {
                     {currentUser?.email}
                   </span>
                 </div>
-              </div>
-            </DropdownMenuLabel>
+              </Link>
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
               <DropdownMenuItem asChild>
-                <Link href="/sessions">
+                <Link href="/sessions" className="cursor-pointer">
                   <Monitor />
                   Sessions
                 </Link>
