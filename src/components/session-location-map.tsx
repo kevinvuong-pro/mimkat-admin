@@ -2,9 +2,15 @@
 
 import { useState } from 'react';
 
+import {
+  Dialog,
+  DialogTitle,
+  DialogHeader,
+  DialogContent,
+  DialogDescription,
+} from '@/components/ui/dialog';
 import { Session } from '@/types/session';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogTitle, DialogHeader, DialogContent } from '@/components/ui/dialog';
 
 function getOpenStreetMapEmbedUrl(latitude: number, longitude: number) {
   const delta = 0.01;
@@ -51,6 +57,7 @@ export function SessionLocationMap({ session }: { session: Session }) {
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle>{location}</DialogTitle>
+            <DialogDescription>{`${latitude}, ${longitude}`}</DialogDescription>
           </DialogHeader>
           <iframe
             title={`Map showing ${location}`}
