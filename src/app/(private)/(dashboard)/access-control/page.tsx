@@ -24,6 +24,16 @@ import {
   listPermissions,
   deletePermission,
 } from '@/services/rbac';
+import {
+  AlertDialog,
+  AlertDialogTitle,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogContent,
+  AlertDialogDescription,
+} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -35,6 +45,9 @@ import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/com
 
 const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : 'Something went wrong';
+
+const permissionResourceId = (resource: string) =>
+  `permission-resource-${encodeURIComponent(resource)}`;
 
 export default function AccessControlPage() {
   const queryClient = useQueryClient();
@@ -53,7 +66,13 @@ export default function AccessControlPage() {
 
   const [userSearch, setUserSearch] = useState('');
   const [selectedRoleId, setSelectedRoleId] = useState('');
+  const [userSearchInput, setUserSearchInput] = useState('');
   const [isCreatingRole, setIsCreatingRole] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<
+    | { type: 'role'; id: string; label: string; userCount: number }
+    | { type: 'permission'; id: string; label: string }
+    | null
+  >(null);
   const [newPermission, setNewPermission] = useState({ action: '', resource: '', description: '' });
 
   const usersQuery = useQuery({
@@ -133,6 +152,11 @@ export default function AccessControlPage() {
     onError: (error) => toast.error(errorMessage(error)),
   });
 
+  const isDeletePending =
+    deleteTarget?.type === 'role'
+      ? deleteRoleMutation.isPending
+      : deleteTarget?.type === 'permission' && deletePermissionMutation.isPending;
+
   const handleCreatePermission = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     savePermissionMutation.mutate(newPermission);
@@ -185,74 +209,53 @@ export default function AccessControlPage() {
           </div>
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">Access control</h1>
-            <p className="text-muted-foreground mt-1 max-w-2xl text-sm">
+            <p className="text-muted-foreground mt-1 text-sm">
               Control who can access administrative features by managing roles and permissions.
               Changes are enforced by the API.
             </p>
           </div>
         </div>
-        {isSystemAdmin && (
-          <Badge variant="outline" className="gap-1.5 py-1">
-            <LockKeyhole />
-            System admin
-          </Badge>
-        )}
       </header>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <SummaryCard
-          icon={<ShieldCheck />}
-          label="Roles"
-          value={roles.length}
-          detail="Access profiles available"
-        />
-        {canReadPermissions && (
-          <SummaryCard
-            icon={<KeyRound />}
-            label="Permissions"
-            value={catalog.length}
-            detail="Resource and action pairs"
-          />
-        )}
-        {canViewAssignments && (
-          <SummaryCard
-            icon={<UsersRound />}
-            label="Users"
-            value={users.length}
-            detail={users.length === 50 ? 'Showing up to 50 matches' : 'Matching your search'}
-          />
-        )}
-      </div>
-
-      <Tabs defaultValue="roles" className="gap-5">
-        <TabsList className="bg-card h-auto w-full justify-start gap-1 overflow-x-auto rounded-lg border p-1 sm:w-fit">
-          <TabsTrigger value="roles" className="gap-2 px-4 py-2">
-            <ShieldCheck />
-            Roles
-          </TabsTrigger>
-          {canReadPermissions && (
-            <TabsTrigger value="permissions" className="gap-2 px-4 py-2">
-              <KeyRound />
-              Permissions
-            </TabsTrigger>
-          )}
+      <Tabs defaultValue="users" className="gap-5">
+        <TabsList
+          aria-label="Access control sections"
+          className="grid h-auto w-full grid-cols-1 items-stretch justify-stretch gap-3 bg-transparent p-0 sm:grid-cols-2 lg:grid-cols-3"
+        >
           {canViewAssignments && (
-            <TabsTrigger value="users" className="gap-2 px-4 py-2">
-              <UsersRound />
-              Users
-            </TabsTrigger>
+            <SummaryCard
+              label="Users"
+              tabValue="users"
+              value={users.length}
+              icon={<UsersRound />}
+              detail={users.length === 50 ? 'Showing up to 50 matches' : 'Matching your search'}
+            />
+          )}
+          <SummaryCard
+            label="Roles"
+            tabValue="roles"
+            value={roles.length}
+            icon={<ShieldCheck />}
+            detail="Access profiles available"
+          />
+          {canReadPermissions && (
+            <SummaryCard
+              icon={<KeyRound />}
+              label="Permissions"
+              tabValue="permissions"
+              value={catalog.length}
+              detail="Resource and action pairs"
+            />
           )}
         </TabsList>
 
         <TabsContent value="roles" className="mt-0">
-          <section className="grid gap-5 xl:grid-cols-[minmax(18rem,0.8fr)_minmax(0,1.5fr)]">
-            <Card className="gap-0 py-0">
+          <section className="grid gap-3 xl:grid-cols-[minmax(18rem,0.66fr)_minmax(0,1.34fr)]">
+            <Card className="gap-0 self-start py-0">
               <CardHeader className="flex flex-row items-center justify-between border-b py-4">
                 <div>
                   <CardTitle>Roles</CardTitle>
-                  <CardDescription className="mt-1">
-                    Each role groups permissions for a type of access.
-                  </CardDescription>
+                  <CardDescription className="mt-1">Each role groups permissions.</CardDescription>
                 </div>
                 {canCreateRoles && (
                   <Button
@@ -312,7 +315,7 @@ export default function AccessControlPage() {
             </Card>
 
             <Card className="gap-0 py-0">
-              <CardHeader className="border-b py-4">
+              <CardHeader className="gap-1 border-b py-4">
                 <CardTitle>
                   {isCreatingRole
                     ? 'Create a role'
@@ -355,13 +358,13 @@ export default function AccessControlPage() {
                       })
                     }
                     onDelete={() => {
-                      if (
-                        selectedRole &&
-                        window.confirm(
-                          `Delete role "${formatRoleName(selectedRole.name)}" and revoke it from ${selectedRole._count.users} users?`,
-                        )
-                      ) {
-                        deleteRoleMutation.mutate(selectedRole.id);
+                      if (selectedRole) {
+                        setDeleteTarget({
+                          type: 'role',
+                          id: selectedRole.id,
+                          userCount: selectedRole._count.users,
+                          label: formatRoleName(selectedRole.name),
+                        });
                       }
                     }}
                   />
@@ -375,21 +378,19 @@ export default function AccessControlPage() {
           <TabsContent value="permissions" className="mt-0">
             <PermissionsPanel
               catalog={catalog}
-              canManage={canManagePermissions}
               newPermission={newPermission}
-              isSaving={savePermissionMutation.isPending}
-              isDeleting={deletePermissionMutation.isPending}
-              onNewPermissionChange={setNewPermission}
+              canManage={canManagePermissions}
               onCreate={handleCreatePermission}
               onUpdate={handlePermissionUpdate}
+              onNewPermissionChange={setNewPermission}
+              isSaving={savePermissionMutation.isPending}
+              isDeleting={deletePermissionMutation.isPending}
               onDelete={(permission) => {
-                if (
-                  window.confirm(
-                    `Delete ${permission.resource}/${permission.action} from the catalog and any roles using it?`,
-                  )
-                ) {
-                  deletePermissionMutation.mutate(permission.id);
-                }
+                setDeleteTarget({
+                  id: permission.id,
+                  type: 'permission',
+                  label: `${permission.resource}/${permission.action}`,
+                });
               }}
             />
           </TabsContent>
@@ -406,16 +407,22 @@ export default function AccessControlPage() {
                     assigned.
                   </CardDescription>
                 </div>
-                <div className="relative w-full sm:max-w-xs">
+                <form
+                  className="relative w-full sm:max-w-xs"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    setUserSearch(userSearchInput.trim());
+                  }}
+                >
                   <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
                   <Input
+                    className="pl-9"
+                    value={userSearchInput}
                     aria-label="Search users"
                     placeholder="Search name or email"
-                    className="pl-9"
-                    value={userSearch}
-                    onChange={(event) => setUserSearch(event.target.value)}
+                    onChange={(event) => setUserSearchInput(event.target.value)}
                   />
-                </div>
+                </form>
               </CardHeader>
               <CardContent className="p-4">
                 {usersQuery.error && (
@@ -456,6 +463,43 @@ export default function AccessControlPage() {
           </TabsContent>
         )}
       </Tabs>
+      <AlertDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Delete {deleteTarget?.type === 'role' ? 'role' : 'permission'}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteTarget?.type === 'role'
+                ? `Delete role "${deleteTarget.label}" and revoke it from ${deleteTarget.userCount} users?`
+                : deleteTarget?.type === 'permission'
+                  ? `Delete ${deleteTarget.label} from the catalog and any roles using it?`
+                  : ''}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeletePending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={!deleteTarget || isDeletePending}
+              className="bg-destructive hover:bg-destructive/90 text-white"
+              onClick={() => {
+                if (deleteTarget?.type === 'role') {
+                  deleteRoleMutation.mutate(deleteTarget.id);
+                } else if (deleteTarget?.type === 'permission') {
+                  deletePermissionMutation.mutate(deleteTarget.id);
+                }
+              }}
+            >
+              {isDeletePending ? 'Deleting...' : 'Delete'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -474,15 +518,20 @@ function SummaryCard({
   label,
   value,
   detail,
+  tabValue,
 }: {
-  icon: React.ReactNode;
   label: string;
   value: number;
   detail: string;
+  tabValue: string;
+  icon: React.ReactNode;
 }) {
   return (
-    <Card className="gap-0 py-4">
-      <CardContent className="flex items-center gap-3 px-4">
+    <TabsTrigger
+      value={tabValue}
+      className="bg-card hover:bg-accent/50 data-[state=active]:border-primary data-[state=active]:bg-primary/5 h-auto min-h-20 w-full justify-start rounded-lg border p-4 text-left shadow-none data-[state=active]:shadow-sm"
+    >
+      <div className="flex w-full items-center gap-3">
         <div className="bg-muted text-muted-foreground rounded-lg p-2">{icon}</div>
         <div className="min-w-0 flex-1">
           <p className="text-muted-foreground text-sm">{label}</p>
@@ -491,8 +540,8 @@ function SummaryCard({
             <span className="text-muted-foreground truncate text-xs">{detail}</span>
           </div>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </TabsTrigger>
   );
 }
 
@@ -549,9 +598,20 @@ function PermissionsPanel({
         <CardContent className="p-4">
           <div className="flex flex-wrap gap-2">
             {Object.entries(groupedPermissions).map(([resource, resourcePermissions]) => (
-              <Badge key={resource} variant="secondary" className="px-2.5 py-1">
-                {resource}
-                <span className="text-muted-foreground ml-1">{resourcePermissions.length}</span>
+              <Badge key={resource} asChild variant="secondary" className="px-2.5 py-1">
+                <button
+                  type="button"
+                  className="focus-visible:ring-ring/50 cursor-pointer focus-visible:ring-[3px] focus-visible:outline-none"
+                  aria-label={`Go to ${resource} permissions`}
+                  onClick={() =>
+                    document
+                      .getElementById(permissionResourceId(resource))
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                  }
+                >
+                  {resource}
+                  <span className="text-muted-foreground ml-1">{resourcePermissions.length}</span>
+                </button>
               </Badge>
             ))}
           </div>
@@ -609,7 +669,11 @@ function PermissionsPanel({
       )}
 
       {Object.entries(groupedPermissions).map(([resource, resourcePermissions]) => (
-        <Card key={resource} className="gap-0 py-0">
+        <Card
+          key={resource}
+          id={permissionResourceId(resource)}
+          className="scroll-mt-24 gap-0 py-0"
+        >
           <CardHeader className="flex flex-row items-center justify-between border-b py-4">
             <div>
               <CardTitle className="font-mono text-base">{resource}</CardTitle>
@@ -995,10 +1059,14 @@ function UserRoleAssignment({
                   )
                 }
               />
-              <span className="min-w-0">
-                <span className="flex flex-wrap items-center gap-1.5 font-medium">
+              <span className="min-w-0 flex-1">
+                <span className="flex w-full items-center gap-1.5 font-medium">
                   {formatRoleName(role.name)}
-                  {role.isSystem && <Badge variant="outline">System</Badge>}
+                  {role.isSystem && (
+                    <Badge className="ml-auto shrink-0" variant="outline">
+                      System
+                    </Badge>
+                  )}
                 </span>
                 <span className="text-muted-foreground mt-0.5 block text-xs">
                   {role.permissions.length}{' '}
@@ -1014,7 +1082,7 @@ function UserRoleAssignment({
           onClick={() => onSave(roleIds)}
         >
           <Save />
-          Save roles
+          Save
         </Button>
         {isProtectedSystemAdmin && (
           <p className="text-muted-foreground text-sm lg:col-start-2">

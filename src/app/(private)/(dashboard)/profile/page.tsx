@@ -6,6 +6,7 @@ import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { hasPermission } from '@/lib/auth/permissions';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Edit, Camera, Loader2, KeyRound, UserRound, ShieldCheck } from 'lucide-react';
 
@@ -96,6 +97,12 @@ export default function ProfilePage() {
   const [profileDialogOpen, setProfileDialogOpen] = useState(false);
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   const currentUser = useCurrentUserStore((state) => state.currentUser);
+
+  const accessLabel = hasPermission(currentUser?.permissions ?? [], '*', '*')
+    ? 'System admin'
+    : currentUser?.roles
+        .map(({ name }) => name.charAt(0).toUpperCase() + name.slice(1))
+        .join(' & ');
 
   const profileForm = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
@@ -328,10 +335,7 @@ export default function ProfilePage() {
             <div className="divide-y">
               <InfoRow label="Full name" value={currentUser?.fullName || '—'} />
               <InfoRow label="Email" value={currentUser?.email || '—'} />
-              <InfoRow
-                label="Username"
-                value={currentUser?.username ? `@${currentUser.username}` : '—'}
-              />
+              <InfoRow label="Role" value={accessLabel} />
               <InfoRow label="Phone number" value={currentUser?.phoneNumber || '—'} />
             </div>
           </CardContent>
