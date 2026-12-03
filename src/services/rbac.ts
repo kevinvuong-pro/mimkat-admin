@@ -1,5 +1,6 @@
 import { apiClient } from '@/lib/api/api-client';
 import { handleApiError } from '@/lib/api/error-handler';
+import type { PaginatedData } from '@/types/api/api-response';
 import type { RbacRole, RbacUser, RbacPermission } from '@/types/rbac';
 
 interface SuccessResponse<T> {
@@ -15,7 +16,10 @@ const request = async <T>(operation: () => Promise<SuccessResponse<T>>): Promise
   }
 };
 
-const listRoles = () => request<RbacRole[]>(() => apiClient.get('/admin/rbac/roles'));
+const listRoles = (page: number, limit: number) =>
+  request<PaginatedData<RbacRole>>(() =>
+    apiClient.get('/admin/rbac/roles', { params: { page, limit } }),
+  );
 
 const saveRole = (data: {
   id?: string;
@@ -40,8 +44,10 @@ const saveRole = (data: {
 const deleteRole = (roleId: string) =>
   request<null>(() => apiClient.delete(`/admin/rbac/roles/${roleId}`));
 
-const listPermissions = () =>
-  request<RbacPermission[]>(() => apiClient.get('/admin/rbac/permissions'));
+const listPermissions = (page: number, limit: number) =>
+  request<PaginatedData<RbacPermission>>(() =>
+    apiClient.get('/admin/rbac/permissions', { params: { page, limit } }),
+  );
 
 const savePermission = (data: {
   id?: string;
@@ -58,9 +64,9 @@ const savePermission = (data: {
 const deletePermission = (permissionId: string) =>
   request<null>(() => apiClient.delete(`/admin/rbac/permissions/${permissionId}`));
 
-const listUsers = (search: string) =>
-  request<RbacUser[]>(() =>
-    apiClient.get('/admin/rbac/users', { params: search ? { search } : undefined }),
+const listUsers = (search: string, page: number, limit: number) =>
+  request<PaginatedData<RbacUser>>(() =>
+    apiClient.get('/admin/rbac/users', { params: { search: search || undefined, page, limit } }),
   );
 
 const assignUserRoles = (userId: string, roleIds: string[]) =>

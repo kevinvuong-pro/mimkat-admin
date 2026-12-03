@@ -11,8 +11,8 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { useState, FormEvent } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useRef, useState, useEffect, FormEvent } from 'react';
+import { useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
 
 import {
   saveRole,
@@ -38,10 +38,12 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { hasPermission } from '@/lib/auth/permissions';
-import type { RbacRole, RbacUser } from '@/types/rbac';
+import type { RbacPermission, RbacRole, RbacUser } from '@/types/rbac';
 import { Tabs, TabsList, TabsContent, TabsTrigger } from '@/components/ui/tabs';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
+
+const RBAC_PAGE_SIZE = 25;
 
 const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : 'Something went wrong';
@@ -75,21 +77,36 @@ export default function AccessControlPage() {
   >(null);
   const [newPermission, setNewPermission] = useState({ action: '', resource: '', description: '' });
 
-  const usersQuery = useQuery({
-    queryFn: () => listUsers(userSearch),
+  const usersQuery = useInfiniteQuery({
+    queryFn: ({ pageParam }) => listUsers(userSearch, pageParam, RBAC_PAGE_SIZE),
     queryKey: ['rbac', 'users', userSearch],
     enabled: canAssignRoles && canReadUsers,
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) =>
+      lastPage.meta.hasNextPage ? lastPage.meta.page + 1 : undefined,
   });
-  const permissionsQuery = useQuery({
-    queryFn: listPermissions,
+  const permissionsQuery = useInfiniteQuery({
+    queryFn: ({ pageParam }) => listPermissions(pageParam, RBAC_PAGE_SIZE),
     queryKey: ['rbac', 'permissions'],
     enabled: hasPermission(permissions, 'permissions', 'read'),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) =>
+      lastPage.meta.hasNextPage ? lastPage.meta.page + 1 : undefined,
   });
-  const rolesQuery = useQuery({ queryKey: ['rbac', 'roles'], queryFn: listRoles });
+  const rolesQuery = useInfiniteQuery({
+    queryKey: ['rbac', 'roles'],
+    queryFn: ({ pageParam }) => listRoles(pageParam, RBAC_PAGE_SIZE),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) =>
+      lastPage.meta.hasNextPage ? lastPage.meta.page + 1 : undefined,
+  });
 
-  const roles = rolesQuery.data ?? [];
-  const users = usersQuery.data ?? [];
-  const catalog = permissionsQuery.data ?? [];
+  const roles = rolesQuery.data?.pages.flatMap(({ items }) => items) ?? [];
+  const users = usersQuery.data?.pages.flatMap(({ items }) => items) ?? [];
+  const catalog = permissionsQuery.data?.pages.flatMap(({ items }) => items) ?? [];
+  const roleTotal = rolesQuery.data?.pages[0]?.meta.total ?? 0;
+  const userTotal = usersQuery.data?.pages[0]?.meta.total ?? 0;
+  const permissionTotal = permissionsQuery.data?.pages[0]?.meta.total ?? 0;
   const canViewAssignments = canAssignRoles && canReadUsers;
   const selectedRole = roles.find((role) => role.id === selectedRoleId);
 
@@ -226,15 +243,15 @@ export default function AccessControlPage() {
             <SummaryCard
               label="Users"
               tabValue="users"
-              value={users.length}
+              value={userTotal}
               icon={<UsersRound />}
-              detail={users.length === 50 ? 'Showing up to 50 matches' : 'Matching your search'}
+              detail="Matching your search"
             />
           )}
           <SummaryCard
             label="Roles"
             tabValue="roles"
-            value={roles.length}
+            value={roleTotal}
             icon={<ShieldCheck />}
             detail="Access profiles available"
           />
@@ -243,7 +260,7 @@ export default function AccessControlPage() {
               icon={<KeyRound />}
               label="Permissions"
               tabValue="permissions"
-              value={catalog.length}
+              value={permissionTotal}
               detail="Resource and action pairs"
             />
           )}
@@ -310,6 +327,11 @@ export default function AccessControlPage() {
                       No roles have been created yet.
                     </p>
                   )}
+                  <LoadMoreTrigger
+                    hasNextPage={rolesQuery.hasNextPage}
+                    isFetchingNextPage={rolesQuery.isFetchingNextPage}
+                    onLoadMore={() => rolesQuery.fetchNextPage()}
+                  />
                 </div>
               </CardContent>
             </Card>
@@ -351,6 +373,9 @@ export default function AccessControlPage() {
                     canDelete={canDeleteRoles && !selectedRole?.isSystem}
                     isSaving={saveRoleMutation.isPending}
                     isDeleting={deleteRoleMutation.isPending}
+                    hasNextPage={permissionsQuery.hasNextPage}
+                    isFetchingNextPage={permissionsQuery.isFetchingNextPage}
+                    onLoadMore={() => permissionsQuery.fetchNextPage()}
                     onSave={(data) =>
                       saveRoleMutation.mutate({
                         ...data,
@@ -385,6 +410,9 @@ export default function AccessControlPage() {
               onNewPermissionChange={setNewPermission}
               isSaving={savePermissionMutation.isPending}
               isDeleting={deletePermissionMutation.isPending}
+              hasNextPage={permissionsQuery.hasNextPage}
+              isFetchingNextPage={permissionsQuery.isFetchingNextPage}
+              onLoadMore={() => permissionsQuery.fetchNextPage()}
               onDelete={(permission) => {
                 setDeleteTarget({
                   id: permission.id,
@@ -457,6 +485,11 @@ export default function AccessControlPage() {
                       </p>
                     </div>
                   )}
+                  <LoadMoreTrigger
+                    hasNextPage={usersQuery.hasNextPage}
+                    isFetchingNextPage={usersQuery.isFetchingNextPage}
+                    onLoadMore={() => usersQuery.fetchNextPage()}
+                  />
                 </div>
               </CardContent>
             </Card>
@@ -513,6 +546,45 @@ function formatRoleName(name: string) {
   return builtInNames[name] ?? name;
 }
 
+function LoadMoreTrigger({
+  hasNextPage,
+  isFetchingNextPage,
+  onLoadMore,
+}: {
+  hasNextPage: boolean;
+  isFetchingNextPage: boolean;
+  onLoadMore: () => void;
+}) {
+  const triggerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const trigger = triggerRef.current;
+    if (!trigger || !hasNextPage || isFetchingNextPage) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) onLoadMore();
+      },
+      { rootMargin: '200px' },
+    );
+    observer.observe(trigger);
+
+    return () => observer.disconnect();
+  }, [hasNextPage, isFetchingNextPage, onLoadMore]);
+
+  if (!hasNextPage && !isFetchingNextPage) return null;
+
+  return (
+    <div
+      ref={triggerRef}
+      className="text-muted-foreground py-3 text-center text-sm"
+      aria-live="polite"
+    >
+      {isFetchingNextPage ? 'Loading more…' : 'Scroll to load more'}
+    </div>
+  );
+}
+
 function SummaryCard({
   icon,
   label,
@@ -551,16 +623,22 @@ function PermissionsPanel({
   newPermission,
   isSaving,
   isDeleting,
+  hasNextPage,
+  isFetchingNextPage,
+  onLoadMore,
   onNewPermissionChange,
   onCreate,
   onUpdate,
   onDelete,
 }: {
-  catalog: Awaited<ReturnType<typeof listPermissions>>;
+  catalog: RbacPermission[];
   canManage: boolean;
   newPermission: { resource: string; action: string; description: string };
   isSaving: boolean;
   isDeleting: boolean;
+  hasNextPage: boolean;
+  isFetchingNextPage: boolean;
+  onLoadMore: () => void;
   onNewPermissionChange: (permission: {
     resource: string;
     action: string;
@@ -706,6 +784,11 @@ function PermissionsPanel({
           </CardContent>
         </Card>
       )}
+      <LoadMoreTrigger
+        hasNextPage={hasNextPage}
+        isFetchingNextPage={isFetchingNextPage}
+        onLoadMore={onLoadMore}
+      />
     </div>
   );
 }
@@ -814,20 +897,27 @@ function RoleEditor({
   canDelete,
   isSaving,
   isDeleting,
+  hasNextPage,
+  isFetchingNextPage,
+  onLoadMore,
   onSave,
   onDelete,
 }: {
   role: RbacRole | null;
-  catalog: Awaited<ReturnType<typeof listPermissions>>;
+  catalog: RbacPermission[];
   canSave: boolean;
   mayEdit: boolean;
   canDelete: boolean;
   isSaving: boolean;
   isDeleting: boolean;
+  hasNextPage: boolean;
+  isFetchingNextPage: boolean;
+  onLoadMore: () => void;
   onSave: (data: { name: string; description: string; permissionIds: string[] }) => void;
   onDelete: () => void;
 }) {
   const [name, setName] = useState(role?.name ?? '');
+  const [nameError, setNameError] = useState('');
   const [description, setDescription] = useState(role?.description ?? '');
   const [permissionIds, setPermissionIds] = useState(
     role?.permissions.map(({ permission }) => permission.id) ?? [],
@@ -842,7 +932,18 @@ function RoleEditor({
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    onSave({ name: name.trim(), description: description.trim(), permissionIds });
+    const normalizedName = name.trim();
+    if (normalizedName.length < 2) {
+      setNameError('Role name must be at least 2 characters');
+      return;
+    }
+    if (normalizedName.length > 50) {
+      setNameError('Role name must not exceed 50 characters');
+      return;
+    }
+
+    setNameError('');
+    onSave({ name: normalizedName, description: description.trim(), permissionIds });
   };
 
   return (
@@ -866,9 +967,17 @@ function RoleEditor({
             maxLength={50}
             disabled={!canSave || !mayEdit}
             value={name}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => {
+              setName(event.target.value);
+              setNameError('');
+            }}
             placeholder="e.g. content-manager"
           />
+          {nameError && (
+            <p role="alert" className="text-destructive text-sm">
+              {nameError}
+            </p>
+          )}
         </label>
         <label className="space-y-1.5 text-sm">
           <span className="font-medium">Description</span>
@@ -971,6 +1080,11 @@ function RoleEditor({
               </section>
             );
           })}
+          <LoadMoreTrigger
+            hasNextPage={hasNextPage}
+            isFetchingNextPage={isFetchingNextPage}
+            onLoadMore={onLoadMore}
+          />
           {!catalog.length && (
             <p className="text-muted-foreground rounded-lg border border-dashed py-8 text-center text-sm">
               No permissions are available to assign.
