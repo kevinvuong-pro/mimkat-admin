@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useShallow } from 'zustand/react/shallow';
-import { Command, ChartBar, LayoutDashboard } from 'lucide-react';
+import { Command, ChartBar, ShieldCheck, LayoutDashboard } from 'lucide-react';
 
 import {
   Sidebar,
@@ -15,7 +15,9 @@ import {
 } from '@/components/ui/sidebar';
 import { NavMain } from './nav-main';
 import { NavUser } from './nav-user';
+import { hasPermission } from '@/lib/auth/permissions';
 import { usePreferencesStore } from '@/stores/preferences/preferences-provider';
+import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { sidebarVariant, sidebarCollapsible } = usePreferencesStore(
@@ -24,6 +26,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       sidebarCollapsible: s.sidebarCollapsible,
     })),
   );
+  const permissions = useCurrentUserStore((state) => state.currentUser?.permissions ?? []);
 
   return (
     <Sidebar {...props} variant={sidebarVariant} collapsible={sidebarCollapsible}>
@@ -61,6 +64,15 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   url: '/example-2',
                   title: 'Example 2',
                 },
+                ...(hasPermission(permissions, 'roles', 'read')
+                  ? [
+                      {
+                        icon: ShieldCheck,
+                        url: '/access-control',
+                        title: 'Access control',
+                      },
+                    ]
+                  : []),
               ],
             },
           ]}
