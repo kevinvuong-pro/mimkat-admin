@@ -56,8 +56,18 @@ import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/com
 
 const RBAC_PAGE_SIZE = 25;
 
-const errorMessage = (error: unknown) =>
-  error instanceof Error ? error.message : 'Something went wrong';
+const errorMessage = (error: unknown) => {
+  if (error instanceof Error) return error.message;
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'message' in error &&
+    typeof error.message === 'string'
+  ) {
+    return error.message;
+  }
+  return 'Something went wrong';
+};
 
 const permissionResourceId = (resource: string) =>
   `permission-resource-${encodeURIComponent(resource)}`;
