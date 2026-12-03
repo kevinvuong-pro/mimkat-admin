@@ -83,12 +83,13 @@ const deleteRole = async ({ roleId }: DeleteRoleRequest) => {
 
 const savePermission = async (data: SavePermissionRequest) => {
   try {
-    const method = data.id ? 'PATCH' : 'POST';
-    const endpoint = data.id ? `/admin/rbac/permissions/${data.id}` : '/admin/rbac/permissions';
+    const { id, ...body } = data;
+    const method = id ? 'PATCH' : 'POST';
+    const endpoint = id ? `/admin/rbac/permissions/${id}` : '/admin/rbac/permissions';
 
     const response: SavePermissionResponse = await apiClient.request({
-      data,
       method,
+      data: body,
       url: endpoint,
     });
 
