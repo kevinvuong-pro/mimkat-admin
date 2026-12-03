@@ -1,7 +1,10 @@
+import Link from 'next/link';
 import { ReactNode } from 'react';
 import { cookies } from 'next/headers';
+import { User, Monitor } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 import { LayoutControls } from './(dashboard)/_components/sidebar/layout-controls';
 import { CurrentUserStoreProvider } from '@/stores/current-user/current-user-provider';
 import { SidebarInset, SidebarTrigger, SidebarProvider } from '@/components/ui/sidebar';
@@ -32,9 +35,21 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
               '[html[data-navbar-style=sticky]_&]:bg-background/50 [html[data-navbar-style=sticky]_&]:sticky [html[data-navbar-style=sticky]_&]:top-0 [html[data-navbar-style=sticky]_&]:z-50 [html[data-navbar-style=sticky]_&]:overflow-hidden [html[data-navbar-style=sticky]_&]:rounded-t-[inherit] [html[data-navbar-style=sticky]_&]:backdrop-blur-md',
             )}
           >
-            <div className="flex w-full items-center justify-between px-4 lg:px-6">
+            <div className="relative flex w-full items-center justify-between px-4 lg:px-6">
               <div className="flex items-center gap-1 lg:gap-2">
                 <SidebarTrigger className="-ml-1" />
+              </div>
+              <div className="flex flex-1 items-center justify-evenly md:hidden">
+                <Button asChild size="icon-sm" variant="ghost">
+                  <Link prefetch={false} href="/sessions" aria-label="Sessions">
+                    <Monitor />
+                  </Link>
+                </Button>
+                <Button asChild size="icon-sm" variant="ghost">
+                  <Link prefetch={false} href="/profile" aria-label="Profile">
+                    <User />
+                  </Link>
+                </Button>
               </div>
               <div className="flex items-center gap-2">
                 <LayoutControls />
