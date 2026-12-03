@@ -112,7 +112,8 @@ export default function AccessControlPage() {
   const [newPermission, setNewPermission] = useState({ action: '', resource: '', description: '' });
 
   const usersQuery = useInfiniteQuery({
-    queryFn: ({ pageParam }) => listUsers(userSearch, pageParam, RBAC_PAGE_SIZE),
+    queryFn: ({ pageParam }) =>
+      listUsers({ search: userSearch, page: pageParam, limit: RBAC_PAGE_SIZE }),
     queryKey: ['rbac', 'users', userSearch],
     enabled: canAssignRoles && canReadUsers,
     initialPageParam: 1,
@@ -120,7 +121,7 @@ export default function AccessControlPage() {
       lastPage.meta.hasNextPage ? lastPage.meta.page + 1 : undefined,
   });
   const permissionsQuery = useInfiniteQuery({
-    queryFn: ({ pageParam }) => listPermissions(pageParam, RBAC_PAGE_SIZE),
+    queryFn: ({ pageParam }) => listPermissions({ page: pageParam, limit: RBAC_PAGE_SIZE }),
     queryKey: ['rbac', 'permissions'],
     enabled: hasPermission(permissions, 'permissions', 'read'),
     initialPageParam: 1,
@@ -129,7 +130,7 @@ export default function AccessControlPage() {
   });
   const rolesQuery = useInfiniteQuery({
     queryKey: ['rbac', 'roles'],
-    queryFn: ({ pageParam }) => listRoles(pageParam, RBAC_PAGE_SIZE),
+    queryFn: ({ pageParam }) => listRoles({ page: pageParam, limit: RBAC_PAGE_SIZE }),
     initialPageParam: 1,
     getNextPageParam: (lastPage) =>
       lastPage.meta.hasNextPage ? lastPage.meta.page + 1 : undefined,
@@ -194,8 +195,7 @@ export default function AccessControlPage() {
   });
 
   const assignRolesMutation = useMutation({
-    mutationFn: ({ userId, roleIds }: { userId: string; roleIds: string[] }) =>
-      assignUserRoles(userId, roleIds),
+    mutationFn: assignUserRoles,
     onSuccess: async () => {
       toast.success('User roles updated');
       await invalidateRbac();
@@ -553,9 +553,9 @@ export default function AccessControlPage() {
               className="bg-destructive hover:bg-destructive/90 text-white"
               onClick={() => {
                 if (deleteTarget?.type === 'role') {
-                  deleteRoleMutation.mutate(deleteTarget.id);
+                  deleteRoleMutation.mutate({ roleId: deleteTarget.id });
                 } else if (deleteTarget?.type === 'permission') {
-                  deletePermissionMutation.mutate(deleteTarget.id);
+                  deletePermissionMutation.mutate({ permissionId: deleteTarget.id });
                 }
               }}
             >

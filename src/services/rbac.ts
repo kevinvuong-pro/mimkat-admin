@@ -1,84 +1,148 @@
+import type {
+  SaveRoleRequest,
+  ListRolesRequest,
+  ListUsersRequest,
+  SaveRoleResponse,
+  DeleteRoleRequest,
+  ListRolesResponse,
+  ListUsersResponse,
+  DeleteRoleResponse,
+  SavePermissionRequest,
+  AssignUserRolesRequest,
+  ListPermissionsRequest,
+  SavePermissionResponse,
+  AssignUserRolesResponse,
+  DeletePermissionRequest,
+  ListPermissionsResponse,
+  DeletePermissionResponse,
+} from '@/types';
 import { apiClient } from '@/lib/api/api-client';
 import { handleApiError } from '@/lib/api/error-handler';
-import type { PaginatedData } from '@/types/api/api-response';
-import type { RbacRole, RbacUser, RbacPermission } from '@/types/rbac';
 
-interface SuccessResponse<T> {
-  data: T;
-}
-
-const request = async <T>(operation: () => Promise<SuccessResponse<T>>): Promise<T> => {
+const saveRole = async (data: SaveRoleRequest) => {
   try {
-    const response = await operation();
+    const method = data.id ? 'PATCH' : 'POST';
+    const body = {
+      name: data.name,
+      permissionIds: data.permissionIds,
+      description: data.description || undefined,
+    };
+    const endpoint = data.id ? `/admin/rbac/roles/${data.id}` : '/admin/rbac/roles';
+
+    const response: SaveRoleResponse = await apiClient.request({
+      method,
+      data: body,
+      url: endpoint,
+    });
+
     return response.data;
   } catch (error) {
     throw handleApiError(error);
   }
 };
 
-const listRoles = (page: number, limit: number) =>
-  request<PaginatedData<RbacRole>>(() =>
-    apiClient.get('/admin/rbac/roles', { params: { page, limit } }),
-  );
+const listRoles = async (data: ListRolesRequest) => {
+  try {
+    const endpoint = '/admin/rbac/roles';
 
-const saveRole = (data: {
-  id?: string;
-  name: string;
-  description: string;
-  permissionIds: string[];
-}) =>
-  request<RbacRole>(() =>
-    data.id
-      ? apiClient.patch(`/admin/rbac/roles/${data.id}`, {
-          name: data.name,
-          description: data.description || undefined,
-          permissionIds: data.permissionIds,
-        })
-      : apiClient.post('/admin/rbac/roles', {
-          name: data.name,
-          description: data.description || undefined,
-          permissionIds: data.permissionIds,
-        }),
-  );
+    const response: ListRolesResponse = await apiClient.get(endpoint, {
+      params: data,
+    });
 
-const deleteRole = (roleId: string) =>
-  request<null>(() => apiClient.delete(`/admin/rbac/roles/${roleId}`));
+    return response.data;
+  } catch (error) {
+    throw handleApiError(error);
+  }
+};
 
-const listPermissions = (page: number, limit: number) =>
-  request<PaginatedData<RbacPermission>>(() =>
-    apiClient.get('/admin/rbac/permissions', { params: { page, limit } }),
-  );
+const listUsers = async (data: ListUsersRequest) => {
+  try {
+    const endpoint = '/admin/rbac/users';
 
-const savePermission = (data: {
-  id?: string;
-  resource: string;
-  action: string;
-  description: string;
-}) =>
-  request<RbacPermission>(() =>
-    data.id
-      ? apiClient.patch(`/admin/rbac/permissions/${data.id}`, data)
-      : apiClient.post('/admin/rbac/permissions', data),
-  );
+    const response: ListUsersResponse = await apiClient.get(endpoint, {
+      params: { ...data, search: data.search || undefined },
+    });
 
-const deletePermission = (permissionId: string) =>
-  request<null>(() => apiClient.delete(`/admin/rbac/permissions/${permissionId}`));
+    return response.data;
+  } catch (error) {
+    throw handleApiError(error);
+  }
+};
 
-const listUsers = (search: string, page: number, limit: number) =>
-  request<PaginatedData<RbacUser>>(() =>
-    apiClient.get('/admin/rbac/users', { params: { search: search || undefined, page, limit } }),
-  );
+const deleteRole = async ({ roleId }: DeleteRoleRequest) => {
+  try {
+    const endpoint = `/admin/rbac/roles/${roleId}`;
 
-const assignUserRoles = (userId: string, roleIds: string[]) =>
-  request(() => apiClient.put(`/admin/rbac/users/${userId}/roles`, { roleIds }));
+    const response: DeleteRoleResponse = await apiClient.delete(endpoint);
+
+    return response.data;
+  } catch (error) {
+    throw handleApiError(error);
+  }
+};
+
+const savePermission = async (data: SavePermissionRequest) => {
+  try {
+    const method = data.id ? 'PATCH' : 'POST';
+    const endpoint = data.id ? `/admin/rbac/permissions/${data.id}` : '/admin/rbac/permissions';
+
+    const response: SavePermissionResponse = await apiClient.request({
+      data,
+      method,
+      url: endpoint,
+    });
+
+    return response.data;
+  } catch (error) {
+    throw handleApiError(error);
+  }
+};
+
+const listPermissions = async (data: ListPermissionsRequest) => {
+  try {
+    const endpoint = '/admin/rbac/permissions';
+
+    const response: ListPermissionsResponse = await apiClient.get(endpoint, {
+      params: data,
+    });
+
+    return response.data;
+  } catch (error) {
+    throw handleApiError(error);
+  }
+};
+
+const assignUserRoles = async ({ userId, roleIds }: AssignUserRolesRequest) => {
+  try {
+    const endpoint = `/admin/rbac/users/${userId}/roles`;
+
+    const response: AssignUserRolesResponse = await apiClient.put(endpoint, { roleIds });
+
+    return response.data;
+  } catch (error) {
+    throw handleApiError(error);
+  }
+};
+
+const deletePermission = async ({ permissionId }: DeletePermissionRequest) => {
+  try {
+    const endpoint = `/admin/rbac/permissions/${permissionId}`;
+
+    const response: DeletePermissionResponse = await apiClient.delete(endpoint);
+
+    return response.data;
+  } catch (error) {
+    throw handleApiError(error);
+  }
+};
 
 export {
-  listRoles,
   saveRole,
-  deleteRole,
-  listPermissions,
-  savePermission,
-  deletePermission,
+  listRoles,
   listUsers,
+  deleteRole,
+  savePermission,
+  listPermissions,
   assignUserRoles,
+  deletePermission,
 };
