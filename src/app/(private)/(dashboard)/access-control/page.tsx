@@ -10,8 +10,11 @@ import {
   LockKeyhole,
   ShieldCheck,
 } from 'lucide-react';
+import { z } from 'zod';
 import { toast } from 'sonner';
-import { useRef, useState, useEffect, FormEvent } from 'react';
+import { useForm } from 'react-hook-form';
+import { useRef, useState, useEffect } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
 
 import {
@@ -24,6 +27,14 @@ import {
   listPermissions,
   deletePermission,
 } from '@/services/rbac';
+import {
+  Form,
+  FormItem,
+  FormField,
+  FormLabel,
+  FormControl,
+  FormMessage,
+} from '@/components/ui/form';
 import {
   AlertDialog,
   AlertDialogTitle,
@@ -50,6 +61,29 @@ const errorMessage = (error: unknown) =>
 
 const permissionResourceId = (resource: string) =>
   `permission-resource-${encodeURIComponent(resource)}`;
+
+const permissionSchema = z.object({
+  resource: z
+    .string()
+    .min(1, 'Resource is required')
+    .max(50, 'Resource must not exceed 50 characters')
+    .regex(/^[a-z][a-z0-9_-]*$/, 'Use lowercase letters, numbers, hyphens, or underscores'),
+  action: z
+    .string()
+    .min(1, 'Action is required')
+    .max(50, 'Action must not exceed 50 characters')
+    .regex(/^[a-z][a-z0-9_-]*$/, 'Use lowercase letters, numbers, hyphens, or underscores'),
+  description: z.string().max(200, 'Description must not exceed 200 characters'),
+});
+
+const roleSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Role name must be at least 2 characters')
+    .max(50, 'Role name must not exceed 50 characters'),
+  description: z.string().max(200, 'Description must not exceed 200 characters'),
+});
 
 export default function AccessControlPage() {
   const queryClient = useQueryClient();
@@ -174,22 +208,19 @@ export default function AccessControlPage() {
       ? deleteRoleMutation.isPending
       : deleteTarget?.type === 'permission' && deletePermissionMutation.isPending;
 
-  const handleCreatePermission = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    savePermissionMutation.mutate(newPermission);
+  const handleCreatePermission = (permission: z.infer<typeof permissionSchema>) => {
+    savePermissionMutation.mutate(permission);
   };
 
   const handlePermissionUpdate = (
-    event: FormEvent<HTMLFormElement>,
     permission: { id: string; resource: string; action: string; description: string | null },
+    values: z.infer<typeof permissionSchema>,
   ) => {
-    event.preventDefault();
-    const formData = new FormData(event.currentTarget);
     savePermissionMutation.mutate({
       id: permission.id,
-      resource: String(formData.get('resource')).trim(),
-      action: String(formData.get('action')).trim(),
-      description: String(formData.get('description')).trim(),
+      resource: values.resource.trim(),
+      action: values.action.trim(),
+      description: values.description.trim(),
     });
   };
 
@@ -644,10 +675,10 @@ function PermissionsPanel({
     action: string;
     description: string;
   }) => void;
-  onCreate: (event: FormEvent<HTMLFormElement>) => void;
+  onCreate: (permission: z.infer<typeof permissionSchema>) => void;
   onUpdate: (
-    event: FormEvent<HTMLFormElement>,
     permission: { id: string; resource: string; action: string; description: string | null },
+    values: z.infer<typeof permissionSchema>,
   ) => void;
   onDelete: (permission: {
     id: string;
@@ -656,6 +687,10 @@ function PermissionsPanel({
     description: string | null;
   }) => void;
 }) {
+  const createForm = useForm<z.infer<typeof permissionSchema>>({
+    resolver: zodResolver(permissionSchema),
+    values: newPermission,
+  });
   const groupedPermissions = catalog.reduce<Record<string, typeof catalog>>(
     (groups, permission) => {
       (groups[permission.resource] ??= []).push(permission);
@@ -705,43 +740,93 @@ function PermissionsPanel({
             </CardDescription>
           </CardHeader>
           <CardContent className="p-4">
-            <form className="grid gap-3 md:grid-cols-[1fr_1fr_2fr_auto]" onSubmit={onCreate}>
-              <Input
-                required
-                pattern="[a-z][a-z0-9_-]*"
-                maxLength={50}
-                aria-label="Permission resource"
-                placeholder="Resource (e.g. users)"
-                value={newPermission.resource}
-                onChange={(event) =>
-                  onNewPermissionChange({ ...newPermission, resource: event.target.value })
-                }
-              />
-              <Input
-                required
-                pattern="[a-z][a-z0-9_-]*"
-                maxLength={50}
-                aria-label="Permission action"
-                placeholder="Action (e.g. read)"
-                value={newPermission.action}
-                onChange={(event) =>
-                  onNewPermissionChange({ ...newPermission, action: event.target.value })
-                }
-              />
-              <Input
-                maxLength={200}
-                aria-label="Permission description"
-                placeholder="What does this permission allow?"
-                value={newPermission.description}
-                onChange={(event) =>
-                  onNewPermissionChange({ ...newPermission, description: event.target.value })
-                }
-              />
-              <Button type="submit" disabled={isSaving}>
-                <Plus />
-                Add permission
-              </Button>
-            </form>
+            <Form {...createForm}>
+              <form
+                noValidate
+                className="grid gap-3 md:grid-cols-[1fr_1fr_2fr_auto]"
+                onSubmit={createForm.handleSubmit(onCreate)}
+              >
+                <FormField
+                  control={createForm.control}
+                  name="resource"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="sr-only">Permission resource</FormLabel>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          maxLength={50}
+                          aria-label="Permission resource"
+                          placeholder="Resource (e.g. users)"
+                          onChange={(event) => {
+                            field.onChange(event);
+                            onNewPermissionChange({
+                              ...newPermission,
+                              resource: event.target.value,
+                            });
+                          }}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={createForm.control}
+                  name="action"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="sr-only">Permission action</FormLabel>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          maxLength={50}
+                          aria-label="Permission action"
+                          placeholder="Action (e.g. read)"
+                          onChange={(event) => {
+                            field.onChange(event);
+                            onNewPermissionChange({
+                              ...newPermission,
+                              action: event.target.value,
+                            });
+                          }}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={createForm.control}
+                  name="description"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="sr-only">Permission description</FormLabel>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          maxLength={200}
+                          aria-label="Permission description"
+                          placeholder="What does this permission allow?"
+                          onChange={(event) => {
+                            field.onChange(event);
+                            onNewPermissionChange({
+                              ...newPermission,
+                              description: event.target.value,
+                            });
+                          }}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <Button type="submit" disabled={isSaving}>
+                  <Plus />
+                  Add permission
+                </Button>
+              </form>
+            </Form>
           </CardContent>
         </Card>
       )}
@@ -806,86 +891,117 @@ function PermissionRow({
   isSaving: boolean;
   isDeleting: boolean;
   onUpdate: (
-    event: FormEvent<HTMLFormElement>,
     permission: { id: string; resource: string; action: string; description: string | null },
+    values: z.infer<typeof permissionSchema>,
   ) => void;
   onDelete: () => void;
 }) {
   const isReservedSystemPermission = permission.resource === '*' && permission.action === '*';
+  const form = useForm<z.infer<typeof permissionSchema>>({
+    resolver: zodResolver(permissionSchema),
+    defaultValues: {
+      resource: permission.resource,
+      action: permission.action,
+      description: permission.description ?? '',
+    },
+  });
 
   return (
-    <form
-      className="grid gap-3 p-4 md:grid-cols-[minmax(8rem,0.7fr)_minmax(8rem,0.7fr)_minmax(12rem,2fr)_auto]"
-      onSubmit={(event) => onUpdate(event, permission)}
-    >
-      <label className="space-y-1.5">
-        <span className="text-muted-foreground text-xs">Resource</span>
-        <Input
+    <Form {...form}>
+      <form
+        noValidate
+        className="grid gap-3 p-4 md:grid-cols-[minmax(8rem,0.7fr)_minmax(8rem,0.7fr)_minmax(12rem,2fr)_auto]"
+        onSubmit={form.handleSubmit((values) => onUpdate(permission, values))}
+      >
+        <FormField
+          control={form.control}
           name="resource"
-          required
-          pattern="[a-z][a-z0-9_-]*"
-          maxLength={50}
-          defaultValue={permission.resource}
-          aria-label="Permission resource"
-          disabled={!canManage || isReservedSystemPermission}
-          className="font-mono"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel className="text-muted-foreground text-xs">Resource</FormLabel>
+              <FormControl>
+                <Input
+                  {...field}
+                  maxLength={50}
+                  aria-label="Permission resource"
+                  disabled={!canManage || isReservedSystemPermission}
+                  className="font-mono"
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
         />
-      </label>
-      <label className="space-y-1.5">
-        <span className="text-muted-foreground text-xs">Action</span>
-        <Input
+        <FormField
+          control={form.control}
           name="action"
-          required
-          pattern="[a-z][a-z0-9_-]*"
-          maxLength={50}
-          defaultValue={permission.action}
-          aria-label="Permission action"
-          disabled={!canManage || isReservedSystemPermission}
-          className="font-mono"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel className="text-muted-foreground text-xs">Action</FormLabel>
+              <FormControl>
+                <Input
+                  {...field}
+                  maxLength={50}
+                  aria-label="Permission action"
+                  disabled={!canManage || isReservedSystemPermission}
+                  className="font-mono"
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
         />
-      </label>
-      <label className="space-y-1.5">
-        <span className="text-muted-foreground text-xs">Description</span>
-        <Input
+        <FormField
+          control={form.control}
           name="description"
-          maxLength={200}
-          defaultValue={permission.description ?? ''}
-          aria-label="Permission description"
-          disabled={!canManage || isReservedSystemPermission}
-          placeholder="No description"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel className="text-muted-foreground text-xs">Description</FormLabel>
+              <FormControl>
+                <Input
+                  {...field}
+                  maxLength={200}
+                  aria-label="Permission description"
+                  disabled={!canManage || isReservedSystemPermission}
+                  placeholder="No description"
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
         />
-      </label>
-      {isReservedSystemPermission ? (
-        <Badge variant="outline" className="self-end">
-          System only
-        </Badge>
-      ) : (
-        canManage && (
-          <div className="flex items-end gap-2">
-            <Button
-              type="submit"
-              size="icon"
-              variant="outline"
-              aria-label="Save permission"
-              disabled={isSaving}
-            >
-              <Save />
-            </Button>
-            <Button
-              type="button"
-              size="icon"
-              variant="outline"
-              aria-label="Delete permission"
-              disabled={isDeleting}
-              className="text-destructive hover:text-destructive"
-              onClick={onDelete}
-            >
-              <Trash2 />
-            </Button>
-          </div>
-        )
-      )}
-    </form>
+        {isReservedSystemPermission ? (
+          <Badge variant="outline" className="self-end">
+            System only
+          </Badge>
+        ) : (
+          canManage && (
+            <div className="flex items-end gap-2">
+              <Button
+                type="submit"
+                size="icon"
+                variant="outline"
+                aria-label="Save permission"
+                disabled={isSaving}
+              >
+                <Save />
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="outline"
+                aria-label="Delete permission"
+                disabled={isDeleting}
+                className="text-destructive hover:text-destructive"
+                onClick={onDelete}
+              >
+                <Trash2 />
+              </Button>
+            </div>
+          )
+        )}
+      </form>
+    </Form>
   );
 }
 
@@ -916,9 +1032,13 @@ function RoleEditor({
   onSave: (data: { name: string; description: string; permissionIds: string[] }) => void;
   onDelete: () => void;
 }) {
-  const [name, setName] = useState(role?.name ?? '');
-  const [nameError, setNameError] = useState('');
-  const [description, setDescription] = useState(role?.description ?? '');
+  const form = useForm<z.infer<typeof roleSchema>>({
+    resolver: zodResolver(roleSchema),
+    defaultValues: {
+      name: role?.name ?? '',
+      description: role?.description ?? '',
+    },
+  });
   const [permissionIds, setPermissionIds] = useState(
     role?.permissions.map(({ permission }) => permission.id) ?? [],
   );
@@ -930,191 +1050,190 @@ function RoleEditor({
     {},
   );
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const normalizedName = name.trim();
-    if (normalizedName.length < 2) {
-      setNameError('Role name must be at least 2 characters');
-      return;
-    }
-    if (normalizedName.length > 50) {
-      setNameError('Role name must not exceed 50 characters');
-      return;
-    }
-
-    setNameError('');
-    onSave({ name: normalizedName, description: description.trim(), permissionIds });
-  };
-
   return (
-    <form className="space-y-6" onSubmit={handleSubmit}>
-      {!mayEdit && role?.isSystem && (
-        <div className="bg-muted/50 text-muted-foreground flex items-start gap-2 rounded-lg border p-3 text-sm">
-          <LockKeyhole className="mt-0.5 size-4 shrink-0" />
-          <p>
-            {role.name === 'system-admin'
-              ? 'The system-admin role is protected and cannot be changed.'
-              : 'Only a system administrator can edit system roles.'}
-          </p>
-        </div>
-      )}
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="space-y-1.5 text-sm">
-          <span className="font-medium">Role name</span>
-          <Input
-            required
-            minLength={2}
-            maxLength={50}
-            disabled={!canSave || !mayEdit}
-            value={name}
-            onChange={(event) => {
-              setName(event.target.value);
-              setNameError('');
-            }}
-            placeholder="e.g. content-manager"
-          />
-          {nameError && (
-            <p role="alert" className="text-destructive text-sm">
-              {nameError}
-            </p>
-          )}
-        </label>
-        <label className="space-y-1.5 text-sm">
-          <span className="font-medium">Description</span>
-          <Input
-            maxLength={200}
-            disabled={!canSave || !mayEdit}
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            placeholder="Describe what this role is for"
-          />
-        </label>
-      </div>
-
-      <fieldset disabled={!canSave || !mayEdit} className="space-y-3">
-        <div className="flex items-end justify-between gap-3">
-          <div>
-            <legend className="font-medium">Permissions</legend>
-            <p className="text-muted-foreground mt-1 text-sm">
-              Choose the actions members of this role can perform.
+    <Form {...form}>
+      <form
+        noValidate
+        className="space-y-6"
+        onSubmit={form.handleSubmit(({ name, description }) =>
+          onSave({ name, description: description.trim(), permissionIds }),
+        )}
+      >
+        {!mayEdit && role?.isSystem && (
+          <div className="bg-muted/50 text-muted-foreground flex items-start gap-2 rounded-lg border p-3 text-sm">
+            <LockKeyhole className="mt-0.5 size-4 shrink-0" />
+            <p>
+              {role.name === 'system-admin'
+                ? 'The system-admin role is protected and cannot be changed.'
+                : 'Only a system administrator can edit system roles.'}
             </p>
           </div>
-          <Badge variant="secondary">{permissionIds.length} selected</Badge>
-        </div>
-        <div className="space-y-3">
-          {Object.entries(permissionsByResource).map(([resource, resourcePermissions]) => {
-            const selectedInGroup = resourcePermissions.filter(({ id }) =>
-              permissionIds.includes(id),
-            ).length;
-            const allSelected = selectedInGroup === resourcePermissions.length;
-
-            return (
-              <section key={resource} className="overflow-hidden rounded-lg border">
-                <header className="bg-muted/40 flex items-center justify-between gap-3 border-b px-3 py-2.5">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-sm font-medium">{resource}</span>
-                    <Badge variant="outline" className="font-normal">
-                      {selectedInGroup}/{resourcePermissions.length}
-                    </Badge>
-                  </div>
-                  {canSave && mayEdit && (
-                    <button
-                      type="button"
-                      className="text-primary text-xs font-medium hover:underline"
-                      onClick={() =>
-                        setPermissionIds((current) => {
-                          const withoutGroup = current.filter(
-                            (id) => !resourcePermissions.some((permission) => permission.id === id),
-                          );
-                          return allSelected
-                            ? withoutGroup
-                            : [...withoutGroup, ...resourcePermissions.map(({ id }) => id)];
-                        })
-                      }
-                    >
-                      {allSelected ? 'Clear all' : 'Select all'}
-                    </button>
-                  )}
-                </header>
-                <div className="divide-y">
-                  {resourcePermissions.map((permission) => (
-                    <label
-                      className={`hover:bg-muted/30 flex items-start gap-3 px-3 py-3 ${
-                        permission.resource === '*' && permission.action === '*'
-                          ? 'cursor-not-allowed'
-                          : 'cursor-pointer'
-                      }`}
-                      key={permission.id}
-                    >
-                      <input
-                        type="checkbox"
-                        className="accent-primary mt-1 size-4 shrink-0"
-                        checked={permissionIds.includes(permission.id)}
-                        disabled={permission.resource === '*' && permission.action === '*'}
-                        onChange={(event) =>
-                          setPermissionIds((current) =>
-                            event.target.checked
-                              ? [...current, permission.id]
-                              : current.filter((id) => id !== permission.id),
-                          )
-                        }
-                      />
-                      <span className="min-w-0">
-                        <span className="font-mono text-sm font-medium">
-                          {permission.resource}/{permission.action}
-                        </span>
-                        {permission.description && (
-                          <span className="text-muted-foreground mt-0.5 block text-sm">
-                            {permission.description}
-                          </span>
-                        )}
-                        {permission.resource === '*' && permission.action === '*' && (
-                          <span className="text-muted-foreground mt-0.5 block text-xs">
-                            Reserved for the system-admin role.
-                          </span>
-                        )}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              </section>
-            );
-          })}
-          <LoadMoreTrigger
-            hasNextPage={hasNextPage}
-            isFetchingNextPage={isFetchingNextPage}
-            onLoadMore={onLoadMore}
+        )}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField
+            control={form.control}
+            name="name"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel className="text-sm font-medium">Role name</FormLabel>
+                <FormControl>
+                  <Input
+                    {...field}
+                    maxLength={50}
+                    disabled={!canSave || !mayEdit}
+                    placeholder="e.g. content-manager"
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
           />
-          {!catalog.length && (
-            <p className="text-muted-foreground rounded-lg border border-dashed py-8 text-center text-sm">
-              No permissions are available to assign.
-            </p>
-          )}
+          <FormField
+            control={form.control}
+            name="description"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel className="text-sm font-medium">Description</FormLabel>
+                <FormControl>
+                  <Input
+                    {...field}
+                    maxLength={200}
+                    disabled={!canSave || !mayEdit}
+                    placeholder="Describe what this role is for"
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
         </div>
-      </fieldset>
 
-      <div className="flex flex-wrap justify-between gap-2 border-t pt-4">
-        <span className="text-muted-foreground self-center text-xs">
-          {role
-            ? `${role._count.users} users currently have this role.`
-            : 'Changes take effect immediately.'}
-        </span>
-        <div className="flex gap-2">
-          {role && canDelete && (
-            <Button type="button" variant="destructive" disabled={isDeleting} onClick={onDelete}>
-              <Trash2 />
-              Delete role
-            </Button>
-          )}
-          {canSave && mayEdit && (
-            <Button type="submit" disabled={isSaving}>
-              <Save />
-              {isSaving ? 'Saving…' : 'Save role'}
-            </Button>
-          )}
+        <fieldset disabled={!canSave || !mayEdit} className="space-y-3">
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <legend className="font-medium">Permissions</legend>
+              <p className="text-muted-foreground mt-1 text-sm">
+                Choose the actions members of this role can perform.
+              </p>
+            </div>
+            <Badge variant="secondary">{permissionIds.length} selected</Badge>
+          </div>
+          <div className="space-y-3">
+            {Object.entries(permissionsByResource).map(([resource, resourcePermissions]) => {
+              const selectedInGroup = resourcePermissions.filter(({ id }) =>
+                permissionIds.includes(id),
+              ).length;
+              const allSelected = selectedInGroup === resourcePermissions.length;
+
+              return (
+                <section key={resource} className="overflow-hidden rounded-lg border">
+                  <header className="bg-muted/40 flex items-center justify-between gap-3 border-b px-3 py-2.5">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-sm font-medium">{resource}</span>
+                      <Badge variant="outline" className="font-normal">
+                        {selectedInGroup}/{resourcePermissions.length}
+                      </Badge>
+                    </div>
+                    {canSave && mayEdit && (
+                      <button
+                        type="button"
+                        className="text-primary text-xs font-medium hover:underline"
+                        onClick={() =>
+                          setPermissionIds((current) => {
+                            const withoutGroup = current.filter(
+                              (id) =>
+                                !resourcePermissions.some((permission) => permission.id === id),
+                            );
+                            return allSelected
+                              ? withoutGroup
+                              : [...withoutGroup, ...resourcePermissions.map(({ id }) => id)];
+                          })
+                        }
+                      >
+                        {allSelected ? 'Clear all' : 'Select all'}
+                      </button>
+                    )}
+                  </header>
+                  <div className="divide-y">
+                    {resourcePermissions.map((permission) => (
+                      <label
+                        className={`hover:bg-muted/30 flex items-start gap-3 px-3 py-3 ${
+                          permission.resource === '*' && permission.action === '*'
+                            ? 'cursor-not-allowed'
+                            : 'cursor-pointer'
+                        }`}
+                        key={permission.id}
+                      >
+                        <input
+                          type="checkbox"
+                          className="accent-primary mt-1 size-4 shrink-0"
+                          checked={permissionIds.includes(permission.id)}
+                          disabled={permission.resource === '*' && permission.action === '*'}
+                          onChange={(event) =>
+                            setPermissionIds((current) =>
+                              event.target.checked
+                                ? [...current, permission.id]
+                                : current.filter((id) => id !== permission.id),
+                            )
+                          }
+                        />
+                        <span className="min-w-0">
+                          <span className="font-mono text-sm font-medium">
+                            {permission.resource}/{permission.action}
+                          </span>
+                          {permission.description && (
+                            <span className="text-muted-foreground mt-0.5 block text-sm">
+                              {permission.description}
+                            </span>
+                          )}
+                          {permission.resource === '*' && permission.action === '*' && (
+                            <span className="text-muted-foreground mt-0.5 block text-xs">
+                              Reserved for the system-admin role.
+                            </span>
+                          )}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </section>
+              );
+            })}
+            <LoadMoreTrigger
+              hasNextPage={hasNextPage}
+              isFetchingNextPage={isFetchingNextPage}
+              onLoadMore={onLoadMore}
+            />
+            {!catalog.length && (
+              <p className="text-muted-foreground rounded-lg border border-dashed py-8 text-center text-sm">
+                No permissions are available to assign.
+              </p>
+            )}
+          </div>
+        </fieldset>
+
+        <div className="flex flex-wrap justify-between gap-2 border-t pt-4">
+          <span className="text-muted-foreground self-center text-xs">
+            {role
+              ? `${role._count.users} users currently have this role.`
+              : 'Changes take effect immediately.'}
+          </span>
+          <div className="flex gap-2">
+            {role && canDelete && (
+              <Button type="button" variant="destructive" disabled={isDeleting} onClick={onDelete}>
+                <Trash2 />
+                Delete role
+              </Button>
+            )}
+            {canSave && mayEdit && (
+              <Button type="submit" disabled={isSaving}>
+                <Save />
+                {isSaving ? 'Saving…' : 'Save role'}
+              </Button>
+            )}
+          </div>
         </div>
-      </div>
-    </form>
+      </form>
+    </Form>
   );
 }
 
