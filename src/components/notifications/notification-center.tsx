@@ -288,7 +288,7 @@ export function NotificationCenter() {
                     <Input
                       value={type}
                       onChange={(event) => setType(event.target.value)}
-                      pattern="[a-z0-9._-]{1,60}"
+                      pattern="[a-z0-9._\-]{1,60}"
                       maxLength={60}
                       required
                     />
