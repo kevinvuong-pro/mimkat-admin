@@ -51,11 +51,10 @@ export function NotificationCenter() {
     queryKey: ['notifications', page],
     queryFn: () => listNotifications({ page, limit: 10 }),
   });
-  const recipientsQuery = useQuery({
-    enabled: canSend && canReadUsers,
-    queryKey: ['notification-recipients', search],
-    queryFn: () => listUsers({ page: 1, limit: 100, search }),
+  const recipientsSearchMutation = useMutation({
+    mutationFn: (searchTerm: string) => listUsers({ page: 1, limit: 100, search: searchTerm }),
   });
+  const searchRecipients = recipientsSearchMutation.mutate;
 
   const markReadMutation = useMutation({
     mutationFn: markNotificationRead,
@@ -108,6 +107,10 @@ export function NotificationCenter() {
       active = false;
     };
   }, [configured]);
+
+  useEffect(() => {
+    if (canSend && canReadUsers) searchRecipients('');
+  }, [canReadUsers, canSend, searchRecipients]);
 
   const enablePush = async () => {
     try {
@@ -223,38 +226,52 @@ export function NotificationCenter() {
                     id="notification-recipient-search"
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key !== 'Enter') return;
+                      event.preventDefault();
+                      searchRecipients(search.trim());
+                    }}
                     placeholder="Search users by name, username, or email"
                   />
-                  <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2">
-                    {recipientsQuery.isPending && (
+                  {recipientsSearchMutation.isPending && (
+                    <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2">
                       <p className="text-muted-foreground p-2 text-sm">Loading users...</p>
-                    )}
-                    {recipientsQuery.isError && (
+                    </div>
+                  )}
+                  {recipientsSearchMutation.isError && (
+                    <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2">
                       <p role="alert" className="text-destructive p-2 text-sm">
-                        {recipientsQuery.error.message}
+                        {recipientsSearchMutation.error.message}
                       </p>
-                    )}
-                    {recipientsQuery.data?.items.map((user) => (
-                      <label
-                        key={user.id}
-                        className="hover:bg-muted flex items-center gap-2 rounded p-2 text-sm"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={selectedUserIds.includes(user.id)}
-                          onChange={() => toggleRecipient(user.id)}
-                        />
-                        <span>{user.fullName || user.username || user.email}</span>
-                        <span className="text-muted-foreground ml-auto">{user.email}</span>
-                      </label>
-                    ))}
-                    {recipientsQuery.data?.items.length === 0 && (
+                    </div>
+                  )}
+                  {recipientsSearchMutation.data?.items.length === 0 ? (
+                    <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2">
                       <p className="text-muted-foreground p-2 text-sm">No matching users.</p>
-                    )}
-                  </div>
-                  <p className="text-muted-foreground text-xs">
-                    {selectedUserIds.length} selected (maximum 500 per send)
-                  </p>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2">
+                        {recipientsSearchMutation.data?.items.map((user) => (
+                          <label
+                            key={user.id}
+                            className="hover:bg-muted flex items-center gap-2 rounded p-2 text-sm"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={selectedUserIds.includes(user.id)}
+                              onChange={() => toggleRecipient(user.id)}
+                            />
+                            <span>{user.fullName || user.username || user.email}</span>
+                            <span className="text-muted-foreground ml-auto">{user.email}</span>
+                          </label>
+                        ))}
+                      </div>
+                      <p className="text-muted-foreground text-xs">
+                        {selectedUserIds.length} selected (maximum 500 per send)
+                      </p>
+                    </>
+                  )}
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="space-y-2 text-sm font-medium">
