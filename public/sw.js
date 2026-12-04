@@ -22,3 +22,66 @@ self.addEventListener('fetch', (event) => {
     ),
   );
 });
+
+self.addEventListener('push', (event) => {
+  if (!event.data) return;
+
+  let payload;
+  const rawData = event.data.text();
+  try {
+    payload = JSON.parse(rawData);
+  } catch {
+    payload = { notification: { body: rawData } };
+  }
+
+  const notification = payload.notification || {};
+  const data = payload.data || {};
+  const title = notification.title || data.title || 'Mimkat Admin';
+  const options = {
+    body: notification.body || data.body || '',
+    icon: '/images/icon-192.png',
+    badge: '/images/icon-192.png',
+    data: { url: data.url || '/' },
+  };
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      const visibleClients = clients.filter((client) => client.visibilityState === 'visible');
+      if (visibleClients.length) {
+        visibleClients.forEach((client) =>
+          client.postMessage({
+            type: 'MIMKAT_PUSH_NOTIFICATION',
+            title,
+            body: options.body,
+          }),
+        );
+        return undefined;
+      }
+      return self.registration.showNotification(title, options);
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const requestedUrl = new URL(event.notification.data?.url || '/', self.location.origin);
+  const targetUrl =
+    requestedUrl.origin === self.location.origin
+      ? requestedUrl
+      : new URL('/', self.location.origin);
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      const client = clients.find(
+        (candidate) => new URL(candidate.url).origin === self.location.origin,
+      );
+      if (client) {
+        return client
+          .navigate(targetUrl.href)
+          .then((windowClient) => windowClient?.focus())
+          .catch(() => self.clients.openWindow(targetUrl.href));
+      }
+      return self.clients.openWindow(targetUrl.href);
+    }),
+  );
+});

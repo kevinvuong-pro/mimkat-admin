@@ -17,6 +17,9 @@ Create a Cloudflare DNS record for `APP_HOST` pointing to the VPS. Set
 Compose resource and add the template variables as build/environment variables;
 no `.env.production` file is required. `NEXT_PUBLIC_API_URL` must be set before
 the image is built because Next.js embeds public variables in the client bundle.
+Set the `NEXT_PUBLIC_FIREBASE_*` build variables from the Firebase Web App and
+VAPID configuration to enable push notifications; they may remain blank to
+disable push.
 
 For Cloudflare Origin Certificates, install the certificate and key in
 Traefik's static/dynamic configuration and remove the `tls.certresolver` label
