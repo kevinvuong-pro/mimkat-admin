@@ -153,6 +153,11 @@ export function NotificationCenter() {
   };
 
   const toggleRecipient = (userId: string) => {
+    if (!selectedUserIds.includes(userId) && selectedUserIds.length >= 500) {
+      toast.error('You can select up to 500 users per notification');
+      return;
+    }
+
     setSelectedUserIds((selected) =>
       selected.includes(userId) ? selected.filter((id) => id !== userId) : [...selected, userId],
     );
@@ -161,10 +166,10 @@ export function NotificationCenter() {
   const submitNotification = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     sendMutation.mutate({
-      userIds: selectedUserIds,
-      title: title.trim(),
-      ...(body.trim() && { body: body.trim() }),
+      body: body.trim(),
       type: type.trim(),
+      title: title.trim(),
+      userIds: selectedUserIds,
       ...(url.trim() && { url: url.trim() }),
     });
   };
@@ -287,7 +292,9 @@ export function NotificationCenter() {
                         ))}
                       </div>
                       <p className="text-muted-foreground text-xs">
-                        {selectedUserIds.length} selected (maximum 500 per send)
+                        {selectedUserIds.length
+                          ? `${selectedUserIds.length} selected (maximum 500 per send)`
+                          : 'No users selected: send to all active users with an FCM token.'}
                       </p>
                     </>
                   )}
@@ -320,6 +327,7 @@ export function NotificationCenter() {
                     value={body}
                     onChange={(event) => setBody(event.target.value)}
                     maxLength={4000}
+                    required
                   />
                 </label>
                 <label className="block space-y-2 text-sm font-medium">
@@ -334,17 +342,12 @@ export function NotificationCenter() {
                 </label>
                 <Button
                   type="submit"
-                  disabled={
-                    sendMutation.isPending ||
-                    !selectedUserIds.length ||
-                    selectedUserIds.length > 500 ||
-                    !title.trim() ||
-                    !/^[a-z0-9._-]{1,60}$/.test(type.trim()) ||
-                    Boolean(url.trim() && !/^\/(?!\/)/.test(url.trim()))
-                  }
+                  disabled={sendMutation.isPending || !title.trim() || !type.trim() || !body.trim()}
                 >
                   {sendMutation.isPending && <Loader2 className="animate-spin" />}
-                  Send to {selectedUserIds.length} user(s)
+                  {selectedUserIds.length
+                    ? `Send to ${selectedUserIds.length} selected user(s)`
+                    : 'Send to all users with push'}
                 </Button>
               </form>
             )}

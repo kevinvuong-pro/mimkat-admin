@@ -32,9 +32,9 @@ interface ListNotificationsRequest {
 }
 
 interface CreateNotificationRequest {
+  body: string;
   type: string;
   url?: string;
-  body?: string;
   title: string;
   userIds: string[];
   metadata?: Record<string, unknown>;
