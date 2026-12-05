@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useShallow } from 'zustand/react/shallow';
-import { Bell, Command, ChartBar, ShieldCheck, LayoutDashboard } from 'lucide-react';
+import { Bell, Command, ChartBar, ShieldCheck, MessageCircle, LayoutDashboard } from 'lucide-react';
 
 import {
   Sidebar,
@@ -56,13 +56,18 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 },
                 {
                   icon: ChartBar,
-                  url: '/example-1',
-                  title: 'Example 1',
+                  url: '/page-1',
+                  title: 'Page 1',
                 },
                 {
                   icon: ChartBar,
-                  url: '/example-2',
-                  title: 'Example 2',
+                  url: '/page-2',
+                  title: 'Page 2',
+                },
+                {
+                  url: '/message',
+                  title: 'Message',
+                  icon: MessageCircle,
                 },
                 ...(hasPermission(permissions, 'notifications', 'read')
                   ? [
