@@ -1,12 +1,27 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import {
+  useState,
+  useEffect,
+  useContext,
+  createContext,
+  createElement,
+  type ReactNode,
+} from 'react';
 import { io, type Socket } from 'socket.io-client';
 
 import { apiClient } from '@/lib/api/api-client';
 import { getAccessToken } from '@/lib/auth/auth-token-storage';
 
-export function useChatSocket() {
+interface ChatSocketState {
+  connected: boolean;
+  socket: Socket | null;
+  connectionFailed: boolean;
+}
+
+const ChatSocketContext = createContext<ChatSocketState | null>(null);
+
+function useChatSocketConnection(): ChatSocketState {
   const [connected, setConnected] = useState(false);
   const [socket, setSocket] = useState<Socket | null>(null);
   const [connectionFailed, setConnectionFailed] = useState(!process.env.NEXT_PUBLIC_API_URL);
@@ -62,4 +77,15 @@ export function useChatSocket() {
   }, []);
 
   return { socket, connected, connectionFailed };
+}
+
+export function ChatSocketProvider({ children }: { children: ReactNode }) {
+  const state = useChatSocketConnection();
+  return createElement(ChatSocketContext.Provider, { value: state }, children);
+}
+
+export function useChatSocket() {
+  const state = useContext(ChatSocketContext);
+  if (!state) throw new Error('useChatSocket must be used within ChatSocketProvider');
+  return state;
 }

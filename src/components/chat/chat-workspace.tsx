@@ -7,17 +7,16 @@ import {
   Video,
   Users,
   Search,
-  PhoneOff,
+  Ellipsis,
   UserPlus,
   LoaderCircle,
   MessageCircle,
 } from 'lucide-react';
-import type { Socket } from 'socket.io-client';
-import { useRef, useMemo, useState, useEffect, useCallback, type FormEvent } from 'react';
-import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { useRef, useMemo, useState, useEffect, type FormEvent } from 'react';
+import { useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
 
 import {
-  getIceServers,
   searchChatUsers,
   sendChatMessage,
   listChatMessages,
@@ -30,10 +29,25 @@ import {
   createDirectConversation,
   removeConversationMember,
 } from '@/services/chat';
+import {
+  Dialog,
+  DialogTitle,
+  DialogFooter,
+  DialogHeader,
+  DialogContent,
+  DialogDescription,
+} from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { useI18n } from '@/context/i18n';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useChatSocket } from '@/hooks/use-chat-socket';
+import { useChatCall } from '@/components/chat/chat-call-provider';
 import type { ChatUser, ChatMessage, ChatConversation } from '@/types';
 
 const PAGE_SIZE = 20;
@@ -41,14 +55,6 @@ const PAGE_SIZE = 20;
 interface ChatWorkspaceProps {
   currentUserId: string;
   canManageGroups: boolean;
-}
-
-interface IncomingSignal {
-  senderId: string;
-  conversationId: string;
-  candidate?: RTCIceCandidateInit;
-  description?: RTCSessionDescriptionInit;
-  kind: 'end' | 'offer' | 'answer' | 'ice-candidate';
 }
 
 const displayUser = (user: ChatUser) => user.fullName || user.username || user.id;
@@ -83,58 +89,29 @@ function addMessage(
   return true;
 }
 
-function createPeerConnection(
-  socket: Socket,
-  conversationId: string,
-  iceServers: RTCIceServer[],
-  onRemoteStream: (stream: MediaStream) => void,
-  onError: () => void,
-) {
-  const peer = new RTCPeerConnection({ iceServers });
-  peer.onicecandidate = ({ candidate }) => {
-    if (candidate) {
-      socket.emit('call:signal', {
-        conversationId,
-        kind: 'ice-candidate',
-        candidate: candidate.toJSON(),
-      });
-    }
-  };
-  peer.ontrack = ({ streams }) => {
-    if (streams[0]) onRemoteStream(streams[0]);
-  };
-  peer.onconnectionstatechange = () => {
-    if (peer.connectionState === 'failed') onError();
-  };
-  return peer;
-}
-
 export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceProps) {
   const { t } = useI18n();
   const { socket, connected, connectionFailed } = useChatSocket();
+  const { callActive, callConversationId, startCall } = useChatCall();
 
   const queryClient = useQueryClient();
   const listRef = useRef<HTMLDivElement>(null);
+  const membersRef = useRef<HTMLDivElement>(null);
   const contactsRef = useRef<HTMLDivElement>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
-  const localVideoRef = useRef<HTMLVideoElement>(null);
-  const remoteVideoRef = useRef<HTMLVideoElement>(null);
-  const peerRef = useRef<RTCPeerConnection | null>(null);
-  const localStreamRef = useRef<MediaStream | null>(null);
-  const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
 
   const [notice, setNotice] = useState('');
   const [search, setSearch] = useState('');
   const [groupTitle, setGroupTitle] = useState('');
-  const [groupMode, setGroupMode] = useState(false);
   const [messageText, setMessageText] = useState('');
-  const [callActive, setCallActive] = useState(false);
+  const [activeDialog, setActiveDialog] = useState<
+    'create-group' | 'find-people' | 'members' | null
+  >(null);
   const [groupTitleDraft, setGroupTitleDraft] = useState('');
   const [submittedSearch, setSubmittedSearch] = useState('');
-  const [localStream, setLocalStream] = useState<MediaStream | null>(null);
+  const [visibleMemberCount, setVisibleMemberCount] = useState(PAGE_SIZE);
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
-  const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
-  const [incomingOffer, setIncomingOffer] = useState<RTCSessionDescriptionInit | null>(null);
+  const [hasSubmittedContactSearch, setHasSubmittedContactSearch] = useState(false);
   const [selectedConversation, setSelectedConversation] = useState<ChatConversation | null>(null);
 
   const text = t.chat;
@@ -149,6 +126,11 @@ export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceP
   const contactsQuery = useInfiniteQuery({
     initialPageParam: 1,
     queryKey: ['chat', 'users', submittedSearch],
+    enabled:
+      hasSubmittedContactSearch &&
+      (activeDialog === 'create-group' ||
+        activeDialog === 'find-people' ||
+        (activeDialog === 'members' && canManageGroups)),
     queryFn: ({ pageParam }) =>
       searchChatUsers({
         page: pageParam,
@@ -171,13 +153,6 @@ export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceP
     getNextPageParam: (lastPage) =>
       lastPage.meta.hasNextPage ? lastPage.meta.page + 1 : undefined,
   });
-  const iceServersQuery = useQuery({
-    queryFn: getIceServers,
-    staleTime: 60 * 60 * 1000,
-    queryKey: ['chat', 'ice-servers'],
-    enabled: Boolean(selectedConversation?.type === 'DIRECT'),
-  });
-
   const conversations = conversationsQuery.data?.pages.flatMap((page) => page.items) ?? [];
   const contacts = contactsQuery.data?.pages.flatMap((page) => page.items) ?? [];
   const messages = useMemo(
@@ -188,6 +163,7 @@ export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceP
     conversations.find((conversation) => conversation.id === selectedConversation?.id) ??
     selectedConversation;
   const lastMessageId = messages.at(-1)?.id;
+  const visibleMembers = activeConversation?.members.slice(0, visibleMemberCount) ?? [];
   const conversationLabel = (conversation: ChatConversation) => {
     if (conversation.type === 'GROUP') return conversation.title || text.group;
     const peer = conversation.members.find((member) => member.userId !== currentUserId)?.user;
@@ -224,33 +200,10 @@ export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceP
     setGroupTitleDraft(conversation.title ?? '');
     markReadMutation.mutate({ conversationId: conversation.id });
   };
-  const finishCall = useCallback(
-    (notifyPeer: boolean) => {
-      if (notifyPeer && selectedConversation?.id && socket) {
-        socket.emit('call:signal', { conversationId: selectedConversation.id, kind: 'end' });
-      }
-      peerRef.current?.close();
-      peerRef.current = null;
-      localStreamRef.current?.getTracks().forEach((track) => track.stop());
-      localStreamRef.current = null;
-      setLocalStream(null);
-      setRemoteStream(null);
-      setCallActive(false);
-      setIncomingOffer(null);
-      pendingCandidatesRef.current = [];
-    },
-    [selectedConversation, socket],
-  );
-  async function flushPendingCandidates(peer: RTCPeerConnection) {
-    const candidates = pendingCandidatesRef.current.splice(0);
-    await Promise.all(candidates.map((candidate) => peer.addIceCandidate(candidate)));
-  }
-
   useEffect(() => {
     if (!socket) return;
     const handleConversationChange = (payload: { conversationId: string }) => {
       if (payload.conversationId === selectedConversation?.id) {
-        finishCall(false);
         setSelectedConversation(null);
       }
       void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
@@ -261,7 +214,7 @@ export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceP
       socket.off('conversation:removed', handleConversationChange);
       socket.off('conversation:deleted', handleConversationChange);
     };
-  }, [socket, selectedConversation?.id, queryClient, finishCall]);
+  }, [socket, selectedConversation?.id, queryClient]);
 
   useEffect(() => {
     const element = listRef.current;
@@ -295,7 +248,14 @@ export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceP
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [hasMoreContacts, fetchingMoreContacts, fetchMoreContacts]);
+  }, [
+    activeDialog,
+    contacts.length,
+    hasSubmittedContactSearch,
+    hasMoreContacts,
+    fetchingMoreContacts,
+    fetchMoreContacts,
+  ]);
 
   useEffect(() => {
     if (!socket || !activeConversation) return;
@@ -310,141 +270,33 @@ export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceP
       }
       void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
     };
-    const onSignal = async (signal: IncomingSignal) => {
-      if (signal.conversationId !== conversationId) return;
-      if (signal.kind === 'end') {
-        finishCall(false);
-      } else if (signal.kind === 'offer' && signal.description) {
-        setIncomingOffer(signal.description);
-      } else if (signal.kind === 'answer' && signal.description && peerRef.current) {
-        try {
-          await peerRef.current.setRemoteDescription(signal.description);
-          await flushPendingCandidates(peerRef.current);
-        } catch {
-          setNotice(text.callError);
-        }
-      } else if (
-        signal.kind === 'ice-candidate' &&
-        signal.candidate &&
-        peerRef.current?.remoteDescription
-      ) {
-        void peerRef.current
-          .addIceCandidate(signal.candidate)
-          .catch(() => setNotice(text.callError));
-      } else if (signal.kind === 'ice-candidate' && signal.candidate) {
-        pendingCandidatesRef.current.push(signal.candidate);
-      }
-    };
     joinRoom();
     socket.on('connect', joinRoom);
     socket.on('message:new', onMessage);
-    socket.on('call:signal', onSignal);
     return () => {
       socket.emit('conversation:leave', { conversationId });
       socket.off('connect', joinRoom);
       socket.off('message:new', onMessage);
-      socket.off('call:signal', onSignal);
-      finishCall(false);
     };
-    // The effect intentionally binds handlers to the active conversation only.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [socket, activeConversation?.id, queryClient, text.callError, finishCall]);
-
-  useEffect(() => {
-    if (localVideoRef.current) localVideoRef.current.srcObject = localStream;
-  }, [localStream, callActive, incomingOffer]);
-  useEffect(() => {
-    if (remoteVideoRef.current) remoteVideoRef.current.srcObject = remoteStream;
-  }, [remoteStream]);
+  }, [socket, activeConversation, queryClient]);
   useEffect(() => {
     if (messagesRef.current && lastMessageId) {
       messagesRef.current.scrollTop = messagesRef.current.scrollHeight;
     }
   }, [lastMessageId]);
-  useEffect(
-    () => () => {
-      localStreamRef.current?.getTracks().forEach((track) => track.stop());
-      peerRef.current?.close();
-    },
-    [],
-  );
-
-  const startCall = async () => {
-    if (!socket || !activeConversation || !iceServersQuery.data) return;
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
-      localStreamRef.current = stream;
-      setLocalStream(stream);
-      const peer = createPeerConnection(
-        socket,
-        activeConversation.id,
-        iceServersQuery.data.iceServers,
-        setRemoteStream,
-        () => setNotice(text.callError),
-      );
-      peerRef.current = peer;
-      stream.getTracks().forEach((track) => peer.addTrack(track, stream));
-      const offer = await peer.createOffer();
-      await peer.setLocalDescription(offer);
-      socket.emit('call:signal', {
-        conversationId: activeConversation.id,
-        kind: 'offer',
-        description: { type: offer.type, sdp: offer.sdp },
-      });
-      setCallActive(true);
-      setNotice('');
-    } catch {
-      finishCall(false);
-      setNotice(text.callError);
-    }
-  };
-
-  const answerCall = async () => {
-    if (!socket || !activeConversation || !incomingOffer || !iceServersQuery.data) return;
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
-      localStreamRef.current = stream;
-      setLocalStream(stream);
-      const peer = createPeerConnection(
-        socket,
-        activeConversation.id,
-        iceServersQuery.data.iceServers,
-        setRemoteStream,
-        () => setNotice(text.callError),
-      );
-      peerRef.current = peer;
-      stream.getTracks().forEach((track) => peer.addTrack(track, stream));
-      await peer.setRemoteDescription(incomingOffer);
-      await flushPendingCandidates(peer);
-      const answer = await peer.createAnswer();
-      await peer.setLocalDescription(answer);
-      socket.emit('call:signal', {
-        conversationId: activeConversation.id,
-        kind: 'answer',
-        description: { type: answer.type, sdp: answer.sdp },
-      });
-      setIncomingOffer(null);
-      setCallActive(true);
-      setNotice('');
-    } catch {
-      finishCall(false);
-      setNotice(text.callError);
-    }
-  };
-
   const openDirect = async (target: ChatUser) => {
     try {
       const conversation = await createDirectMutation.mutateAsync({ targetUserId: target.id });
       selectConversation(conversation);
       void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
+      closeDialog();
       setNotice('');
     } catch {
       setNotice(text.actionError);
     }
   };
 
-  const submitGroup = async (event: FormEvent) => {
-    event.preventDefault();
+  const submitGroup = async () => {
     if (!groupTitle.trim()) return;
     try {
       const conversation = await createGroupMutation.mutateAsync({
@@ -452,9 +304,7 @@ export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceP
         memberIds: selectedMemberIds,
       });
       selectConversation(conversation);
-      setGroupMode(false);
-      setGroupTitle('');
-      setSelectedMemberIds([]);
+      closeDialog();
       void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
       setNotice('');
     } catch {
@@ -486,6 +336,28 @@ export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceP
   const submitContactSearch = (event: FormEvent) => {
     event.preventDefault();
     setSubmittedSearch(search.trim());
+    setHasSubmittedContactSearch(true);
+  };
+
+  const closeDialog = () => {
+    setActiveDialog(null);
+    setSearch('');
+    setSubmittedSearch('');
+    setHasSubmittedContactSearch(false);
+    setSelectedMemberIds([]);
+    setGroupTitle('');
+  };
+
+  const openDialog = (dialog: NonNullable<typeof activeDialog>) => {
+    setSearch('');
+    setSubmittedSearch('');
+    setHasSubmittedContactSearch(false);
+    if (dialog === 'create-group') {
+      setGroupTitle('');
+      setSelectedMemberIds([]);
+    }
+    if (dialog === 'members') setVisibleMemberCount(PAGE_SIZE);
+    setActiveDialog(dialog);
   };
 
   const manageMember = async (contact: ChatUser) => {
@@ -502,8 +374,10 @@ export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceP
             conversationId: activeConversation.id,
             memberIds: [contact.id],
           });
-      if (updated) setSelectedConversation(updated);
-      else {
+      if (updated) {
+        setSelectedConversation(updated);
+        setVisibleMemberCount((count) => Math.max(count, updated.members.length));
+      } else {
         setSelectedConversation({
           ...activeConversation,
           members: activeConversation.members.filter((member) => member.userId !== contact.id),
@@ -565,6 +439,113 @@ export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceP
       current.includes(userId) ? current.filter((id) => id !== userId) : [...current, userId],
     );
 
+  useEffect(() => {
+    const element = membersRef.current;
+    if (!element || activeDialog !== 'members' || !activeConversation) return;
+    const sentinel = element.querySelector('[data-member-list-sentinel]');
+    if (!sentinel || visibleMemberCount >= activeConversation.members.length) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setVisibleMemberCount((count) =>
+            Math.min(count + PAGE_SIZE, activeConversation.members.length),
+          );
+        }
+      },
+      { root: element },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [activeConversation?.members.length, activeDialog, visibleMemberCount, activeConversation]);
+
+  const renderContactPicker = (mode: 'group' | 'direct' | 'add') => (
+    <div ref={contactsRef} className="h-fit max-h-56 overflow-y-auto rounded-md border">
+      {contacts.map((contact) => {
+        const isSelected = selectedMemberIds.includes(contact.id);
+        const isActiveMember =
+          activeConversation?.members.some((member) => member.userId === contact.id) ?? false;
+        if (mode === 'add' && isActiveMember) return null;
+        return (
+          <div
+            key={contact.id}
+            className="hover:bg-muted/50 flex items-center gap-1 border-b px-2 last:border-b-0"
+          >
+            {mode === 'group' ? (
+              <button
+                type="button"
+                onClick={() => toggleMember(contact.id)}
+                aria-pressed={isSelected}
+                className="flex min-w-0 flex-1 items-center gap-2 py-2 text-left text-sm"
+              >
+                <span className="border-input flex size-4 shrink-0 items-center justify-center rounded border">
+                  {isSelected && <Check className="size-3" />}
+                </span>
+                <Avatar className="ml-1 size-6 shrink-0">
+                  <AvatarImage
+                    src={contact.avatar || '/images/default-avatar.png'}
+                    alt={displayUser(contact)}
+                  />
+                  <AvatarFallback>
+                    {contact.fullName?.[0] || contact.username?.[0] || '?'}
+                  </AvatarFallback>
+                </Avatar>
+                <span className="truncate">{displayUser(contact)}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() =>
+                  mode === 'direct' ? void openDirect(contact) : void manageMember(contact)
+                }
+                className="flex min-w-0 flex-1 items-center gap-2 py-2 text-left text-sm"
+              >
+                <Avatar className="mr-1 size-6 shrink-0">
+                  <AvatarImage
+                    src={contact.avatar || '/images/default-avatar.png'}
+                    alt={displayUser(contact)}
+                  />
+                  <AvatarFallback>
+                    {contact.fullName?.[0] || contact.username?.[0] || '?'}
+                  </AvatarFallback>
+                </Avatar>
+                <span className="truncate">{displayUser(contact)}</span>
+                {mode === 'direct' ? (
+                  <MessageCircle className="text-muted-foreground ml-auto size-4 shrink-0" />
+                ) : (
+                  <UserPlus className="text-muted-foreground ml-auto size-4 shrink-0" />
+                )}
+              </button>
+            )}
+          </div>
+        );
+      })}
+      {fetchingMoreContacts && (
+        <>
+          <div data-chat-list-sentinel className="h-1" />
+          <LoaderCircle className="text-muted-foreground mx-auto my-2 size-4 animate-spin" />
+        </>
+      )}
+      {contactsQuery.isLoading && (
+        <p className="text-muted-foreground p-3 text-sm">{text.loading}</p>
+      )}
+      {!contacts.length && !contactsQuery.isLoading && (
+        <p className="text-muted-foreground p-3 text-sm">{text.noPeople}</p>
+      )}
+    </div>
+  );
+
+  const contactSearchInput = (
+    <form className="flex items-center gap-2" onSubmit={submitContactSearch}>
+      <Input
+        value={search}
+        aria-label={text.searchPeople}
+        placeholder={text.searchPeople}
+        onChange={(event) => setSearch(event.target.value)}
+        className="h-9"
+      />
+    </form>
+  );
+
   return (
     <main className="flex min-h-[calc(100dvh-8rem)] flex-col gap-4">
       <header className="flex items-center justify-between">
@@ -591,51 +572,44 @@ export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceP
         </div>
       )}
 
-      <section className="grid min-h-[34rem] flex-1 grid-cols-1 overflow-hidden rounded-xl border md:grid-cols-[19rem_minmax(0,1fr)]">
-        <aside className="flex min-h-72 flex-col border-b md:border-r md:border-b-0">
-          <div className="min-h-[65px] space-y-3 border-b p-3">
-            <div className="flex items-center justify-between">
-              <h2 className="font-semibold">{text.conversations}</h2>
-              {canManageGroups && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={groupMode ? 'secondary' : 'outline'}
-                  onClick={() => setGroupMode((value) => !value)}
-                >
-                  {groupMode ? <X /> : <Users />}
-                  {groupMode ? text.cancel : text.createGroup}
+      <section className="grid h-[calc(100dvh-12rem)] min-h-[34rem] grid-cols-1 grid-rows-[minmax(0,0.42fr)_minmax(0,0.58fr)] overflow-hidden rounded-xl border md:grid-cols-[19rem_minmax(0,1fr)] md:grid-rows-1">
+        <aside className="flex h-full min-h-0 flex-col border-b md:border-r md:border-b-0">
+          <div className="flex h-[65px] shrink-0 items-center justify-between gap-2 border-b px-3">
+            <h2 className="truncate font-semibold">{text.conversations}</h2>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" size="icon" variant="ghost" aria-label={text.moreActions}>
+                  <Ellipsis />
                 </Button>
-              )}
-            </div>
-            {groupMode && (
-              <form className="space-y-2" onSubmit={submitGroup}>
-                <Input
-                  value={groupTitle}
-                  onChange={(event) => setGroupTitle(event.target.value)}
-                  placeholder={text.groupName}
-                  maxLength={100}
-                  required
-                />
-                <Button
-                  type="submit"
-                  size="sm"
-                  className="w-full"
-                  disabled={!groupTitle.trim() || createGroupMutation.isPending}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {canManageGroups && (
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      window.setTimeout(() => openDialog('create-group'), 0);
+                    }}
+                  >
+                    <Users />
+                    {text.createGroup}
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem
+                  onSelect={() => {
+                    window.setTimeout(() => openDialog('find-people'), 0);
+                  }}
                 >
-                  {createGroupMutation.isPending ? (
-                    <LoaderCircle className="animate-spin" />
-                  ) : (
-                    <Check />
-                  )}
-                  {text.createGroup}
-                </Button>
-              </form>
-            )}
+                  <Search />
+                  {text.findPeople}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
-          <div ref={listRef} className="max-h-60 overflow-y-auto md:max-h-[38%]">
+          <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto">
             {conversations.map((conversation) => {
               const latest = conversation.messages?.[0];
+              const peer = conversation.members.find(
+                (member) => member.userId !== currentUserId,
+              )?.user;
               return (
                 <button
                   type="button"
@@ -644,16 +618,36 @@ export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceP
                     selectConversation(conversation);
                     setNotice('');
                   }}
-                  className={`hover:bg-muted/70 flex w-full flex-col items-start border-b px-3 py-3 text-left ${
+                  className={`hover:bg-muted/70 flex w-full flex-row items-center border-b px-3 py-3 text-left ${
                     selectedConversation?.id === conversation.id ? 'bg-muted' : ''
                   }`}
                 >
-                  <span className="w-full truncate font-medium">
-                    {conversationLabel(conversation)}
-                  </span>
-                  <span className="text-muted-foreground w-full truncate text-xs">
-                    {latest ? `${displayUser(latest.sender)}: ${latest.content}` : text.noMessages}
-                  </span>
+                  {conversation.type === 'GROUP' ? (
+                    <div className="bg-muted mr-2 flex size-6 shrink-0 items-center justify-center rounded-full">
+                      <Users className="size-4" />
+                    </div>
+                  ) : (
+                    <Avatar className="mr-1 size-6 shrink-0">
+                      <AvatarImage
+                        src={peer?.avatar || '/images/default-avatar.png'}
+                        alt={peer ? displayUser(peer) : ''}
+                      />
+                      <AvatarFallback>
+                        {peer?.fullName?.[0] || peer?.username?.[0] || '?'}
+                      </AvatarFallback>
+                    </Avatar>
+                  )}
+
+                  <div className="flex min-w-0 flex-col">
+                    <span className="w-full truncate font-medium">
+                      {conversationLabel(conversation)}
+                    </span>
+                    <span className="text-muted-foreground w-full truncate text-xs">
+                      {latest
+                        ? `${displayUser(latest.sender)}: ${latest.content}`
+                        : text.noMessages}
+                    </span>
+                  </div>
                 </button>
               );
             })}
@@ -665,93 +659,28 @@ export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceP
               <p className="text-muted-foreground p-4 text-sm">{text.noConversations}</p>
             )}
           </div>
-
-          <div className="flex min-h-0 flex-1 flex-col border-t">
-            <form className="flex items-center gap-2 border-b p-3" onSubmit={submitContactSearch}>
-              <Search className="text-muted-foreground size-4 shrink-0" />
-              <Input
-                value={search}
-                aria-label={text.searchPeople}
-                placeholder={text.searchPeople}
-                onChange={(event) => setSearch(event.target.value)}
-                className="h-8 border-0 shadow-none focus-visible:ring-0"
-              />
-            </form>
-            <div ref={contactsRef} className="max-h-56 flex-1 overflow-y-auto md:max-h-none">
-              {contacts.map((contact) => {
-                const isSelected = selectedMemberIds.includes(contact.id);
-                const isActiveMember =
-                  activeConversation?.members.some((member) => member.userId === contact.id) ??
-                  false;
-                return (
-                  <div
-                    key={contact.id}
-                    className="hover:bg-muted/50 flex items-center gap-1 border-b px-2"
-                  >
-                    {groupMode ? (
-                      <button
-                        type="button"
-                        onClick={() => toggleMember(contact.id)}
-                        aria-pressed={isSelected}
-                        className="flex min-w-0 flex-1 items-center gap-2 py-2 text-left text-sm"
-                      >
-                        <span className="border-input flex size-4 shrink-0 items-center justify-center rounded border">
-                          {isSelected && <Check className="size-3" />}
-                        </span>
-                        <span className="truncate">{displayUser(contact)}</span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => void openDirect(contact)}
-                        className="flex min-w-0 flex-1 items-center gap-2 py-2 text-left text-sm"
-                      >
-                        <MessageCircle className="text-muted-foreground size-4 shrink-0" />
-                        <span className="truncate">{displayUser(contact)}</span>
-                      </button>
-                    )}
-                    {canManageGroups && activeConversation?.type === 'GROUP' && (
-                      <Button
-                        type="button"
-                        size="icon-sm"
-                        variant="ghost"
-                        aria-label={isActiveMember ? text.removeMember : text.addMember}
-                        title={isActiveMember ? text.removeMember : text.addMember}
-                        disabled={contact.id === currentUserId}
-                        onClick={() => void manageMember(contact)}
-                      >
-                        {isActiveMember ? <X /> : <UserPlus />}
-                      </Button>
-                    )}
-                  </div>
-                );
-              })}
-              <div data-chat-list-sentinel className="h-1" />
-              {fetchingMoreContacts && (
-                <LoaderCircle className="text-muted-foreground mx-auto my-2 size-4 animate-spin" />
-              )}
-              {contactsQuery.isLoading && (
-                <p className="text-muted-foreground p-3 text-sm">{text.loading}</p>
-              )}
-              {!contacts.length && !contactsQuery.isLoading && (
-                <p className="text-muted-foreground p-3 text-sm">{text.noPeople}</p>
-              )}
-            </div>
-          </div>
         </aside>
 
-        <div className="flex min-h-[32rem] min-w-0 flex-col">
+        <div className="flex h-full min-h-0 min-w-0 flex-col">
           {activeConversation ? (
             <>
-              <header className="flex min-h-[65px] flex-wrap items-center justify-between gap-2 border-b p-3">
+              <header className="flex h-[65px] shrink-0 items-center justify-between gap-2 border-b px-3">
                 <div className="min-w-0">
                   <h2 className="truncate font-semibold">
                     {conversationLabel(activeConversation)}
                   </h2>
                   <p className="text-muted-foreground text-xs">
-                    {activeConversation.type === 'GROUP'
-                      ? `${activeConversation.members.length} ${text.members}`
-                      : text.privateChat}
+                    {activeConversation.type === 'GROUP' ? (
+                      <button
+                        type="button"
+                        onClick={() => openDialog('members')}
+                        className="hover:text-foreground underline-offset-4 hover:underline"
+                      >
+                        {activeConversation.members.length} {text.members}
+                      </button>
+                    ) : (
+                      text.privateChat
+                    )}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -790,91 +719,24 @@ export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceP
                       </div>
                     </details>
                   )}
-                  {activeConversation.type === 'DIRECT' && !incomingOffer && !callActive && (
+                  {activeConversation.type === 'DIRECT' && !callActive && !callConversationId && (
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
-                      disabled={!connected || iceServersQuery.isLoading || iceServersQuery.isError}
-                      onClick={() => void startCall()}
+                      disabled={!connected}
+                      onClick={() =>
+                        void startCall(activeConversation.id, conversationLabel(activeConversation))
+                      }
                     >
                       <Video />
                       {text.videoCall}
                     </Button>
                   )}
-                  {(callActive || incomingOffer) && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="destructive"
-                      onClick={() => finishCall(true)}
-                    >
-                      <PhoneOff />
-                      {text.endCall}
-                    </Button>
-                  )}
                 </div>
               </header>
 
-              {activeConversation.type === 'GROUP' && canManageGroups && (
-                <div className="border-b px-3 py-2">
-                  <p className="text-muted-foreground mb-1 flex items-center gap-1 text-xs">
-                    <Users className="size-3" /> {text.members}
-                  </p>
-                  <div className="flex flex-wrap gap-1">
-                    {activeConversation.members.map((member) => (
-                      <span key={member.userId} className="bg-muted rounded px-2 py-1 text-xs">
-                        {displayUser(member.user)}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {(incomingOffer || callActive) && (
-                <div className="bg-muted/20 grid grid-cols-2 gap-2 border-b p-3">
-                  {incomingOffer && (
-                    <div className="col-span-2 flex items-center justify-between">
-                      <span className="text-sm">{text.incomingCall}</span>
-                      <div className="flex gap-2">
-                        <Button
-                          size="sm"
-                          disabled={iceServersQuery.isLoading || iceServersQuery.isError}
-                          onClick={() => void answerCall()}
-                        >
-                          <Video /> {text.answer}
-                        </Button>
-                        <Button size="sm" variant="outline" onClick={() => finishCall(true)}>
-                          {text.decline}
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                  <div className="space-y-1">
-                    <p className="text-muted-foreground text-xs font-medium">
-                      {conversationLabel(activeConversation)}
-                    </p>
-                    <video
-                      ref={remoteVideoRef}
-                      autoPlay
-                      playsInline
-                      className="bg-muted max-h-48 w-full rounded-md"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <p className="text-muted-foreground text-xs font-medium">{text.you}</p>
-                    <video
-                      ref={localVideoRef}
-                      autoPlay
-                      playsInline
-                      muted
-                      className="bg-muted max-h-48 w-full rounded-md"
-                    />
-                  </div>
-                </div>
-              )}
-
-              <div ref={messagesRef} className="flex-1 space-y-3 overflow-y-auto p-4">
+              <div ref={messagesRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
                 <div data-chat-messages-sentinel className="h-1" />
                 {fetchingMoreMessages && (
                   <LoaderCircle className="text-muted-foreground mx-auto size-4 animate-spin" />
@@ -884,8 +746,19 @@ export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceP
                   return (
                     <div
                       key={message.id}
-                      className={`flex ${ownMessage ? 'justify-end' : 'justify-start'}`}
+                      className={`flex items-end ${ownMessage ? 'justify-end' : 'justify-start'}`}
                     >
+                      {!ownMessage && (
+                        <Avatar className="mr-1 size-5 shrink-0">
+                          <AvatarImage
+                            src={message.sender.avatar || '/images/default-avatar.png'}
+                            alt={displayUser(message.sender)}
+                          />
+                          <AvatarFallback>
+                            {message.sender.fullName?.[0] || message.sender.username?.[0] || '?'}
+                          </AvatarFallback>
+                        </Avatar>
+                      )}
                       <div
                         className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${
                           ownMessage ? 'bg-primary text-primary-foreground' : 'bg-muted'
@@ -913,7 +786,7 @@ export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceP
                   </p>
                 )}
               </div>
-              <form onSubmit={submitMessage} className="flex items-end gap-2 border-t p-3">
+              <form onSubmit={submitMessage} className="flex shrink-0 items-end gap-2 border-t p-3">
                 <Input
                   value={messageText}
                   onChange={(event) => setMessageText(event.target.value)}
@@ -939,6 +812,111 @@ export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceP
           )}
         </div>
       </section>
+
+      <Dialog
+        open={activeDialog === 'create-group'}
+        onOpenChange={(open) => !open && closeDialog()}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{text.createGroup}</DialogTitle>
+            <DialogDescription>{text.searchPeople}</DialogDescription>
+          </DialogHeader>
+          <Input
+            value={groupTitle}
+            onChange={(event) => setGroupTitle(event.target.value)}
+            placeholder={text.groupName}
+            aria-label={text.groupName}
+            maxLength={100}
+          />
+          {contactSearchInput}
+          {hasSubmittedContactSearch && renderContactPicker('group')}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={closeDialog}>
+              {text.cancel}
+            </Button>
+            <Button
+              type="button"
+              onClick={() => void submitGroup()}
+              disabled={!groupTitle.trim() || createGroupMutation.isPending}
+            >
+              {createGroupMutation.isPending && <LoaderCircle className="animate-spin" />}
+              {text.createGroup}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={activeDialog === 'find-people'} onOpenChange={(open) => !open && closeDialog()}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{text.findPeople}</DialogTitle>
+            <DialogDescription>{text.searchPeople}</DialogDescription>
+          </DialogHeader>
+          {contactSearchInput}
+          {hasSubmittedContactSearch && renderContactPicker('direct')}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={activeDialog === 'members' && activeConversation?.type === 'GROUP'}
+        onOpenChange={(open) => !open && closeDialog()}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{text.groupMembers}</DialogTitle>
+            <DialogDescription>
+              {activeConversation ? conversationLabel(activeConversation) : text.members}
+            </DialogDescription>
+          </DialogHeader>
+          {canManageGroups && (
+            <>
+              <p className="text-sm font-medium">{text.addMember}</p>
+              {contactSearchInput}
+              {hasSubmittedContactSearch && renderContactPicker('add')}
+            </>
+          )}
+          <div
+            ref={membersRef}
+            className="h-fit max-h-56 overflow-y-auto rounded-md border [&_[data-member-list-sentinel]]:h-0"
+          >
+            {visibleMembers.map((member) => (
+              <div
+                key={member.userId}
+                className="hover:bg-muted/50 flex items-center gap-2 border-b px-3 py-2 last:border-b-0"
+              >
+                <Avatar className="mr-1 size-6 shrink-0">
+                  <AvatarImage
+                    src={member.user.avatar || '/images/default-avatar.png'}
+                    alt={displayUser(member.user)}
+                  />
+                  <AvatarFallback>
+                    {member.user.fullName?.[0] || member.user.username?.[0] || '?'}
+                  </AvatarFallback>
+                </Avatar>
+                <span className="min-w-0 flex-1 truncate text-sm">{displayUser(member.user)}</span>
+                {canManageGroups && (
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={text.removeMember}
+                    title={text.removeMember}
+                    disabled={member.userId === currentUserId || removeMemberMutation.isPending}
+                    onClick={() => void manageMember(member.user)}
+                  >
+                    <X />
+                  </Button>
+                )}
+              </div>
+            ))}
+            <div data-member-list-sentinel className="h-1" />
+            {!visibleMembers.length && (
+              <p className="text-muted-foreground p-3 text-sm">{text.noPeople}</p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </main>
   );
 }
