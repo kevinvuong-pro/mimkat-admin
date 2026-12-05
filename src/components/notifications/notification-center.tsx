@@ -2,8 +2,8 @@
 
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
-import { useState, useEffect } from 'react';
 import { Bell, BellOff, Loader2 } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import {
@@ -12,6 +12,7 @@ import {
   listNotifications,
   createNotification,
   markNotificationRead,
+  getUnreadNotificationCount,
 } from '@/services/notifications';
 import { listUsers } from '@/services/rbac';
 import { Input } from '@/components/ui/input';
@@ -23,6 +24,7 @@ import {
   getExistingPushToken,
 } from '@/lib/notifications/firebase-messaging';
 import { hasPermission } from '@/lib/auth/permissions';
+import { useChatUnreadStore } from '@/stores/chat-unread/chat-unread-provider';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
@@ -43,6 +45,19 @@ export function NotificationCenter() {
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [permission, setPermission] = useState<NotificationPermission>('default');
 
+  const setNotificationUnreadCount = useChatUnreadStore(
+    (state) => state.setNotificationUnreadCount,
+  );
+
+  const refreshNotificationUnreadCount = useCallback(async () => {
+    try {
+      const result = await getUnreadNotificationCount();
+      setNotificationUnreadCount(result?.unreadCount ?? 0);
+    } catch {
+      // swallow lỗi mạng, badge sẽ được khôi phục sau lần kết nối lại
+    }
+  }, [setNotificationUnreadCount]);
+
   const permissions = useCurrentUserStore((state) => state.currentUser?.permissions ?? []);
   const canSend = hasPermission(permissions, 'notifications', 'create');
   const canReadUsers = hasPermission(permissions, 'users', 'read');
@@ -60,7 +75,10 @@ export function NotificationCenter() {
   const markReadMutation = useMutation({
     mutationFn: markNotificationRead,
     onError: (error) => toast.error(error.message),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+    onSuccess: async () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      await refreshNotificationUnreadCount();
+    },
   });
   const sendMutation = useMutation({
     mutationFn: createNotification,

@@ -15,7 +15,9 @@ import {
 } from '@/components/ui/sidebar';
 import { NavMain } from './nav-main';
 import { NavUser } from './nav-user';
+import { Badge } from '@/components/ui/badge';
 import { hasPermission } from '@/lib/auth/permissions';
+import { useChatUnreadStore } from '@/stores/chat-unread/chat-unread-provider';
 import { usePreferencesStore } from '@/stores/preferences/preferences-provider';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 
@@ -27,6 +29,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     })),
   );
   const permissions = useCurrentUserStore((state) => state.currentUser?.permissions ?? []);
+  const unreadConversationCount = useChatUnreadStore((state) => state.unreadConversationCount);
+  const notificationUnreadCount = useChatUnreadStore((state) => state.notificationUnreadCount);
 
   return (
     <Sidebar {...props} variant={sidebarVariant} collapsible={sidebarCollapsible}>
@@ -68,6 +72,10 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   url: '/messages',
                   title: 'Messages',
                   icon: MessageCircle,
+                  badge:
+                    unreadConversationCount > 0 ? (
+                      <Badge variant="destructive">{unreadConversationCount}</Badge>
+                    ) : undefined,
                 },
                 ...(hasPermission(permissions, 'notifications', 'read')
                   ? [
@@ -75,6 +83,10 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                         icon: Bell,
                         url: '/notifications',
                         title: 'Notifications',
+                        badge:
+                          notificationUnreadCount > 0 ? (
+                            <Badge variant="destructive">{notificationUnreadCount}</Badge>
+                          ) : undefined,
                       },
                     ]
                   : []),

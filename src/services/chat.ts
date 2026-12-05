@@ -1,6 +1,7 @@
 import type {
   ChatListRequest,
   IceServersResponse,
+  UnreadSummaryResponse,
   ChatSearchUsersRequest,
   SendChatMessageRequest,
   ListChatMessagesRequest,
@@ -8,6 +9,8 @@ import type {
   SendChatMessageResponse,
   ListChatMessagesResponse,
   ListConversationsResponse,
+  MarkConversationReadRequest,
+  MarkConversationReadResponse,
   CreateGroupConversationRequest,
   DeleteGroupConversationRequest,
   UpdateGroupConversationRequest,
@@ -157,6 +160,30 @@ export async function getIceServers() {
     const endpoint = '/chat/ice-servers';
 
     const response: IceServersResponse = await apiClient.get(endpoint);
+
+    return response.data;
+  } catch (error) {
+    throw handleApiError(error);
+  }
+}
+
+export async function markConversationRead(data: MarkConversationReadRequest) {
+  try {
+    const endpoint = `/chat/conversations/${data.conversationId}/read`;
+
+    const response: MarkConversationReadResponse = await apiClient.post(endpoint);
+
+    return response.data;
+  } catch (error) {
+    throw handleApiError(error);
+  }
+}
+
+export async function getUnreadSummary() {
+  try {
+    const endpoint = '/chat/unread-summary';
+
+    const response: UnreadSummaryResponse = await apiClient.get(endpoint);
 
     return response.data;
   } catch (error) {

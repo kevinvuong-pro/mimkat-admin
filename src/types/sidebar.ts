@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { LucideIcon } from 'lucide-react';
 
 export interface NavSubItem {
@@ -5,6 +6,7 @@ export interface NavSubItem {
   title: string;
   isNew?: boolean;
   newTab?: boolean;
+  badge?: ReactNode;
   icon?: LucideIcon;
   comingSoon?: boolean;
 }
@@ -14,6 +16,7 @@ export interface NavMainItem {
   title: string;
   isNew?: boolean;
   newTab?: boolean;
+  badge?: ReactNode;
   icon?: LucideIcon;
   comingSoon?: boolean;
   subItems?: NavSubItem[];

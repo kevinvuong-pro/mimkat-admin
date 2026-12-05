@@ -54,6 +54,7 @@ type RegisterFcmTokenResponse = SuccessResponse<{
 type ListNotificationsResponse = SuccessResponse<PaginatedData<NotificationItem>>;
 type CreateNotificationResponse = SuccessResponse<{ created: number }>;
 type MarkNotificationReadResponse = SuccessResponse<{ id: string; read: boolean }>;
+type UnreadNotificationCountResponse = SuccessResponse<{ unreadCount: number }>;
 
 export type {
   PushPlatform,
@@ -72,4 +73,5 @@ export type {
   ListNotificationsResponse,
   CreateNotificationResponse,
   MarkNotificationReadResponse,
+  UnreadNotificationCountResponse,
 };

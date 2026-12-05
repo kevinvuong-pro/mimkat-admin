@@ -1,0 +1,241 @@
+'use client';
+
+import { toast } from 'sonner';
+import { useRouter } from 'next/navigation';
+import { useRef, useEffect, useCallback } from 'react';
+
+import { useChatSocket } from './use-chat-socket';
+import { getUnreadSummary } from '@/services/chat';
+import { useQueryClient } from '@tanstack/react-query';
+import { getUnreadNotificationCount } from '@/services/notifications';
+import { useChatUnreadStore } from '@/stores/chat-unread/chat-unread-provider';
+import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
+
+export interface ChatRealtimeOptions {
+  onMessage?: (payload: {
+    unreadCount: number;
+    conversationId: string;
+    message: { id: string; content: string; senderId: string; createdAt: string };
+  }) => void;
+}
+
+export function useChatRealtime(options: ChatRealtimeOptions = {}) {
+  const router = useRouter();
+  const { socket } = useChatSocket();
+  const queryClient = useQueryClient();
+  const currentUser = useCurrentUserStore((state) => state.currentUser);
+
+  const setNotificationUnreadCount = useChatUnreadStore(
+    (state) => state.setNotificationUnreadCount,
+  );
+  const setUnreadSummary = useChatUnreadStore((state) => state.setUnreadSummary);
+  const setConversationUnread = useChatUnreadStore((state) => state.setConversationUnread);
+  const markConversationReadStore = useChatUnreadStore((state) => state.markConversationRead);
+  const notificationUnreadCount = useChatUnreadStore((state) => state.notificationUnreadCount);
+  const unreadConversationCount = useChatUnreadStore((state) => state.unreadConversationCount);
+
+  const optionsRef = useRef(options);
+
+  useEffect(() => {
+    optionsRef.current = options;
+  }, [options]);
+
+  // Khi nhận tin nhắn mới (dù có chọn cuộc hội thoại hay không)
+  const handleMessageNew = useCallback(
+    (payload: {
+      conversationId: string;
+      message: {
+        id: string;
+        content: string;
+        senderId: string;
+        createdAt: string;
+        sender?: { fullName?: string | null; username?: string | null };
+      };
+      unreadCount: number;
+    }) => {
+      const { conversationId, message, unreadCount } = payload;
+
+      // Cập nhật badge unread chính xác trên từng item hội thoại (số đã tính từ server)
+      setConversationUnread(conversationId, unreadCount);
+
+      // Cập nhật cache tin nhắn nếu đang mở hội thoại đó
+      const messageQueryKey = ['chat', 'messages', conversationId];
+      if (queryClient.getQueryData(messageQueryKey)) {
+        queryClient.setQueryData(
+          messageQueryKey,
+          (
+            current: { pages: { items: any[]; meta: unknown }[]; pageParams: number[] } | undefined,
+          ) => {
+            if (!current) return current;
+            if (current.pages.some((page) => page.items.some((item) => item.id === message.id))) {
+              return current;
+            }
+            const [first, ...rest] = current.pages;
+            return {
+              ...current,
+              pages: [{ ...first, items: [message, ...first.items] }, ...rest],
+            };
+          },
+        );
+      }
+
+      // Invalidate danh sách hội thoại để cập nhật lần cuối / unread realtime
+      void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
+
+      // Hiển thị toast trên mọi màn hình (trừ tin nhắn của chính bản thân gửi)
+      const isHidden = document.visibilityState !== 'visible';
+      const senderName = message.sender?.fullName || message.sender?.username || 'Người dùng';
+      const isCurrentTabFocused = document.hasFocus();
+      const isOwnMessage = message.senderId === (currentUser?.id ?? '');
+
+      if (!isOwnMessage) {
+        toast(`${senderName}: ${message.content}`, {
+          id: `chat-message-${message.id}`,
+          className: 'chat-realtime-toast',
+          action: {
+            label: 'Xem',
+            onClick: () => {
+              toast.dismiss(`chat-message-${message.id}`);
+              if (typeof window !== 'undefined') {
+                router.push(`/messages?conversation=${conversationId}`);
+              }
+            },
+          },
+          ...(isHidden || !isCurrentTabFocused ? { requireInteraction: true } : {}),
+          ...(isHidden ? { icon: '💬' } : {}),
+        });
+      }
+
+      optionsRef.current.onMessage?.({ conversationId, message, unreadCount });
+    },
+    [router, setConversationUnread, queryClient, currentUser],
+  );
+
+  // Khi tạo cuộc hội thoại mới (bên phía người được thêm / người nhận)
+  const handleConversationNew = useCallback(
+    (conversation: {
+      id: string;
+      title: string | null;
+      type: string;
+      updatedAt: string | Date;
+    }) => {
+      void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
+      void getUnreadSummary().then((summary: any) => {
+        const data = summary.data ?? summary;
+        setUnreadSummary({
+          conversationUnreadCounts: data.conversationUnreadCounts ?? [],
+          unreadConversationCount: data.unreadConversationCount ?? 0,
+        });
+      });
+      toast('Cuộc hội thoại mới', {
+        id: `chat-conversation-${conversation.id}`,
+        className: 'chat-realtime-toast',
+        action: {
+          label: 'Xem',
+          onClick: () => {
+            toast.dismiss(`chat-conversation-${conversation.id}`);
+            if (typeof window !== 'undefined') {
+              router.push(`/messages?conversation=${conversation.id}`);
+            }
+          },
+        },
+      });
+    },
+    [router, queryClient, setUnreadSummary],
+  );
+
+  // Thông báo mới (sidebar badge)
+  const handleNotificationNew = useCallback(
+    (notification: {
+      id: string;
+      type: string;
+      title: string;
+      body: string | null;
+      url: string | null;
+      createdAt: string | Date;
+    }) => {
+      setNotificationUnreadCount(notificationUnreadCount + 1);
+      toast(notification.title, {
+        description: notification.body,
+        id: `chat-notification-${notification.id}`,
+        className: 'chat-realtime-toast',
+        action: {
+          label: 'Xem',
+          onClick: () => {
+            toast.dismiss(`chat-notification-${notification.id}`);
+            if (notification.url && typeof window !== 'undefined') {
+              router.push(notification.url);
+            }
+          },
+        },
+      });
+    },
+    [router, setNotificationUnreadCount, notificationUnreadCount],
+  );
+
+  // Xóa / rời khỏi cuộc hội thoại
+  const handleConversationChange = useCallback(
+    (payload: { conversationId: string }) => {
+      markConversationReadStore(payload.conversationId);
+      void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
+    },
+    [markConversationReadStore, queryClient],
+  );
+
+  useEffect(() => {
+    if (!socket) return;
+    socket.on('message:new', handleMessageNew);
+    socket.on('conversation:new', handleConversationNew);
+    socket.on('notification:new', handleNotificationNew);
+    socket.on('conversation:removed', handleConversationChange);
+    socket.on('conversation:deleted', handleConversationChange);
+    return () => {
+      socket.off('message:new', handleMessageNew);
+      socket.off('conversation:new', handleConversationNew);
+      socket.off('notification:new', handleNotificationNew);
+      socket.off('conversation:removed', handleConversationChange);
+      socket.off('conversation:deleted', handleConversationChange);
+    };
+  }, [
+    socket,
+    handleMessageNew,
+    handleConversationNew,
+    handleNotificationNew,
+    handleConversationChange,
+  ]);
+
+  // Khởi tạo unread summary khi mount
+  useEffect(() => {
+    if (!currentUser) return;
+    void getUnreadSummary().then((summary: any) => {
+      const data = summary.data ?? summary;
+      setUnreadSummary({
+        conversationUnreadCounts: data.conversationUnreadCounts ?? [],
+        unreadConversationCount: data.unreadConversationCount ?? 0,
+      });
+    });
+    // Khởi tạo badge thông báo chưa đọc từ server
+    void getUnreadNotificationCount().then((result: any) => {
+      setNotificationUnreadCount(result?.unreadCount ?? 0);
+    });
+  }, [currentUser, setUnreadSummary, setNotificationUnreadCount]);
+
+  // Làm mới badge thông báo chưa đọc (gọi sau khi đọc thông báo ở NotificationCenter)
+  const refreshNotificationUnreadCount = useCallback(async () => {
+    try {
+      const result = await getUnreadNotificationCount();
+      setNotificationUnreadCount(result?.unreadCount ?? 0);
+    } catch {
+      // swallow lỗi réseau, badge sẽ được khôi phục sau lần kết nối lại
+    }
+  }, [setNotificationUnreadCount]);
+
+  return {
+    unreadConversationCount,
+    notificationUnreadCount,
+    setConversationUnread,
+    markConversationReadStore,
+    setNotificationUnreadCount,
+    refreshNotificationUnreadCount,
+  };
+}

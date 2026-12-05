@@ -9,6 +9,7 @@ import type {
   CreateNotificationResponse,
   MarkNotificationReadRequest,
   MarkNotificationReadResponse,
+  UnreadNotificationCountResponse,
 } from '@/types';
 import { apiClient } from '@/lib/api/api-client';
 import { handleApiError } from '@/lib/api/error-handler';
@@ -73,10 +74,23 @@ const markNotificationRead = async (data: MarkNotificationReadRequest) => {
   }
 };
 
+const getUnreadNotificationCount = async () => {
+  try {
+    const endpoint = '/notifications/unread-count';
+
+    const response: UnreadNotificationCountResponse = await apiClient.get(endpoint);
+
+    return response.data;
+  } catch (error) {
+    throw handleApiError(error);
+  }
+};
+
 export {
   revokeFcmToken,
   registerFcmToken,
   listNotifications,
   createNotification,
   markNotificationRead,
+  getUnreadNotificationCount,
 };

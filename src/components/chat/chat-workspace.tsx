@@ -13,8 +13,8 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { useRef, useMemo, useState, useEffect, type FormEvent } from 'react';
 import { useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
+import { useRef, useMemo, useState, useEffect, useCallback, type FormEvent } from 'react';
 
 import {
   searchChatUsers,
@@ -43,17 +43,21 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useI18n } from '@/context/i18n';
+import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { markConversationRead } from '@/services/chat';
 import { useChatSocket } from '@/hooks/use-chat-socket';
 import { useChatCall } from '@/components/chat/chat-call-provider';
 import type { ChatUser, ChatMessage, ChatConversation } from '@/types';
+import { useChatUnreadStore } from '@/stores/chat-unread/chat-unread-provider';
 
 const PAGE_SIZE = 20;
 
 interface ChatWorkspaceProps {
   currentUserId: string;
   canManageGroups: boolean;
+  initialConversationId?: string;
 }
 
 const displayUser = (user: ChatUser) => user.fullName || user.username || user.id;
@@ -88,7 +92,11 @@ function addMessage(
   return true;
 }
 
-export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceProps) {
+export function ChatWorkspace({
+  currentUserId,
+  canManageGroups,
+  initialConversationId,
+}: ChatWorkspaceProps) {
   const { t } = useI18n();
   const { socket, connected, connectionFailed } = useChatSocket();
   const { callActive, callConversationId, startCall } = useChatCall();
@@ -114,6 +122,26 @@ export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceP
   const [selectedConversation, setSelectedConversation] = useState<ChatConversation | null>(null);
 
   const text = t.chat;
+
+  const conversationUnreadCounts = useChatUnreadStore((state) => state.conversationUnreadCounts);
+  const markConversationReadStore = useChatUnreadStore((state) => state.markConversationRead);
+
+  const conversationUnreadMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const entry of conversationUnreadCounts) {
+      map.set(entry.conversationId, entry.unreadCount);
+    }
+    return map;
+  }, [conversationUnreadCounts]);
+
+  const markConversationReadHandler = useCallback(
+    async (conversationId: string) => {
+      await markConversationRead({ conversationId });
+      markConversationReadStore(conversationId);
+      void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
+    },
+    [markConversationReadStore, queryClient],
+  );
 
   const conversationsQuery = useInfiniteQuery({
     initialPageParam: 1,
@@ -148,7 +176,7 @@ export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceP
         page: pageParam,
         limit: PAGE_SIZE,
       }),
-    queryKey: ['chat', 'messages', selectedConversation?.id],
+    queryKey: ['chat', 'messages', selectedConversation?.id, initialConversationId],
     getNextPageParam: (lastPage) =>
       lastPage.meta.hasNextPage ? lastPage.meta.page + 1 : undefined,
   });
@@ -159,8 +187,9 @@ export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceP
     [messagesQuery.data],
   );
   const activeConversation =
-    conversations.find((conversation) => conversation.id === selectedConversation?.id) ??
-    selectedConversation;
+    conversations.find(
+      (conversation) => conversation.id === selectedConversation?.id || initialConversationId,
+    ) ?? selectedConversation;
   const lastMessageId = messages.at(-1)?.id;
   const visibleMembers = activeConversation?.members.slice(0, visibleMemberCount) ?? [];
   const conversationLabel = (conversation: ChatConversation) => {
@@ -193,9 +222,14 @@ export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceP
     fetchNextPage: fetchMoreMessages,
     isFetchingNextPage: fetchingMoreMessages,
   } = messagesQuery;
-  const selectConversation = (conversation: ChatConversation) => {
+  const selectConversation = async (conversation: ChatConversation) => {
     setSelectedConversation(conversation);
     setGroupTitleDraft(conversation.title ?? '');
+    // Chỉ gọi 2 API đọc + tải lại danh sách khi cuộc hội thoại có tin nhắn chưa đọc
+    const unreadCount = conversationUnreadMap.get(conversation.id) ?? 0;
+    if (unreadCount > 0) {
+      await markConversationReadHandler(conversation.id);
+    }
   };
   useEffect(() => {
     if (!socket) return;
@@ -258,8 +292,13 @@ export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceP
     if (!socket || !activeConversation) return;
     const conversationId = activeConversation.id;
     const joinRoom = () => socket.emit('conversation:join', { conversationId });
-    const onMessage = (message: ChatMessage) => {
-      if (message.conversationId !== conversationId) return;
+    const onMessage = (payload: {
+      conversationId: string;
+      message: ChatMessage;
+      unreadCount: number;
+    }) => {
+      if (payload.conversationId !== conversationId) return;
+      const message = payload.message;
       if (!addMessage(queryClient, conversationId, message)) {
         void queryClient.invalidateQueries({
           queryKey: ['chat', 'messages', conversationId],
@@ -624,7 +663,7 @@ export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceP
                       <Users className="size-4" />
                     </div>
                   ) : (
-                    <Avatar className="mr-1 size-6 shrink-0">
+                    <Avatar className="mr-4 size-6 shrink-0">
                       <AvatarImage
                         src={peer?.avatar || '/images/default-avatar.png'}
                         alt={peer ? displayUser(peer) : ''}
@@ -635,15 +674,26 @@ export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceP
                     </Avatar>
                   )}
 
-                  <div className="flex min-w-0 flex-col">
-                    <span className="w-full truncate font-medium">
-                      {conversationLabel(conversation)}
-                    </span>
+                  <div className="relative flex min-w-0 flex-1 flex-col justify-center pr-8">
+                    <span className="truncate font-medium">{conversationLabel(conversation)}</span>
+
                     <span className="text-muted-foreground w-full truncate text-xs">
                       {latest
                         ? `${displayUser(latest.sender)}: ${latest.content}`
                         : text.noMessages}
                     </span>
+
+                    {(() => {
+                      const count = conversationUnreadMap.get(conversation.id) ?? 0;
+                      return count > 0 ? (
+                        <Badge
+                          variant="destructive"
+                          className="absolute top-1/2 right-0 -translate-y-1/2"
+                        >
+                          {count}
+                        </Badge>
+                      ) : null;
+                    })()}
                   </div>
                 </button>
               );
@@ -873,41 +923,45 @@ export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceP
               {hasSubmittedContactSearch && renderContactPicker('add')}
             </>
           )}
-          <div
-            ref={membersRef}
-            className="h-fit max-h-56 overflow-y-auto rounded-md border [&_[data-member-list-sentinel]]:h-0"
-          >
-            {visibleMembers.map((member) => (
-              <div
-                key={member.userId}
-                className="hover:bg-muted/50 flex items-center gap-2 border-b px-3 py-2 last:border-b-0"
-              >
-                <Avatar className="mr-1 size-6 shrink-0">
-                  <AvatarImage
-                    src={member.user.avatar || '/images/default-avatar.png'}
-                    alt={displayUser(member.user)}
-                  />
-                  <AvatarFallback>
-                    {member.user.fullName?.[0] || member.user.username?.[0] || '?'}
-                  </AvatarFallback>
-                </Avatar>
-                <span className="min-w-0 flex-1 truncate text-sm">{displayUser(member.user)}</span>
-                {canManageGroups && (
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label={text.removeMember}
-                    title={text.removeMember}
-                    disabled={member.userId === currentUserId || removeMemberMutation.isPending}
-                    onClick={() => void manageMember(member.user)}
-                  >
-                    <X />
-                  </Button>
-                )}
-              </div>
-            ))}
-            <div data-member-list-sentinel className="h-1" />
+          <div ref={membersRef} className="h-fit max-h-56 overflow-y-auto rounded-md border">
+            <div>
+              {visibleMembers.map((member) => (
+                <div
+                  key={member.userId}
+                  className="hover:bg-muted/50 flex items-center gap-2 border-b px-3 py-2 last:border-b-0"
+                >
+                  <Avatar className="mr-1 size-6 shrink-0">
+                    <AvatarImage
+                      src={member.user.avatar || '/images/default-avatar.png'}
+                      alt={displayUser(member.user)}
+                    />
+                    <AvatarFallback>
+                      {member.user.fullName?.[0] || member.user.username?.[0] || '?'}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="min-w-0 flex-1 truncate text-sm">
+                    {displayUser(member.user)}
+                  </span>
+
+                  {canManageGroups && (
+                    <Button
+                      type="button"
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label={text.removeMember}
+                      title={text.removeMember}
+                      disabled={member.userId === currentUserId || removeMemberMutation.isPending}
+                      onClick={() => void manageMember(member.user)}
+                    >
+                      <X />
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <div data-member-list-sentinel className="-mt-1 h-1" />
+
             {!visibleMembers.length && (
               <p className="text-muted-foreground p-3 text-sm">{text.noPeople}</p>
             )}

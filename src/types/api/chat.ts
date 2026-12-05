@@ -27,6 +27,11 @@ interface ChatConversation {
   members: { userId: string; user: ChatUser }[];
 }
 
+interface UnreadSummaryEntry {
+  unreadCount: number;
+  conversationId: string;
+}
+
 // Request
 interface ChatListRequest {
   page: number;
@@ -37,10 +42,19 @@ interface ChatSearchUsersRequest extends ChatListRequest {
   search?: string;
 }
 
+interface MarkConversationReadRequest {
+  conversationId: string;
+}
+
 // Response
 type ChatResponse<T> = SuccessResponse<T> & { data: T };
 
 type IceServersResponse = ChatResponse<{ iceServers: RTCIceServer[] }>;
+
+type UnreadSummaryResponse = ChatResponse<{
+  unreadConversationCount: number;
+  conversationUnreadCounts: UnreadSummaryEntry[];
+}>;
 
 interface SendChatMessageRequest {
   content: string;
@@ -58,6 +72,12 @@ type SendChatMessageResponse = ChatResponse<ChatMessage>;
 type ListChatMessagesResponse = ChatResponse<PaginatedData<ChatMessage>>;
 
 type ListConversationsResponse = ChatResponse<PaginatedData<ChatConversation>>;
+
+type MarkConversationReadResponse = ChatResponse<{
+  reset: boolean;
+  unreadCount: number;
+  conversationId: string;
+}>;
 
 interface CreateGroupConversationRequest {
   title: string;
@@ -110,19 +130,23 @@ export type {
   ChatUser,
   ChatMessage,
   ChatConversation,
+  UnreadSummaryEntry,
 
   //Request
   ChatListRequest,
   ChatSearchUsersRequest,
+  MarkConversationReadRequest,
 
   // Response
   IceServersResponse,
+  UnreadSummaryResponse,
   SendChatMessageRequest,
   ListChatMessagesRequest,
   SearchChatUsersResponse,
   SendChatMessageResponse,
   ListChatMessagesResponse,
   ListConversationsResponse,
+  MarkConversationReadResponse,
   CreateGroupConversationRequest,
   DeleteGroupConversationRequest,
   UpdateGroupConversationRequest,

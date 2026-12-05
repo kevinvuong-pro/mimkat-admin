@@ -7,7 +7,9 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ChatSocketProvider } from '@/hooks/use-chat-socket';
 import { ChatCallProvider } from '@/components/chat/chat-call-provider';
+import { ChatRealtimeListener } from '@/components/chat-realtime-listener';
 import { LayoutControls } from './(dashboard)/_components/sidebar/layout-controls';
+import { ChatUnreadStoreProvider } from '@/stores/chat-unread/chat-unread-provider';
 import { CurrentUserStoreProvider } from '@/stores/current-user/current-user-provider';
 import { SidebarInset, SidebarTrigger, SidebarProvider } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/app/(private)/(dashboard)/_components/sidebar/app-sidebar';
@@ -19,52 +21,55 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
 
   return (
     <CurrentUserStoreProvider>
-      <ChatSocketProvider>
-        <ChatCallProvider>
-          <SessionLocationCapture />
-          <SidebarProvider defaultOpen={defaultOpen}>
-            <AppSidebar />
-            <SidebarInset
-              className={cn(
-                '[html[data-content-layout=centered]_&]:mx-auto! [html[data-content-layout=centered]_&]:max-w-screen-2xl!',
-                // Adds right margin for inset sidebar in centered layout up to 113rem.
-                // On wider screens with collapsed sidebar, removes margin and sets margin auto for alignment.
-                'max-[113rem]:peer-data-[variant=inset]:mr-2! min-[101rem]:peer-data-[variant=inset]:peer-data-[state=collapsed]:mr-auto!',
-              )}
-            >
-              <header
+      <ChatUnreadStoreProvider>
+        <ChatSocketProvider>
+          <ChatCallProvider>
+            <ChatRealtimeListener />
+            <SessionLocationCapture />
+            <SidebarProvider defaultOpen={defaultOpen}>
+              <AppSidebar />
+              <SidebarInset
                 className={cn(
-                  'flex h-12 shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12',
-                  // Handle sticky navbar style with conditional classes so blur, background, z-index, and rounded corners remain consistent across all SidebarVariant layouts.
-                  '[html[data-navbar-style=sticky]_&]:bg-background/50 [html[data-navbar-style=sticky]_&]:sticky [html[data-navbar-style=sticky]_&]:top-0 [html[data-navbar-style=sticky]_&]:z-50 [html[data-navbar-style=sticky]_&]:overflow-hidden [html[data-navbar-style=sticky]_&]:rounded-t-[inherit] [html[data-navbar-style=sticky]_&]:backdrop-blur-md',
+                  '[html[data-content-layout=centered]_&]:mx-auto! [html[data-content-layout=centered]_&]:max-w-screen-2xl!',
+                  // Adds right margin for inset sidebar in centered layout up to 113rem.
+                  // On wider screens with collapsed sidebar, removes margin and sets margin auto for alignment.
+                  'max-[113rem]:peer-data-[variant=inset]:mr-2! min-[101rem]:peer-data-[variant=inset]:peer-data-[state=collapsed]:mr-auto!',
                 )}
               >
-                <div className="relative flex w-full items-center justify-between px-4 lg:px-6">
-                  <div className="flex items-center gap-1 lg:gap-2">
-                    <SidebarTrigger className="-ml-1" />
+                <header
+                  className={cn(
+                    'flex h-12 shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12',
+                    // Handle sticky navbar style with conditional classes so blur, background, z-index, and rounded corners remain consistent across all SidebarVariant layouts.
+                    '[html[data-navbar-style=sticky]_&]:bg-background/50 [html[data-navbar-style=sticky]_&]:sticky [html[data-navbar-style=sticky]_&]:top-0 [html[data-navbar-style=sticky]_&]:z-50 [html[data-navbar-style=sticky]_&]:overflow-hidden [html[data-navbar-style=sticky]_&]:rounded-t-[inherit] [html[data-navbar-style=sticky]_&]:backdrop-blur-md',
+                  )}
+                >
+                  <div className="relative flex w-full items-center justify-between px-4 lg:px-6">
+                    <div className="flex items-center gap-1 lg:gap-2">
+                      <SidebarTrigger className="-ml-1" />
+                    </div>
+                    <div className="flex flex-1 items-center justify-evenly md:hidden">
+                      <Button asChild size="icon-sm" variant="ghost">
+                        <Link prefetch={false} href="/sessions" aria-label="Sessions">
+                          <Monitor />
+                        </Link>
+                      </Button>
+                      <Button asChild size="icon-sm" variant="ghost">
+                        <Link prefetch={false} href="/profile" aria-label="Profile">
+                          <User />
+                        </Link>
+                      </Button>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <LayoutControls />
+                    </div>
                   </div>
-                  <div className="flex flex-1 items-center justify-evenly md:hidden">
-                    <Button asChild size="icon-sm" variant="ghost">
-                      <Link prefetch={false} href="/sessions" aria-label="Sessions">
-                        <Monitor />
-                      </Link>
-                    </Button>
-                    <Button asChild size="icon-sm" variant="ghost">
-                      <Link prefetch={false} href="/profile" aria-label="Profile">
-                        <User />
-                      </Link>
-                    </Button>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <LayoutControls />
-                  </div>
-                </div>
-              </header>
-              <div className="h-full min-w-0 p-4 md:p-6">{children}</div>
-            </SidebarInset>
-          </SidebarProvider>
-        </ChatCallProvider>
-      </ChatSocketProvider>
+                </header>
+                <div className="h-full min-w-0 p-4 md:p-6">{children}</div>
+              </SidebarInset>
+            </SidebarProvider>
+          </ChatCallProvider>
+        </ChatSocketProvider>
+      </ChatUnreadStoreProvider>
     </CurrentUserStoreProvider>
   );
 }

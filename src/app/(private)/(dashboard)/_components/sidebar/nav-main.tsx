@@ -10,6 +10,7 @@ import {
   SidebarGroup,
   SidebarMenuSub,
   SidebarMenuItem,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarGroupLabel,
   SidebarMenuSubItem,
@@ -60,6 +61,7 @@ const NavItemExpanded = ({
               {item.icon && <item.icon />}
               <span>{item.title}</span>
               {item.comingSoon && <IsComingSoon />}
+              {item.badge && <SidebarMenuBadge>{item.badge}</SidebarMenuBadge>}
               <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
             </SidebarMenuButton>
           ) : (
@@ -73,6 +75,7 @@ const NavItemExpanded = ({
                 {item.icon && <item.icon />}
                 <span>{item.title}</span>
                 {item.comingSoon && <IsComingSoon />}
+                {item.badge && <SidebarMenuBadge>{item.badge}</SidebarMenuBadge>}
               </Link>
             </SidebarMenuButton>
           )}
@@ -125,6 +128,7 @@ const NavItemCollapsed = ({
           >
             {item.icon && <item.icon />}
             <span>{item.title}</span>
+            {item.badge && <SidebarMenuBadge>{item.badge}</SidebarMenuBadge>}
             <ChevronRight />
           </SidebarMenuButton>
         </DropdownMenuTrigger>
