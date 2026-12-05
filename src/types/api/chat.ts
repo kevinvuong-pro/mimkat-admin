@@ -59,15 +59,6 @@ type ListChatMessagesResponse = ChatResponse<PaginatedData<ChatMessage>>;
 
 type ListConversationsResponse = ChatResponse<PaginatedData<ChatConversation>>;
 
-interface MarkConversationReadRequest {
-  conversationId: string;
-}
-
-type MarkConversationReadResponse = ChatResponse<{
-  readAt: string;
-  conversationId: string;
-}>;
-
 interface CreateGroupConversationRequest {
   title: string;
   memberIds: string[];
@@ -132,8 +123,6 @@ export type {
   SendChatMessageResponse,
   ListChatMessagesResponse,
   ListConversationsResponse,
-  MarkConversationReadRequest,
-  MarkConversationReadResponse,
   CreateGroupConversationRequest,
   DeleteGroupConversationRequest,
   UpdateGroupConversationRequest,

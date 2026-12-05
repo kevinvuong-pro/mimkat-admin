@@ -21,7 +21,6 @@ import {
   sendChatMessage,
   listChatMessages,
   listConversations,
-  markConversationRead,
   addConversationMembers,
   createGroupConversation,
   deleteGroupConversation,
@@ -171,7 +170,6 @@ export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceP
   };
 
   const sendMessageMutation = useMutation({ mutationFn: sendChatMessage });
-  const markReadMutation = useMutation({ mutationFn: markConversationRead });
   const addMembersMutation = useMutation({ mutationFn: addConversationMembers });
   const createGroupMutation = useMutation({ mutationFn: createGroupConversation });
   const updateGroupMutation = useMutation({ mutationFn: updateGroupConversation });
@@ -198,7 +196,6 @@ export function ChatWorkspace({ currentUserId, canManageGroups }: ChatWorkspaceP
   const selectConversation = (conversation: ChatConversation) => {
     setSelectedConversation(conversation);
     setGroupTitleDraft(conversation.title ?? '');
-    markReadMutation.mutate({ conversationId: conversation.id });
   };
   useEffect(() => {
     if (!socket) return;
