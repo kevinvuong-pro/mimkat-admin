@@ -127,6 +127,7 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
           unreadConversationCount: data.unreadConversationCount ?? 0,
         });
       });
+      if (conversation.type === 'DIRECT') return;
       toast('Cuộc hội thoại mới', {
         id: `chat-conversation-${conversation.id}`,
         className: 'chat-realtime-toast',
@@ -145,33 +146,9 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
   );
 
   // Thông báo mới (sidebar badge)
-  const handleNotificationNew = useCallback(
-    (notification: {
-      id: string;
-      type: string;
-      title: string;
-      body: string | null;
-      url: string | null;
-      createdAt: string | Date;
-    }) => {
-      setNotificationUnreadCount(notificationUnreadCount + 1);
-      toast(notification.title, {
-        description: notification.body,
-        id: `chat-notification-${notification.id}`,
-        className: 'chat-realtime-toast',
-        action: {
-          label: 'Xem',
-          onClick: () => {
-            toast.dismiss(`chat-notification-${notification.id}`);
-            if (notification.url && typeof window !== 'undefined') {
-              router.push(notification.url);
-            }
-          },
-        },
-      });
-    },
-    [router, setNotificationUnreadCount, notificationUnreadCount],
-  );
+  const handleNotificationNew = useCallback(() => {
+    setNotificationUnreadCount(notificationUnreadCount + 1);
+  }, [setNotificationUnreadCount, notificationUnreadCount]);
 
   // Xóa / rời khỏi cuộc hội thoại
   const handleConversationChange = useCallback(
