@@ -65,8 +65,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   title: 'Page 2',
                 },
                 {
-                  url: '/message',
-                  title: 'Message',
+                  url: '/messages',
+                  title: 'Messages',
                   icon: MessageCircle,
                 },
                 ...(hasPermission(permissions, 'notifications', 'read')
