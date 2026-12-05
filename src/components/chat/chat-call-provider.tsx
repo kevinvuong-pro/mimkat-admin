@@ -14,7 +14,9 @@ import {
 import { useI18n } from '@/context/i18n';
 import { Button } from '@/components/ui/button';
 import { getIceServers } from '@/services/chat';
+import { hasPermission } from '@/lib/auth/permissions';
 import { useChatSocket } from '@/hooks/use-chat-socket';
+import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 
 interface CallSignal {
   senderId: string;
@@ -64,6 +66,8 @@ const displayPeer = (peer: CallSignal['sender']) => peer?.fullName || peer?.user
 export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   const { t } = useI18n();
   const { socket } = useChatSocket();
+  const permissions = useCurrentUserStore((state) => state.currentUser?.permissions ?? []);
+
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const peerRef = useRef<RTCPeerConnection | null>(null);
@@ -82,6 +86,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   const [incomingOffer, setIncomingOffer] = useState<RTCSessionDescriptionInit | null>(null);
 
   const text = t.chat;
+  const canCall = hasPermission(permissions, 'chat', 'call');
 
   const finishCall = useCallback(
     (notifyPeer: boolean) => {
@@ -120,7 +125,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
-    if (!socket) return;
+    if (!socket || !canCall) return;
     const onSignal = async (signal: CallSignal) => {
       if (signal.kind === 'offer' && signal.description) {
         const currentId = callConversationIdRef.current;
@@ -155,7 +160,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
     return () => {
       socket.off('call:signal', onSignal);
     };
-  }, [finishCall, showCallError, socket, text.otherParticipant]);
+  }, [canCall, finishCall, showCallError, socket, text.otherParticipant]);
 
   useEffect(() => {
     if (localVideoRef.current) localVideoRef.current.srcObject = localStream;
@@ -172,7 +177,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   );
 
   const startCall = async (conversationId: string, peerLabel: string) => {
-    if (!socket || callConversationIdRef.current || callBusy) return;
+    if (!canCall || !socket || callConversationIdRef.current || callBusy) return;
     callConversationIdRef.current = conversationId;
     setCallConversationId(conversationId);
     setCallPeerLabel(peerLabel);

@@ -1,21 +1,36 @@
 'use client';
 
+import { useI18n } from '@/context/i18n';
 import { useSearchParams } from 'next/navigation';
+import { hasPermission } from '@/lib/auth/permissions';
 import { ChatWorkspace } from '@/components/chat/chat-workspace';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 
 export default function MessagePage() {
+  const { t } = useI18n();
   const searchParams = useSearchParams();
   const currentUser = useCurrentUserStore((state) => state.currentUser);
   if (!currentUser) return null;
 
-  const canManageGroups = currentUser.roles.some(({ name }) =>
-    ['admin', 'system-admin'].includes(name),
-  );
+  const permissions = currentUser.permissions ?? [];
+  const canCall = hasPermission(permissions, 'chat', 'call');
+  const canReadChat = hasPermission(permissions, 'chat', 'read');
+  const canSendMessages = hasPermission(permissions, 'chat', 'send');
+  const canManageGroups = hasPermission(permissions, 'chat', 'manage_groups');
+
+  if (!canReadChat) {
+    return (
+      <p role="alert" className="text-destructive">
+        {t.chat.noPermission}
+      </p>
+    );
+  }
 
   return (
     <ChatWorkspace
+      canCall={canCall}
       currentUserId={currentUser.id}
+      canSendMessages={canSendMessages}
       canManageGroups={canManageGroups}
       initialConversationId={searchParams.get('conversation') ?? undefined}
     />

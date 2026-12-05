@@ -55,8 +55,10 @@ import { useChatUnreadStore } from '@/stores/chat-unread/chat-unread-provider';
 const PAGE_SIZE = 20;
 
 interface ChatWorkspaceProps {
+  canCall: boolean;
   currentUserId: string;
   canManageGroups: boolean;
+  canSendMessages: boolean;
   initialConversationId?: string;
 }
 
@@ -93,8 +95,10 @@ function addMessage(
 }
 
 export function ChatWorkspace({
+  canCall,
   currentUserId,
   canManageGroups,
+  canSendMessages,
   initialConversationId,
 }: ChatWorkspaceProps) {
   const { t } = useI18n();
@@ -155,8 +159,8 @@ export function ChatWorkspace({
     queryKey: ['chat', 'users', submittedSearch],
     enabled:
       hasSubmittedContactSearch &&
-      (activeDialog === 'create-group' ||
-        activeDialog === 'find-people' ||
+      ((activeDialog === 'create-group' && canManageGroups) ||
+        (activeDialog === 'find-people' && canSendMessages) ||
         (activeDialog === 'members' && canManageGroups)),
     queryFn: ({ pageParam }) =>
       searchChatUsers({
@@ -321,6 +325,7 @@ export function ChatWorkspace({
     }
   }, [lastMessageId]);
   const openDirect = async (target: ChatUser) => {
+    if (!canSendMessages) return;
     try {
       const conversation = await createDirectMutation.mutateAsync({ targetUserId: target.id });
       selectConversation(conversation);
@@ -350,6 +355,7 @@ export function ChatWorkspace({
 
   const submitMessage = async (event: FormEvent) => {
     event.preventDefault();
+    if (!canSendMessages) return;
     const content = messageText.trim();
     if (!content || !activeConversation) return;
     try {
@@ -612,33 +618,37 @@ export function ChatWorkspace({
         <aside className="flex h-full min-h-0 flex-col border-b md:border-r md:border-b-0">
           <div className="flex h-[65px] shrink-0 items-center justify-between gap-2 border-b px-3">
             <h2 className="truncate font-semibold">{text.conversations}</h2>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button type="button" size="icon" variant="ghost" aria-label={text.moreActions}>
-                  <Ellipsis />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {canManageGroups && (
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      window.setTimeout(() => openDialog('create-group'), 0);
-                    }}
-                  >
-                    <Users />
-                    {text.createGroup}
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem
-                  onSelect={() => {
-                    window.setTimeout(() => openDialog('find-people'), 0);
-                  }}
-                >
-                  <Search />
-                  {text.findPeople}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {(canManageGroups || canSendMessages) && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" size="icon" variant="ghost" aria-label={text.moreActions}>
+                    <Ellipsis />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {canManageGroups && (
+                    <DropdownMenuItem
+                      onSelect={() => {
+                        window.setTimeout(() => openDialog('create-group'), 0);
+                      }}
+                    >
+                      <Users />
+                      {text.createGroup}
+                    </DropdownMenuItem>
+                  )}
+                  {canSendMessages && (
+                    <DropdownMenuItem
+                      onSelect={() => {
+                        window.setTimeout(() => openDialog('find-people'), 0);
+                      }}
+                    >
+                      <Search />
+                      {text.findPeople}
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
           <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto">
             {conversations.map((conversation) => {
@@ -766,20 +776,26 @@ export function ChatWorkspace({
                       </div>
                     </details>
                   )}
-                  {activeConversation.type === 'DIRECT' && !callActive && !callConversationId && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={!connected}
-                      onClick={() =>
-                        void startCall(activeConversation.id, conversationLabel(activeConversation))
-                      }
-                    >
-                      <Video />
-                      {text.videoCall}
-                    </Button>
-                  )}
+                  {canCall &&
+                    activeConversation.type === 'DIRECT' &&
+                    !callActive &&
+                    !callConversationId && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={!connected}
+                        onClick={() =>
+                          void startCall(
+                            activeConversation.id,
+                            conversationLabel(activeConversation),
+                          )
+                        }
+                      >
+                        <Video />
+                        {text.videoCall}
+                      </Button>
+                    )}
                 </div>
               </header>
 
@@ -833,23 +849,28 @@ export function ChatWorkspace({
                   </p>
                 )}
               </div>
-              <form onSubmit={submitMessage} className="flex shrink-0 items-end gap-2 border-t p-3">
-                <Input
-                  value={messageText}
-                  onChange={(event) => setMessageText(event.target.value)}
-                  placeholder={text.messagePlaceholder}
-                  maxLength={4000}
-                  aria-label={text.messagePlaceholder}
-                />
-                <Button
-                  type="submit"
-                  size="icon"
-                  aria-label={text.send}
-                  disabled={!messageText.trim() || sendMessageMutation.isPending}
+              {canSendMessages && (
+                <form
+                  onSubmit={submitMessage}
+                  className="flex shrink-0 items-end gap-2 border-t p-3"
                 >
-                  <Send />
-                </Button>
-              </form>
+                  <Input
+                    value={messageText}
+                    onChange={(event) => setMessageText(event.target.value)}
+                    placeholder={text.messagePlaceholder}
+                    maxLength={4000}
+                    aria-label={text.messagePlaceholder}
+                  />
+                  <Button
+                    type="submit"
+                    size="icon"
+                    aria-label={text.send}
+                    disabled={!messageText.trim() || sendMessageMutation.isPending}
+                  >
+                    <Send />
+                  </Button>
+                </form>
+              )}
             </>
           ) : (
             <div className="text-muted-foreground flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">

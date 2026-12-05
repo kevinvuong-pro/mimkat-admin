@@ -6,6 +6,7 @@ import { useRef, useEffect, useCallback } from 'react';
 
 import { useChatSocket } from './use-chat-socket';
 import { getUnreadSummary } from '@/services/chat';
+import { hasPermission } from '@/lib/auth/permissions';
 import { useQueryClient } from '@tanstack/react-query';
 import { getUnreadNotificationCount } from '@/services/notifications';
 import { useChatUnreadStore } from '@/stores/chat-unread/chat-unread-provider';
@@ -35,6 +36,9 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
   const unreadConversationCount = useChatUnreadStore((state) => state.unreadConversationCount);
 
   const optionsRef = useRef(options);
+  const permissions = currentUser?.permissions ?? [];
+  const canReadChat = hasPermission(permissions, 'chat', 'read');
+  const canReadNotifications = hasPermission(permissions, 'notifications', 'read');
 
   useEffect(() => {
     optionsRef.current = options;
@@ -161,20 +165,30 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
 
   useEffect(() => {
     if (!socket) return;
-    socket.on('message:new', handleMessageNew);
-    socket.on('conversation:new', handleConversationNew);
-    socket.on('notification:new', handleNotificationNew);
-    socket.on('conversation:removed', handleConversationChange);
-    socket.on('conversation:deleted', handleConversationChange);
+    if (canReadChat) {
+      socket.on('message:new', handleMessageNew);
+      socket.on('conversation:new', handleConversationNew);
+      socket.on('conversation:removed', handleConversationChange);
+      socket.on('conversation:deleted', handleConversationChange);
+    }
+    if (canReadNotifications) {
+      socket.on('notification:new', handleNotificationNew);
+    }
     return () => {
-      socket.off('message:new', handleMessageNew);
-      socket.off('conversation:new', handleConversationNew);
-      socket.off('notification:new', handleNotificationNew);
-      socket.off('conversation:removed', handleConversationChange);
-      socket.off('conversation:deleted', handleConversationChange);
+      if (canReadChat) {
+        socket.off('message:new', handleMessageNew);
+        socket.off('conversation:new', handleConversationNew);
+        socket.off('conversation:removed', handleConversationChange);
+        socket.off('conversation:deleted', handleConversationChange);
+      }
+      if (canReadNotifications) {
+        socket.off('notification:new', handleNotificationNew);
+      }
     };
   }, [
     socket,
+    canReadChat,
+    canReadNotifications,
     handleMessageNew,
     handleConversationNew,
     handleNotificationNew,
@@ -184,28 +198,46 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
   // Khởi tạo unread summary khi mount
   useEffect(() => {
     if (!currentUser) return;
-    void getUnreadSummary().then((summary: any) => {
-      const data = summary.data ?? summary;
-      setUnreadSummary({
-        conversationUnreadCounts: data.conversationUnreadCounts ?? [],
-        unreadConversationCount: data.unreadConversationCount ?? 0,
+    if (canReadChat) {
+      void getUnreadSummary().then((summary: any) => {
+        const data = summary.data ?? summary;
+        setUnreadSummary({
+          conversationUnreadCounts: data.conversationUnreadCounts ?? [],
+          unreadConversationCount: data.unreadConversationCount ?? 0,
+        });
       });
-    });
-    // Khởi tạo badge thông báo chưa đọc từ server
-    void getUnreadNotificationCount().then((result: any) => {
-      setNotificationUnreadCount(result?.unreadCount ?? 0);
-    });
-  }, [currentUser, setUnreadSummary, setNotificationUnreadCount]);
+    } else {
+      setUnreadSummary({ conversationUnreadCounts: [], unreadConversationCount: 0 });
+    }
+    if (canReadNotifications) {
+      // Khởi tạo badge thông báo chưa đọc từ server
+      void getUnreadNotificationCount().then((result: any) => {
+        setNotificationUnreadCount(result?.unreadCount ?? 0);
+      });
+    } else {
+      setNotificationUnreadCount(0);
+    }
+  }, [
+    currentUser,
+    canReadChat,
+    canReadNotifications,
+    setUnreadSummary,
+    setNotificationUnreadCount,
+  ]);
 
   // Làm mới badge thông báo chưa đọc (gọi sau khi đọc thông báo ở NotificationCenter)
   const refreshNotificationUnreadCount = useCallback(async () => {
+    if (!canReadNotifications) {
+      setNotificationUnreadCount(0);
+      return;
+    }
     try {
       const result = await getUnreadNotificationCount();
       setNotificationUnreadCount(result?.unreadCount ?? 0);
     } catch {
       // swallow lỗi réseau, badge sẽ được khôi phục sau lần kết nối lại
     }
-  }, [setNotificationUnreadCount]);
+  }, [canReadNotifications, setNotificationUnreadCount]);
 
   return {
     unreadConversationCount,

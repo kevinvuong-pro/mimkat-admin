@@ -68,15 +68,19 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   url: '/page-2',
                   title: 'Page 2',
                 },
-                {
-                  url: '/messages',
-                  title: 'Messages',
-                  icon: MessageCircle,
-                  badge:
-                    unreadConversationCount > 0 ? (
-                      <Badge variant="destructive">{unreadConversationCount}</Badge>
-                    ) : undefined,
-                },
+                ...(hasPermission(permissions, 'chat', 'read')
+                  ? [
+                      {
+                        url: '/messages',
+                        title: 'Messages',
+                        icon: MessageCircle,
+                        badge:
+                          unreadConversationCount > 0 ? (
+                            <Badge variant="destructive">{unreadConversationCount}</Badge>
+                          ) : undefined,
+                      },
+                    ]
+                  : []),
                 ...(hasPermission(permissions, 'notifications', 'read')
                   ? [
                       {

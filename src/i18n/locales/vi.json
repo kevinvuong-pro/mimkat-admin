@@ -39,7 +39,8 @@
     "selectConversation": "Chọn cuộc trò chuyện hoặc tìm người để bắt đầu.",
     "actionError": "Không thể thực hiện thao tác. Vui lòng thử lại.",
     "callError": "Không thể bắt đầu hoặc kết nối cuộc gọi. Kiểm tra quyền camera/micro và mạng.",
-    "dismiss": "Đóng"
+    "dismiss": "Đóng",
+    "noPermission": "Bạn không có quyền truy cập trò chuyện."
   },
   "home": {
     "language": "Ngôn ngữ",
