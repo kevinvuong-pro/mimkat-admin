@@ -1,4 +1,5 @@
 export * from './auth';
+export * from './chat';
 export * from './rbac';
 export * from './user';
 export * from './session';
