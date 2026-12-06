@@ -572,7 +572,7 @@ export function ChatWorkspace({
     return () => observer.disconnect();
   }, [activeConversation?.members.length, activeDialog, visibleMemberCount, activeConversation]);
 
-  const renderContactPicker = (mode: 'group' | 'direct' | 'add') => (
+  const renderContactPicker = (mode: 'group' | 'add') => (
     <div ref={contactsRef} className="h-fit max-h-56 overflow-y-auto rounded-md border">
       {contacts.map((contact) => {
         const isSelected = selectedMemberIds.includes(contact.id);
@@ -608,9 +608,7 @@ export function ChatWorkspace({
             ) : (
               <button
                 type="button"
-                onClick={() =>
-                  mode === 'direct' ? void openDirect(contact) : void manageMember(contact)
-                }
+                onClick={() => void manageMember(contact)}
                 className="flex min-w-0 flex-1 items-center gap-2 py-2 text-left text-sm"
               >
                 <Avatar className="mr-1 size-6 shrink-0">
@@ -623,11 +621,7 @@ export function ChatWorkspace({
                   </AvatarFallback>
                 </Avatar>
                 <span className="truncate">{displayUser(contact)}</span>
-                {mode === 'direct' ? (
-                  <MessageCircle className="text-muted-foreground ml-auto size-4 shrink-0" />
-                ) : (
-                  <UserPlus className="text-muted-foreground ml-auto size-4 shrink-0" />
-                )}
+                <UserPlus className="text-muted-foreground ml-auto size-4 shrink-0" />
               </button>
             )}
           </div>

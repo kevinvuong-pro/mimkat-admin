@@ -9,13 +9,6 @@ export function formatDate(value: string | number | Date, locale: Locale): strin
   }).format(new Date(value));
 }
 
-export function formatShortDate(value: string | number | Date, locale: Locale): string {
-  return new Intl.DateTimeFormat(localeMap[locale], {
-    day: 'numeric',
-    month: 'short',
-  }).format(new Date(value));
-}
-
 export function formatNumber(value: number, locale: Locale): string {
   return new Intl.NumberFormat(localeMap[locale]).format(value);
 }

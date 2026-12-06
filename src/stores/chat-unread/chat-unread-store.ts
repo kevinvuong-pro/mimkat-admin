@@ -18,7 +18,6 @@ export type ChatUnreadState = {
     conversationUnreadCounts: ConversationUnreadEntry[];
   }) => void;
   markConversationRead: (conversationId: string) => void;
-  incrementConversationUnread: (conversationId: string) => void;
   setConversationUnread: (conversationId: string, unreadCount: number) => void;
 };
 
@@ -54,19 +53,6 @@ export const createChatUnreadStore = (init?: Partial<ChatUnreadState>) =>
         const counts = state.conversationUnreadCounts.map((c) =>
           c.conversationId === conversationId ? { ...c, unreadCount: 0 } : c,
         );
-        return {
-          conversationUnreadCounts: counts,
-          unreadConversationCount: counts.filter((c) => c.unreadCount > 0).length,
-        };
-      }),
-    incrementConversationUnread: (conversationId) =>
-      set((state) => {
-        const counts = state.conversationUnreadCounts.map((c) => {
-          if (c.conversationId === conversationId) {
-            return { ...c, unreadCount: c.unreadCount + 1 };
-          }
-          return c;
-        });
         return {
           conversationUnreadCounts: counts,
           unreadConversationCount: counts.filter((c) => c.unreadCount > 0).length,

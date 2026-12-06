@@ -65,7 +65,7 @@ Set `NEXT_PUBLIC_API_URL` in `.env` to the URL where the API is running:
 NEXT_PUBLIC_API_URL=http://localhost:3000
 ```
 
-For browser and PWA push notifications, also configure the Firebase Web App and public VAPID values shown in `.env.example`. The API must have its Firebase service-account credential configured. The **Notifications** page includes the inbox, browser opt-in controls, and a recipient composer for users with the required RBAC permissions. Setup and API details are documented in the API repository at `documents/modules/push-notifications.md`.
+For browser and PWA push notifications, also configure the Firebase Web App and public VAPID values shown in `.env.example`. The API must have its Firebase service-account credential configured. A global `PushTokenSync` automatically syncs an existing granted browser FCM token on login (unless the user has opted out), and foreground pushes in `sw.js` forward the notification (including `url`) only to the focused/visible tab. The **Notifications** page includes the inbox, browser opt-in controls, and a recipient composer for users with the required RBAC permissions. Setup and API details are documented in the API repository at `documents/modules/push-notifications.md`.
 
 4. Run the development server:
 
