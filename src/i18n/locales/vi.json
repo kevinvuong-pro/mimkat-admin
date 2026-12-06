@@ -2,7 +2,6 @@
   "chat": {
     "title": "Trò chuyện",
     "description": "Nhắn tin riêng và trò chuyện nhóm theo thời gian thực.",
-    "connected": "Đã kết nối",
     "reconnecting": "Đang kết nối...",
     "connectionFailed": "Không thể kết nối",
     "moreActions": "Tùy chọn khác",

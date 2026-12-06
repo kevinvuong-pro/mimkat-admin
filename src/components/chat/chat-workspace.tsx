@@ -824,14 +824,12 @@ export function ChatWorkspace({
           <h1 className="text-2xl font-semibold">{text.title}</h1>
           <p className="text-muted-foreground text-sm">{text.description}</p>
         </div>
-        <span className="text-muted-foreground flex items-center gap-2 text-sm" role="status">
-          <span className={`size-2 rounded-full ${connected ? 'bg-green-500' : 'bg-amber-500'}`} />
-          {connectionFailed
-            ? text.connectionFailed
-            : connected
-              ? text.connected
-              : text.reconnecting}
-        </span>
+        {connected ? null : (
+          <span className="text-muted-foreground flex items-center gap-2 text-sm" role="status">
+            <span className="size-2 rounded-full bg-amber-500" />
+            {connectionFailed ? text.connectionFailed : text.reconnecting}
+          </span>
+        )}
       </header>
 
       {notice && (
