@@ -1,6 +1,5 @@
 'use client';
 
-import { Video, PhoneOff, LoaderCircle } from 'lucide-react';
 import {
   useRef,
   useMemo,
@@ -10,6 +9,7 @@ import {
   useCallback,
   createContext,
 } from 'react';
+import { Video, PhoneOff, LoaderCircle } from 'lucide-react';
 
 import {
   Dialog,

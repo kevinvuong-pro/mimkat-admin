@@ -7,12 +7,6 @@
   "theme_color": "#2563eb",
   "short_name": "Mimkat Admin",
   "background_color": "#ffffff",
-  "related_applications": [
-    {
-      "platform": "webapp",
-      "url": "/manifest.webmanifest"
-    }
-  ],
   "icons": [
     {
       "sizes": "192x192",
@@ -37,6 +31,12 @@
       "sizes": "512x512",
       "type": "image/png",
       "src": "/images/icon-512.png"
+    }
+  ],
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "/manifest.webmanifest"
     }
   ],
   "launch_handler": {

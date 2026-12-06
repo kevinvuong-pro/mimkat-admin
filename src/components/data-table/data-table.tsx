@@ -1,4 +1,3 @@
-import * as React from 'react';
 import {
   useSensor,
   DndContext,
@@ -10,6 +9,7 @@ import {
   type DragEndEvent,
   type UniqueIdentifier,
 } from '@dnd-kit/core';
+import * as React from 'react';
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { arrayMove, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { flexRender, type ColumnDef, type Table as TanStackTable } from '@tanstack/react-table';

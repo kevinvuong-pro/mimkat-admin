@@ -1,12 +1,12 @@
 out
 .env
-**/.env
 .git
 *.log
 .next
 .env.*
-**/.env.*
+**/.env
 coverage
+**/.env.*
 .gitignore
 node_modules
 !.env.example

@@ -9,8 +9,8 @@ import { useState, useContext, useEffect, createContext } from 'react';
 import { getMe } from '@/services/users';
 import { CurrentUserState } from '@/types';
 import { Button } from '@/components/ui/button';
-import { clearTokens, getAccessToken } from '@/lib/auth/auth-token-storage';
 import { createCurrentUserStore } from './current-user-store';
+import { clearTokens, getAccessToken } from '@/lib/auth/auth-token-storage';
 
 const CurrentUserStoreContext = createContext<StoreApi<CurrentUserState> | null>(null);
 
