@@ -168,6 +168,11 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
     void queryClient.invalidateQueries({ queryKey: ['notifications'] });
   }, [incrementNotificationUnread, queryClient]);
 
+  // Cập nhật thông tin cuộc hội thoại (đổi tên nhóm, thêm/xoá thành viên)
+  const handleConversationUpdated = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
+  }, [queryClient]);
+
   // Xóa / rời khỏi cuộc hội thoại
   const handleConversationChange = useCallback(
     (payload: { conversationId: string }) => {
@@ -212,6 +217,7 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
     if (canReadChat) {
       socket.on('message:new', handleMessageNew);
       socket.on('conversation:new', handleConversationNew);
+      socket.on('conversation:updated', handleConversationUpdated);
       socket.on('conversation:removed', handleConversationChange);
       socket.on('conversation:deleted', handleConversationChange);
     }
@@ -223,6 +229,7 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
       if (canReadChat) {
         socket.off('message:new', handleMessageNew);
         socket.off('conversation:new', handleConversationNew);
+        socket.off('conversation:updated', handleConversationUpdated);
         socket.off('conversation:removed', handleConversationChange);
         socket.off('conversation:deleted', handleConversationChange);
       }
@@ -237,6 +244,7 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
     syncUnreadCounts,
     handleMessageNew,
     handleConversationNew,
+    handleConversationUpdated,
     handleNotificationNew,
     handleConversationChange,
   ]);

@@ -131,7 +131,13 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
     const onSignal = async (signal: CallSignal) => {
       if (signal.kind === 'offer' && signal.description) {
         const currentId = callConversationIdRef.current;
-        if (currentId && currentId !== signal.conversationId) return;
+        if (currentId && currentId !== signal.conversationId) {
+          socket.emit('call:signal', { conversationId: signal.conversationId, kind: 'end' });
+          return;
+        }
+        if (currentId === signal.conversationId && (peerRef.current || localStreamRef.current)) {
+          finishCall(false);
+        }
         callConversationIdRef.current = signal.conversationId;
         setCallConversationId(signal.conversationId);
         setCallPeerLabel(displayPeer(signal.sender) || text.otherParticipant);
@@ -158,9 +164,19 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
         }
       }
     };
+    const onException = () => {
+      if (callConversationIdRef.current) showCallError();
+    };
+    const onDisconnect = () => {
+      if (callConversationIdRef.current) finishCall(false);
+    };
     socket.on('call:signal', onSignal);
+    socket.on('exception', onException);
+    socket.on('disconnect', onDisconnect);
     return () => {
       socket.off('call:signal', onSignal);
+      socket.off('exception', onException);
+      socket.off('disconnect', onDisconnect);
     };
   }, [canCall, finishCall, showCallError, socket, text.otherParticipant]);
 

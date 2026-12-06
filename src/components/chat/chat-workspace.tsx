@@ -249,10 +249,17 @@ export function ChatWorkspace({
     getNextPageParam: (lastPage) =>
       lastPage.meta.hasNextPage ? lastPage.meta.page + 1 : undefined,
   });
-  const messages = useMemo(
-    () => messagesQuery.data?.pages.flatMap((page) => page.items).reverse() ?? [],
-    [messagesQuery.data],
-  );
+  const messages = useMemo(() => {
+    const seen = new Set<string>();
+    const flat = messagesQuery.data?.pages.flatMap((page) => page.items) ?? [];
+    const unique: ChatMessage[] = [];
+    for (const item of flat) {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      unique.push(item);
+    }
+    return unique.reverse();
+  }, [messagesQuery.data]);
   const lastMessageId = messages.at(-1)?.id;
   const visibleMembers = activeConversation?.members.slice(0, visibleMemberCount) ?? [];
   const conversationLabel = (conversation: ChatConversation) => {
@@ -306,12 +313,12 @@ export function ChatWorkspace({
   }, [activeConversationId, setActiveConversationIdStore]);
 
   useEffect(() => {
-    if (!activeConversationId) return;
-    const unreadCount = conversationUnreadMap.get(activeConversationId) ?? 0;
+    if (!activeConversation) return;
+    const unreadCount = conversationUnreadMap.get(activeConversation.id) ?? 0;
     if (unreadCount > 0) {
-      void markConversationReadHandler(activeConversationId);
+      void markConversationReadHandler(activeConversation.id);
     }
-  }, [activeConversationId, conversationUnreadMap, markConversationReadHandler]);
+  }, [activeConversation, conversationUnreadMap, markConversationReadHandler]);
 
   useEffect(() => {
     if (!socket) return;
@@ -374,29 +381,13 @@ export function ChatWorkspace({
     if (!socket || !activeConversationId) return;
     const conversationId = activeConversationId;
     const joinRoom = () => socket.emit('conversation:join', { conversationId });
-    const onMessage = (payload: {
-      conversationId: string;
-      message: ChatMessage;
-      unreadCount: number;
-    }) => {
-      if (payload.conversationId !== conversationId) return;
-      const message = payload.message;
-      if (!addMessage(queryClient, conversationId, message)) {
-        void queryClient.invalidateQueries({
-          queryKey: ['chat', 'messages', conversationId],
-        });
-      }
-      void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
-    };
     joinRoom();
     socket.on('connect', joinRoom);
-    socket.on('message:new', onMessage);
     return () => {
       socket.emit('conversation:leave', { conversationId });
       socket.off('connect', joinRoom);
-      socket.off('message:new', onMessage);
     };
-  }, [socket, activeConversationId, queryClient]);
+  }, [socket, activeConversationId]);
   useEffect(() => {
     if (messagesRef.current && lastMessageId) {
       messagesRef.current.scrollTop = messagesRef.current.scrollHeight;

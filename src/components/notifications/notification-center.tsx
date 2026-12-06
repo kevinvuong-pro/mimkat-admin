@@ -83,7 +83,8 @@ export function NotificationCenter() {
     queryFn: () => listNotifications({ page, limit: 10 }),
   });
   const recipientsSearchMutation = useMutation({
-    mutationFn: (searchTerm: string) => listUsers({ page: 1, limit: 100, search: searchTerm }),
+    mutationFn: (searchTerm: string) =>
+      listUsers({ page: 1, limit: 100, search: searchTerm, isActive: true }),
   });
   const searchRecipients = recipientsSearchMutation.mutate;
 
@@ -367,7 +368,7 @@ export function NotificationCenter() {
                     value={url}
                     onChange={(event) => setUrl(event.target.value)}
                     placeholder="/home"
-                    pattern="/(?!/).*"
+                    pattern="/(?![\\/]).*"
                     maxLength={256}
                   />
                 </label>
@@ -417,7 +418,16 @@ export function NotificationCenter() {
                 onClick={() => {
                   if (!notification.readAt)
                     markReadMutation.mutate({ notificationId: notification.id });
-                  if (notification.url) router.push(notification.url);
+                  if (notification.url) {
+                    try {
+                      const target = new URL(notification.url, window.location.origin);
+                      if (target.origin === window.location.origin) {
+                        router.push(`${target.pathname}${target.search}${target.hash}`);
+                      }
+                    } catch {
+                      // ignore malformed URL
+                    }
+                  }
                 }}
               >
                 <div className="flex items-start justify-between gap-4">

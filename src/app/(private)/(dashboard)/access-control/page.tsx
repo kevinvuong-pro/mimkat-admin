@@ -143,6 +143,7 @@ export default function AccessControlPage() {
       lastPage.meta.hasNextPage ? lastPage.meta.page + 1 : undefined,
   });
   const rolesQuery = useInfiniteQuery({
+    enabled: canReadRoles,
     queryKey: ['rbac', 'roles'],
     queryFn: ({ pageParam }) => listRoles({ page: pageParam, limit: RBAC_PAGE_SIZE }),
     initialPageParam: 1,
@@ -279,7 +280,7 @@ export default function AccessControlPage() {
         </div>
       </header>
 
-      <Tabs defaultValue="users" className="gap-5">
+      <Tabs defaultValue={canViewAssignments ? 'users' : 'roles'} className="gap-5">
         <TabsList
           aria-label={t.accessControl.sectionsAriaLabel}
           className="grid h-auto w-full grid-cols-1 items-stretch justify-stretch gap-3 bg-transparent p-0 sm:grid-cols-2 lg:grid-cols-3"
