@@ -25,6 +25,7 @@ import {
   AlertDialogContent,
   AlertDialogDescription,
 } from '@/components/ui/alert-dialog';
+import { Session } from '@/types';
 import { useI18n } from '@/context/i18n';
 import { Button } from '@/components/ui/button';
 import { getSessions } from '@/services/sessions';
@@ -35,6 +36,8 @@ import { DataTable } from '@/components/data-table/data-table';
 import { useDataTableInstance } from '@/hooks/use-data-table-instance';
 import { DataTablePagination } from '@/components/data-table/data-table-pagination';
 import { DataTableViewOptions } from '@/components/data-table/data-table-view-options';
+
+const EMPTY_SESSIONS: Session[] = [];
 
 export default function SessionsPage() {
   const router = useRouter();
@@ -77,7 +80,7 @@ export default function SessionsPage() {
     manualPagination: true,
     columns,
     getRowId: (row) => row.id,
-    data: sessionsData?.items || [],
+    data: sessionsData?.items ?? EMPTY_SESSIONS,
     onPaginationChange: setPagination,
     pageCount: sessionsData?.meta.totalPages ?? 0,
   });
@@ -177,7 +180,10 @@ export default function SessionsPage() {
             <AlertDialogCancel disabled={isLogoutAllPending}>{t.sessions.cancel}</AlertDialogCancel>
             <AlertDialogAction
               disabled={isLogoutAllPending}
-              onClick={() => logoutAllMutation()}
+              onClick={(event) => {
+                event.preventDefault();
+                logoutAllMutation();
+              }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {isLogoutAllPending ? (

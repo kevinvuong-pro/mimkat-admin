@@ -1,7 +1,15 @@
 'use client';
 
 import { Video, PhoneOff, LoaderCircle } from 'lucide-react';
-import { useRef, useState, useEffect, useContext, useCallback, createContext } from 'react';
+import {
+  useRef,
+  useMemo,
+  useState,
+  useEffect,
+  useContext,
+  useCallback,
+  createContext,
+} from 'react';
 
 import {
   Dialog,
@@ -196,49 +204,52 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
-  const startCall = async (conversationId: string, peerLabel: string) => {
-    if (!canCall || !socket || callConversationIdRef.current || callBusy) return;
-    const attemptId = ++callAttemptRef.current;
-    callConversationIdRef.current = conversationId;
-    setCallConversationId(conversationId);
-    setCallPeerLabel(peerLabel);
-    setCallDialogOpen(true);
-    setCallBusy(true);
-    setCallError('');
-    try {
-      const { iceServers } = await getIceServers();
-      if (callAttemptRef.current !== attemptId) return;
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
-      if (callAttemptRef.current !== attemptId) {
-        stream.getTracks().forEach((track) => track.stop());
-        return;
+  const startCall = useCallback(
+    async (conversationId: string, peerLabel: string) => {
+      if (!canCall || !socket || callConversationIdRef.current || callBusy) return;
+      const attemptId = ++callAttemptRef.current;
+      callConversationIdRef.current = conversationId;
+      setCallConversationId(conversationId);
+      setCallPeerLabel(peerLabel);
+      setCallDialogOpen(true);
+      setCallBusy(true);
+      setCallError('');
+      try {
+        const { iceServers } = await getIceServers();
+        if (callAttemptRef.current !== attemptId) return;
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+        if (callAttemptRef.current !== attemptId) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        localStreamRef.current = stream;
+        setLocalStream(stream);
+        const peer = createPeerConnection(
+          socket,
+          conversationId,
+          iceServers,
+          setRemoteStream,
+          showCallError,
+        );
+        peerRef.current = peer;
+        stream.getTracks().forEach((track) => peer.addTrack(track, stream));
+        const offer = await peer.createOffer();
+        if (callAttemptRef.current !== attemptId) return;
+        await peer.setLocalDescription(offer);
+        if (callAttemptRef.current !== attemptId) return;
+        socket.emit('call:signal', {
+          conversationId,
+          kind: 'offer',
+          description: { type: offer.type, sdp: offer.sdp },
+        });
+        setCallActive(true);
+        setCallBusy(false);
+      } catch {
+        if (callAttemptRef.current === attemptId) showCallError();
       }
-      localStreamRef.current = stream;
-      setLocalStream(stream);
-      const peer = createPeerConnection(
-        socket,
-        conversationId,
-        iceServers,
-        setRemoteStream,
-        showCallError,
-      );
-      peerRef.current = peer;
-      stream.getTracks().forEach((track) => peer.addTrack(track, stream));
-      const offer = await peer.createOffer();
-      if (callAttemptRef.current !== attemptId) return;
-      await peer.setLocalDescription(offer);
-      if (callAttemptRef.current !== attemptId) return;
-      socket.emit('call:signal', {
-        conversationId,
-        kind: 'offer',
-        description: { type: offer.type, sdp: offer.sdp },
-      });
-      setCallActive(true);
-      setCallBusy(false);
-    } catch {
-      if (callAttemptRef.current === attemptId) showCallError();
-    }
-  };
+    },
+    [canCall, socket, callBusy, showCallError],
+  );
 
   const answerCall = async () => {
     if (!socket || !callConversationId || !incomingOffer || callBusy) return;
@@ -286,9 +297,13 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   };
 
   const callIsVisible = Boolean(incomingOffer || callActive || localStream);
+  const contextValue = useMemo<ChatCallContextValue>(
+    () => ({ callActive, callConversationId, startCall }),
+    [callActive, callConversationId, startCall],
+  );
 
   return (
-    <ChatCallContext.Provider value={{ callActive, callConversationId, startCall }}>
+    <ChatCallContext.Provider value={contextValue}>
       {children}
       <Dialog
         open={callDialogOpen}

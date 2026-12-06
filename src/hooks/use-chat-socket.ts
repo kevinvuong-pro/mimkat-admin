@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  useMemo,
   useState,
   useEffect,
   useContext,
@@ -61,7 +62,11 @@ function useChatSocketConnection(): ChatSocketState {
         .get('/users/me')
         .then((response: { data?: { permissions?: string[] } }) => {
           if (disposed) return;
-          void queryClient.invalidateQueries({ queryKey: ['getMe'] });
+          if (response?.data) {
+            queryClient.setQueryData(['getMe'], response.data);
+          } else {
+            void queryClient.invalidateQueries({ queryKey: ['getMe'] });
+          }
           const nextPermissions = response?.data?.permissions;
           if (Array.isArray(nextPermissions) && !hasChatSocketPermission(nextPermissions)) {
             connection.disconnect();
@@ -105,12 +110,15 @@ function useChatSocketConnection(): ChatSocketState {
     };
   }, [canConnectChatSocket, currentUserId, queryClient]);
 
-  return {
-    socket: canConnectChatSocket ? socket : null,
-    connected: canConnectChatSocket && connected,
-    connectionFailed:
-      !process.env.NEXT_PUBLIC_API_URL || (canConnectChatSocket && connectionFailed),
-  };
+  return useMemo(
+    () => ({
+      socket: canConnectChatSocket ? socket : null,
+      connected: canConnectChatSocket && connected,
+      connectionFailed:
+        !process.env.NEXT_PUBLIC_API_URL || (canConnectChatSocket && connectionFailed),
+    }),
+    [canConnectChatSocket, socket, connected, connectionFailed],
+  );
 }
 
 export function ChatSocketProvider({ children }: { children: ReactNode }) {

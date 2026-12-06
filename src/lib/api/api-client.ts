@@ -21,6 +21,7 @@ const refreshQueue = new RefreshQueue();
 
 const apiClient = axios.create({
   baseURL: API_URL,
+  timeout: 30_000,
   headers: { 'Content-Type': 'application/json' },
 });
 apiClient.interceptors.request.use(async (config) => {
@@ -59,9 +60,12 @@ apiClient.interceptors.response.use(
         const refreshResponse = await axios.post(
           `${API_URL}/auth/refresh`,
           { refreshToken },
-          { headers: await getDeviceHeaders() },
+          { timeout: 15_000, headers: await getDeviceHeaders() },
         );
-        const tokens = refreshResponse.data.data;
+        const tokens = refreshResponse.data?.data;
+        if (!tokens?.accessToken || !tokens?.refreshToken) {
+          throw new Error('Invalid refresh token response');
+        }
         setTokens(tokens.accessToken, tokens.refreshToken);
 
         refreshQueue.resolve();

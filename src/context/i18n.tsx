@@ -1,7 +1,7 @@
 'use client';
 
 import { Locale, Messages, I18nContextType } from '@/types/i18n';
-import { useState, useEffect, useContext, createContext } from 'react';
+import { useMemo, useState, useEffect, useContext, useCallback, createContext } from 'react';
 
 import en from '../i18n/locales/en.json';
 import vi from '../i18n/locales/vi.json';
@@ -46,7 +46,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     }
   }, [locale]);
 
-  const setLocale = (newLocale: Locale) => {
+  const setLocale = useCallback((newLocale: Locale) => {
     if (!isValidLocale(newLocale)) return;
     setLocaleState(newLocale);
     try {
@@ -54,15 +54,16 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Ignore storage access errors
     }
-  };
+  }, []);
+
+  const contextValue = useMemo<I18nContextType>(
+    () => ({ locale, setLocale, t: messages[locale] ?? messages.en }),
+    [locale, setLocale],
+  );
 
   if (!isReady) return null;
 
-  return (
-    <I18nContext.Provider value={{ locale, setLocale, t: messages[locale] ?? messages.en }}>
-      {children}
-    </I18nContext.Provider>
-  );
+  return <I18nContext.Provider value={contextValue}>{children}</I18nContext.Provider>;
 }
 
 export function useI18n() {

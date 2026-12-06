@@ -3,46 +3,68 @@ const REFRESH_TOKEN_KEY = 'refreshToken';
 const SYNCED_PUSH_TOKEN_KEY = 'mimkat-admin-synced-push-token';
 const SESSION_LOCATION_CAPTURED_KEY = 'sessionLocationCaptured';
 
+const safeGetItem = (key: string): string | null => {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+
+const safeSetItem = (key: string, value: string): void => {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Ignore storage access errors in privacy-restricted browsers
+  }
+};
+
+const safeRemoveItem = (key: string): void => {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Ignore storage access errors in privacy-restricted browsers
+  }
+};
+
 const setTokens = (accessToken: string, refreshToken: string, isNewSession = false) => {
   if (isNewSession) {
-    window.localStorage.removeItem(SYNCED_PUSH_TOKEN_KEY);
-    window.localStorage.removeItem(SESSION_LOCATION_CAPTURED_KEY);
+    safeRemoveItem(SYNCED_PUSH_TOKEN_KEY);
+    safeRemoveItem(SESSION_LOCATION_CAPTURED_KEY);
   }
-  window.localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
-  window.localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+  safeSetItem(ACCESS_TOKEN_KEY, accessToken);
+  safeSetItem(REFRESH_TOKEN_KEY, refreshToken);
 };
 
 const clearTokens = () => {
-  window.localStorage.removeItem(ACCESS_TOKEN_KEY);
-  window.localStorage.removeItem(REFRESH_TOKEN_KEY);
+  safeRemoveItem(ACCESS_TOKEN_KEY);
+  safeRemoveItem(REFRESH_TOKEN_KEY);
 
-  window.localStorage.removeItem(SYNCED_PUSH_TOKEN_KEY);
-  window.localStorage.removeItem(SESSION_LOCATION_CAPTURED_KEY);
+  safeRemoveItem(SYNCED_PUSH_TOKEN_KEY);
+  safeRemoveItem(SESSION_LOCATION_CAPTURED_KEY);
 };
 
-const getAccessToken = () =>
-  typeof window === 'undefined' ? null : window.localStorage.getItem(ACCESS_TOKEN_KEY);
+const getAccessToken = () => safeGetItem(ACCESS_TOKEN_KEY);
 
-const getRefreshToken = () =>
-  typeof window === 'undefined' ? null : window.localStorage.getItem(REFRESH_TOKEN_KEY);
+const getRefreshToken = () => safeGetItem(REFRESH_TOKEN_KEY);
 
-const hasCapturedSessionLocation = () =>
-  typeof window !== 'undefined' &&
-  window.localStorage.getItem(SESSION_LOCATION_CAPTURED_KEY) === '1';
+const hasCapturedSessionLocation = () => safeGetItem(SESSION_LOCATION_CAPTURED_KEY) === '1';
 
 const markSessionLocationCaptured = () => {
-  window.localStorage.setItem(SESSION_LOCATION_CAPTURED_KEY, '1');
+  safeSetItem(SESSION_LOCATION_CAPTURED_KEY, '1');
 };
 
-const getSyncedPushToken = () =>
-  typeof window === 'undefined' ? null : window.localStorage.getItem(SYNCED_PUSH_TOKEN_KEY);
+const getSyncedPushToken = () => safeGetItem(SYNCED_PUSH_TOKEN_KEY);
 
 const setSyncedPushToken = (value: string) => {
-  window.localStorage.setItem(SYNCED_PUSH_TOKEN_KEY, value);
+  safeSetItem(SYNCED_PUSH_TOKEN_KEY, value);
 };
 
 const clearSyncedPushToken = () => {
-  window.localStorage.removeItem(SYNCED_PUSH_TOKEN_KEY);
+  safeRemoveItem(SYNCED_PUSH_TOKEN_KEY);
 };
 
 export {

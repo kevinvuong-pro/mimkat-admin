@@ -25,6 +25,7 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
   const { socket } = useChatSocket();
   const queryClient = useQueryClient();
   const currentUser = useCurrentUserStore((state) => state.currentUser);
+  const currentUserId = currentUser?.id;
 
   const setNotificationUnreadCount = useChatUnreadStore(
     (state) => state.setNotificationUnreadCount,
@@ -36,11 +37,10 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
   const setConversationUnread = useChatUnreadStore((state) => state.setConversationUnread);
   const markConversationReadStore = useChatUnreadStore((state) => state.markConversationRead);
   const activeConversationId = useChatUnreadStore((state) => state.activeConversationId);
-  const notificationUnreadCount = useChatUnreadStore((state) => state.notificationUnreadCount);
-  const unreadConversationCount = useChatUnreadStore((state) => state.unreadConversationCount);
 
   const optionsRef = useRef(options);
   const activeConversationIdRef = useRef(activeConversationId);
+  const lastUnreadSyncAtRef = useRef(0);
   const permissions = currentUser?.permissions ?? [];
   const canReadChat = hasPermission(permissions, 'chat', 'read');
   const canReadNotifications = hasPermission(permissions, 'notifications', 'read');
@@ -79,7 +79,7 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
           (
             current: { pages: { items: any[]; meta: unknown }[]; pageParams: number[] } | undefined,
           ) => {
-            if (!current) return current;
+            if (!current || current.pages.length === 0) return current;
             if (current.pages.some((page) => page.items.some((item) => item.id === message.id))) {
               return current;
             }
@@ -99,7 +99,7 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
       const isHidden = document.visibilityState !== 'visible';
       const senderName = message.sender?.fullName || message.sender?.username || 'Người dùng';
       const isCurrentTabFocused = document.hasFocus();
-      const isOwnMessage = message.senderId === (currentUser?.id ?? '');
+      const isOwnMessage = message.senderId === (currentUserId ?? '');
       const isViewingConversation =
         !isHidden && isCurrentTabFocused && activeConversationIdRef.current === conversationId;
 
@@ -123,7 +123,7 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
 
       optionsRef.current.onMessage?.({ conversationId, message, unreadCount });
     },
-    [router, setConversationUnread, queryClient, currentUser],
+    [router, setConversationUnread, queryClient, currentUserId],
   );
 
   // Khi tạo cuộc hội thoại mới (bên phía người được thêm / người nhận)
@@ -136,15 +136,17 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
       updatedAt: string | Date;
     }) => {
       void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
-      void getUnreadSummary().then((summary: any) => {
-        const data = summary.data ?? summary;
-        setUnreadSummary({
-          conversationUnreadCounts: data.conversationUnreadCounts ?? [],
-          unreadConversationCount: data.unreadConversationCount ?? 0,
-        });
-      });
+      void getUnreadSummary()
+        .then((summary: any) => {
+          const data = summary.data ?? summary;
+          setUnreadSummary({
+            conversationUnreadCounts: data.conversationUnreadCounts ?? [],
+            unreadConversationCount: data.unreadConversationCount ?? 0,
+          });
+        })
+        .catch(() => {});
       if (conversation.type === 'DIRECT') return;
-      if (conversation.createdById && conversation.createdById === currentUser?.id) return;
+      if (conversation.createdById && conversation.createdById === currentUserId) return;
       toast('Cuộc hội thoại mới', {
         id: `chat-conversation-${conversation.id}`,
         className: 'chat-realtime-toast',
@@ -159,7 +161,7 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
         },
       });
     },
-    [router, queryClient, setUnreadSummary, currentUser?.id],
+    [router, queryClient, setUnreadSummary, currentUserId],
   );
 
   // Thông báo mới (sidebar badge + làm mới danh sách inbox nếu đang mở)
@@ -182,38 +184,50 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
     [markConversationReadStore, queryClient],
   );
 
-  const syncUnreadCounts = useCallback(() => {
-    if (!currentUser) return;
-    if (canReadChat) {
-      void getUnreadSummary().then((summary: any) => {
-        const data = summary.data ?? summary;
-        setUnreadSummary({
-          conversationUnreadCounts: data.conversationUnreadCounts ?? [],
-          unreadConversationCount: data.unreadConversationCount ?? 0,
-        });
-      });
-    } else {
-      setUnreadSummary({ conversationUnreadCounts: [], unreadConversationCount: 0 });
-    }
-    if (canReadNotifications) {
-      // Khởi tạo badge thông báo chưa đọc từ server
-      void getUnreadNotificationCount().then((result: any) => {
-        setNotificationUnreadCount(result?.unreadCount ?? 0);
-      });
-    } else {
-      setNotificationUnreadCount(0);
-    }
-  }, [
-    currentUser,
-    canReadChat,
-    canReadNotifications,
-    setUnreadSummary,
-    setNotificationUnreadCount,
-  ]);
+  const syncUnreadCounts = useCallback(
+    (force = false) => {
+      if (!currentUserId) return;
+      const now = Date.now();
+      if (!force && now - lastUnreadSyncAtRef.current < 2000) return;
+      lastUnreadSyncAtRef.current = now;
+
+      if (canReadChat) {
+        void getUnreadSummary()
+          .then((summary: any) => {
+            const data = summary.data ?? summary;
+            setUnreadSummary({
+              conversationUnreadCounts: data.conversationUnreadCounts ?? [],
+              unreadConversationCount: data.unreadConversationCount ?? 0,
+            });
+          })
+          .catch(() => {});
+      } else {
+        setUnreadSummary({ conversationUnreadCounts: [], unreadConversationCount: 0 });
+      }
+      if (canReadNotifications) {
+        // Khởi tạo badge thông báo chưa đọc từ server
+        void getUnreadNotificationCount()
+          .then((result: any) => {
+            setNotificationUnreadCount(result?.unreadCount ?? 0);
+          })
+          .catch(() => {});
+      } else {
+        setNotificationUnreadCount(0);
+      }
+    },
+    [
+      currentUserId,
+      canReadChat,
+      canReadNotifications,
+      setUnreadSummary,
+      setNotificationUnreadCount,
+    ],
+  );
 
   useEffect(() => {
     if (!socket) return;
-    socket.on('connect', syncUnreadCounts);
+    const handleConnect = () => syncUnreadCounts(false);
+    socket.on('connect', handleConnect);
     if (canReadChat) {
       socket.on('message:new', handleMessageNew);
       socket.on('conversation:new', handleConversationNew);
@@ -225,7 +239,7 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
       socket.on('notification:new', handleNotificationNew);
     }
     return () => {
-      socket.off('connect', syncUnreadCounts);
+      socket.off('connect', handleConnect);
       if (canReadChat) {
         socket.off('message:new', handleMessageNew);
         socket.off('conversation:new', handleConversationNew);
@@ -251,7 +265,7 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
 
   // Khởi tạo unread summary khi mount
   useEffect(() => {
-    syncUnreadCounts();
+    syncUnreadCounts(true);
   }, [syncUnreadCounts]);
 
   // Làm mới badge thông báo chưa đọc (gọi sau khi đọc thông báo ở NotificationCenter)
@@ -269,8 +283,6 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
   }, [canReadNotifications, setNotificationUnreadCount]);
 
   return {
-    unreadConversationCount,
-    notificationUnreadCount,
     setConversationUnread,
     markConversationReadStore,
     setNotificationUnreadCount,

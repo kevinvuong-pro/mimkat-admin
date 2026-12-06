@@ -91,6 +91,7 @@ function addMessage(
     ) => {
       if (
         !current ||
+        current.pages.length === 0 ||
         current.pages.some((page) => page.items.some((item) => item.id === message.id))
       ) {
         return current;
@@ -103,6 +104,48 @@ function addMessage(
     },
   );
   return true;
+}
+
+function ChatMessageComposer({
+  isPending,
+  sendLabel,
+  placeholder,
+  onSend,
+}: {
+  isPending: boolean;
+  sendLabel: string;
+  placeholder: string;
+  onSend: (content: string) => Promise<boolean>;
+}) {
+  const [messageText, setMessageText] = useState('');
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    const content = messageText.trim();
+    if (!content) return;
+    const sent = await onSend(content);
+    if (sent) setMessageText('');
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="flex shrink-0 items-end gap-2 border-t p-3">
+      <Input
+        value={messageText}
+        onChange={(event) => setMessageText(event.target.value)}
+        placeholder={placeholder}
+        maxLength={4000}
+        aria-label={placeholder}
+      />
+      <Button
+        type="submit"
+        size="icon"
+        aria-label={sendLabel}
+        disabled={!messageText.trim() || isPending}
+      >
+        <Send />
+      </Button>
+    </form>
+  );
 }
 
 export function ChatWorkspace({
@@ -121,11 +164,11 @@ export function ChatWorkspace({
   const membersRef = useRef<HTMLDivElement>(null);
   const contactsRef = useRef<HTMLDivElement>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
+  const markingReadIdsRef = useRef<Set<string>>(new Set());
 
   const [notice, setNotice] = useState('');
   const [search, setSearch] = useState('');
   const [groupTitle, setGroupTitle] = useState('');
-  const [messageText, setMessageText] = useState('');
   const [activeDialog, setActiveDialog] = useState<
     'create-group' | 'find-conversations' | 'members' | null
   >(null);
@@ -172,9 +215,17 @@ export function ChatWorkspace({
 
   const markConversationReadHandler = useCallback(
     async (conversationId: string) => {
-      await markConversationRead({ conversationId });
-      markConversationReadStore(conversationId);
-      void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
+      if (markingReadIdsRef.current.has(conversationId)) return;
+      markingReadIdsRef.current.add(conversationId);
+      try {
+        await markConversationRead({ conversationId });
+        markConversationReadStore(conversationId);
+        void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
+      } catch {
+        // Ignore transient mark-read failures; unread state will re-sync on next interaction
+      } finally {
+        markingReadIdsRef.current.delete(conversationId);
+      }
     },
     [markConversationReadStore, queryClient],
   );
@@ -293,16 +344,11 @@ export function ChatWorkspace({
     isFetchingNextPage: fetchingMoreMessages,
   } = messagesQuery;
   const selectConversation = useCallback(
-    async (conversation: ChatConversation) => {
+    (conversation: ChatConversation) => {
       setSelectedConversation(conversation);
       setGroupTitleDraft(conversation.title ?? '');
-      // Chỉ gọi 2 API đọc + tải lại danh sách khi cuộc hội thoại có tin nhắn chưa đọc
-      const unreadCount = conversationUnreadMap.get(conversation.id) ?? 0;
-      if (unreadCount > 0) {
-        await markConversationReadHandler(conversation.id);
-      }
     },
-    [conversationUnreadMap, markConversationReadHandler, setSelectedConversation],
+    [setSelectedConversation],
   );
 
   useEffect(() => {
@@ -326,7 +372,6 @@ export function ChatWorkspace({
       if (payload.conversationId === activeConversationId) {
         setSelectedConversation(null);
       }
-      void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
     };
     socket.on('conversation:removed', handleConversationChange);
     socket.on('conversation:deleted', handleConversationChange);
@@ -334,7 +379,7 @@ export function ChatWorkspace({
       socket.off('conversation:removed', handleConversationChange);
       socket.off('conversation:deleted', handleConversationChange);
     };
-  }, [socket, activeConversationId, queryClient, setSelectedConversation]);
+  }, [socket, activeConversationId, setSelectedConversation]);
 
   useEffect(() => {
     const element = listRef.current;
@@ -422,28 +467,29 @@ export function ChatWorkspace({
     }
   };
 
-  const submitMessage = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!canSendMessages) return;
-    const content = messageText.trim();
-    if (!content || !activeConversation) return;
-    const targetConversationId = activeConversation.id;
-    try {
-      const message = await sendMessageMutation.mutateAsync({
-        conversationId: targetConversationId,
-        content,
-      });
-      if (!addMessage(queryClient, targetConversationId, message)) {
-        void queryClient.invalidateQueries({
-          queryKey: ['chat', 'messages', targetConversationId],
+  const sendMessage = useCallback(
+    async (content: string): Promise<boolean> => {
+      if (!canSendMessages || !activeConversation) return false;
+      const targetConversationId = activeConversation.id;
+      try {
+        const message = await sendMessageMutation.mutateAsync({
+          conversationId: targetConversationId,
+          content,
         });
+        if (!addMessage(queryClient, targetConversationId, message)) {
+          void queryClient.invalidateQueries({
+            queryKey: ['chat', 'messages', targetConversationId],
+          });
+        }
+        setNotice('');
+        return true;
+      } catch {
+        setNotice(text.actionError);
+        return false;
       }
-      setMessageText('');
-      setNotice('');
-    } catch {
-      setNotice(text.actionError);
-    }
-  };
+    },
+    [activeConversation, canSendMessages, queryClient, sendMessageMutation, text.actionError],
+  );
 
   const submitContactSearch = (event: FormEvent) => {
     event.preventDefault();
@@ -1022,26 +1068,12 @@ export function ChatWorkspace({
                 )}
               </div>
               {canSendMessages && (
-                <form
-                  onSubmit={submitMessage}
-                  className="flex shrink-0 items-end gap-2 border-t p-3"
-                >
-                  <Input
-                    value={messageText}
-                    onChange={(event) => setMessageText(event.target.value)}
-                    placeholder={text.messagePlaceholder}
-                    maxLength={4000}
-                    aria-label={text.messagePlaceholder}
-                  />
-                  <Button
-                    type="submit"
-                    size="icon"
-                    aria-label={text.send}
-                    disabled={!messageText.trim() || sendMessageMutation.isPending}
-                  >
-                    <Send />
-                  </Button>
-                </form>
+                <ChatMessageComposer
+                  sendLabel={text.send}
+                  onSend={sendMessage}
+                  placeholder={text.messagePlaceholder}
+                  isPending={sendMessageMutation.isPending}
+                />
               )}
             </>
           ) : (

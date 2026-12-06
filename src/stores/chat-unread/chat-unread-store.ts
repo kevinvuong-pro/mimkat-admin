@@ -35,10 +35,13 @@ export const createChatUnreadStore = (init?: Partial<ChatUnreadState>) =>
       }),
     setConversationUnread: (conversationId, unreadCount) =>
       set((state) => {
-        const exists = state.conversationUnreadCounts.some(
+        const existing = state.conversationUnreadCounts.find(
           (c) => c.conversationId === conversationId,
         );
-        const counts = exists
+        if (existing && existing.unreadCount === unreadCount) return state;
+        if (!existing && unreadCount === 0) return state;
+
+        const counts = existing
           ? state.conversationUnreadCounts.map((c) =>
               c.conversationId === conversationId ? { ...c, unreadCount } : c,
             )
@@ -50,6 +53,11 @@ export const createChatUnreadStore = (init?: Partial<ChatUnreadState>) =>
       }),
     markConversationRead: (conversationId) =>
       set((state) => {
+        const existing = state.conversationUnreadCounts.find(
+          (c) => c.conversationId === conversationId,
+        );
+        if (!existing || existing.unreadCount === 0) return state;
+
         const counts = state.conversationUnreadCounts.map((c) =>
           c.conversationId === conversationId ? { ...c, unreadCount: 0 } : c,
         );

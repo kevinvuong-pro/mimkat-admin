@@ -91,7 +91,13 @@ function SessionActions({ session }: { session: Session }) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isPending}>{t.sessions.cancel}</AlertDialogCancel>
-            <AlertDialogAction disabled={isPending} onClick={() => mutate()}>
+            <AlertDialogAction
+              disabled={isPending}
+              onClick={(event) => {
+                event.preventDefault();
+                mutate();
+              }}
+            >
               {isPending ? t.sessions.loggingOut : t.sessions.logoutDevice}
             </AlertDialogAction>
           </AlertDialogFooter>

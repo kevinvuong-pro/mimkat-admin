@@ -1,8 +1,5 @@
 'use client';
 
-import { getApps, initializeApp } from 'firebase/app';
-import { getToken, deleteToken, isSupported, getMessaging } from 'firebase/messaging';
-
 const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -20,18 +17,27 @@ const isConfigured = () =>
     process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY,
   );
 
+const loadFirebaseMessaging = async () => {
+  const [firebaseApp, firebaseMessaging] = await Promise.all([
+    import('firebase/app'),
+    import('firebase/messaging'),
+  ]);
+  return { firebaseApp, firebaseMessaging };
+};
+
 const getSupportedMessaging = async () => {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
     throw new Error('Push notifications require a browser with service worker support');
   }
-  if (!(await isSupported())) {
+  const { firebaseApp, firebaseMessaging } = await loadFirebaseMessaging();
+  if (!(await firebaseMessaging.isSupported())) {
     throw new Error('Push notifications are not supported by this browser');
   }
 
   const app =
-    getApps().find((existingApp) => existingApp.name === 'mimkat-admin-push') ??
-    initializeApp(firebaseConfig, 'mimkat-admin-push');
-  return getMessaging(app);
+    firebaseApp.getApps().find((existingApp) => existingApp.name === 'mimkat-admin-push') ??
+    firebaseApp.initializeApp(firebaseConfig, 'mimkat-admin-push');
+  return { messaging: firebaseMessaging.getMessaging(app), firebaseMessaging };
 };
 
 const getServiceWorkerRegistration = async () => {
@@ -56,9 +62,11 @@ const requestPushToken = async () => {
     throw new Error('Notification permission was not granted');
   }
 
-  const messaging = await getSupportedMessaging();
-  const registration = await getServiceWorkerRegistration();
-  const token = await getToken(messaging, {
+  const [{ messaging, firebaseMessaging }, registration] = await Promise.all([
+    getSupportedMessaging(),
+    getServiceWorkerRegistration(),
+  ]);
+  const token = await firebaseMessaging.getToken(messaging, {
     vapidKey: process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY,
     serviceWorkerRegistration: registration,
   });
@@ -70,10 +78,12 @@ const getExistingPushToken = async () => {
   if (!isConfigured() || typeof window === 'undefined' || !('Notification' in window)) return null;
   if (Notification.permission !== 'granted') return null;
 
-  const messaging = await getSupportedMessaging();
-  const registration = await getServiceWorkerRegistration();
+  const [{ messaging, firebaseMessaging }, registration] = await Promise.all([
+    getSupportedMessaging(),
+    getServiceWorkerRegistration(),
+  ]);
   return (
-    (await getToken(messaging, {
+    (await firebaseMessaging.getToken(messaging, {
       vapidKey: process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY,
       serviceWorkerRegistration: registration,
     })) || null
@@ -81,8 +91,8 @@ const getExistingPushToken = async () => {
 };
 
 const removePushToken = async () => {
-  const messaging = await getSupportedMessaging();
-  return deleteToken(messaging);
+  const { messaging, firebaseMessaging } = await getSupportedMessaging();
+  return firebaseMessaging.deleteToken(messaging);
 };
 
 export {

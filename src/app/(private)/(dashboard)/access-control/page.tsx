@@ -123,7 +123,6 @@ export default function AccessControlPage() {
     | { type: 'permission'; id: string; label: string }
     | null
   >(null);
-  const [newPermission, setNewPermission] = useState({ action: '', resource: '', description: '' });
 
   const usersQuery = useInfiniteQuery({
     queryFn: ({ pageParam }) =>
@@ -184,6 +183,7 @@ export default function AccessControlPage() {
     mutationFn: deleteRole,
     onSuccess: async () => {
       toast.success(t.accessControl.roleDeleted);
+      setDeleteTarget(null);
       setSelectedRoleId('');
       await invalidateRbac();
     },
@@ -194,7 +194,6 @@ export default function AccessControlPage() {
     mutationFn: savePermission,
     onSuccess: async () => {
       toast.success(t.accessControl.permissionSaved);
-      setNewPermission({ resource: '', action: '', description: '' });
       await invalidateRbac();
     },
     onError: (error) => toast.error(errorMessage(error, t.accessControl.somethingWentWrong)),
@@ -204,6 +203,7 @@ export default function AccessControlPage() {
     mutationFn: deletePermission,
     onSuccess: async () => {
       toast.success(t.accessControl.permissionDeleted);
+      setDeleteTarget(null);
       await invalidateRbac();
     },
     onError: (error) => toast.error(errorMessage(error, t.accessControl.somethingWentWrong)),
@@ -223,8 +223,8 @@ export default function AccessControlPage() {
       ? deleteRoleMutation.isPending
       : deleteTarget?.type === 'permission' && deletePermissionMutation.isPending;
 
-  const handleCreatePermission = (permission: PermissionFormValues) => {
-    savePermissionMutation.mutate(permission);
+  const handleCreatePermission = (permission: PermissionFormValues, onSuccess: () => void) => {
+    savePermissionMutation.mutate(permission, { onSuccess });
   };
 
   const handlePermissionUpdate = (
@@ -460,11 +460,9 @@ export default function AccessControlPage() {
           <TabsContent value="permissions" className="mt-0">
             <PermissionsPanel
               catalog={catalog}
-              newPermission={newPermission}
               canManage={canManagePermissions}
               onCreate={handleCreatePermission}
               onUpdate={handlePermissionUpdate}
-              onNewPermissionChange={setNewPermission}
               isSaving={savePermissionMutation.isPending}
               isDeleting={deletePermissionMutation.isPending}
               hasNextPage={permissionsQuery.hasNextPage}
@@ -585,7 +583,8 @@ export default function AccessControlPage() {
             <AlertDialogAction
               disabled={!deleteTarget || isDeletePending}
               className="bg-destructive hover:bg-destructive/90 text-white"
-              onClick={() => {
+              onClick={(event) => {
+                event.preventDefault();
                 if (deleteTarget?.type === 'role') {
                   deleteRoleMutation.mutate({ roleId: deleteTarget.id });
                 } else if (deleteTarget?.type === 'permission') {
@@ -622,6 +621,11 @@ function LoadMoreTrigger({
 }) {
   const { t } = useI18n();
   const triggerRef = useRef<HTMLDivElement>(null);
+  const onLoadMoreRef = useRef(onLoadMore);
+
+  useEffect(() => {
+    onLoadMoreRef.current = onLoadMore;
+  }, [onLoadMore]);
 
   useEffect(() => {
     const trigger = triggerRef.current;
@@ -629,14 +633,14 @@ function LoadMoreTrigger({
 
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) onLoadMore();
+        if (entry.isIntersecting) onLoadMoreRef.current();
       },
       { rootMargin: '200px' },
     );
     observer.observe(trigger);
 
     return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, onLoadMore]);
+  }, [hasNextPage, isFetchingNextPage]);
 
   if (!hasNextPage && !isFetchingNextPage) return null;
 
@@ -686,31 +690,23 @@ function SummaryCard({
 function PermissionsPanel({
   catalog,
   canManage,
-  newPermission,
   isSaving,
   isDeleting,
   hasNextPage,
   isFetchingNextPage,
   onLoadMore,
-  onNewPermissionChange,
   onCreate,
   onUpdate,
   onDelete,
 }: {
   catalog: RbacPermission[];
   canManage: boolean;
-  newPermission: { resource: string; action: string; description: string };
   isSaving: boolean;
   isDeleting: boolean;
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
   onLoadMore: () => void;
-  onNewPermissionChange: (permission: {
-    resource: string;
-    action: string;
-    description: string;
-  }) => void;
-  onCreate: (permission: PermissionFormValues) => void;
+  onCreate: (permission: PermissionFormValues, onSuccess: () => void) => void;
   onUpdate: (
     permission: { id: string; resource: string; action: string; description: string | null },
     values: PermissionFormValues,
@@ -726,7 +722,7 @@ function PermissionsPanel({
   const permissionSchema = createPermissionSchema(t.accessControl);
   const createForm = useForm<PermissionFormValues>({
     resolver: zodResolver(permissionSchema),
-    values: newPermission,
+    defaultValues: { resource: '', action: '', description: '' },
   });
   const groupedPermissions = catalog.reduce<Record<string, typeof catalog>>(
     (groups, permission) => {
@@ -777,7 +773,11 @@ function PermissionsPanel({
               <form
                 noValidate
                 className="grid gap-3 md:grid-cols-[1fr_1fr_2fr_auto]"
-                onSubmit={createForm.handleSubmit(onCreate)}
+                onSubmit={createForm.handleSubmit((values) =>
+                  onCreate(values, () =>
+                    createForm.reset({ resource: '', action: '', description: '' }),
+                  ),
+                )}
               >
                 <FormField
                   control={createForm.control}
@@ -791,13 +791,6 @@ function PermissionsPanel({
                           maxLength={50}
                           aria-label={t.accessControl.resourceAriaLabel}
                           placeholder={t.accessControl.resourcePlaceholder}
-                          onChange={(event) => {
-                            field.onChange(event);
-                            onNewPermissionChange({
-                              ...newPermission,
-                              resource: event.target.value,
-                            });
-                          }}
                         />
                       </FormControl>
                       <FormMessage />
@@ -816,13 +809,6 @@ function PermissionsPanel({
                           maxLength={50}
                           aria-label={t.accessControl.actionAriaLabel}
                           placeholder={t.accessControl.actionPlaceholder}
-                          onChange={(event) => {
-                            field.onChange(event);
-                            onNewPermissionChange({
-                              ...newPermission,
-                              action: event.target.value,
-                            });
-                          }}
                         />
                       </FormControl>
                       <FormMessage />
@@ -843,13 +829,6 @@ function PermissionsPanel({
                           maxLength={200}
                           aria-label={t.accessControl.descriptionAriaLabel}
                           placeholder={t.accessControl.descriptionPlaceholder}
-                          onChange={(event) => {
-                            field.onChange(event);
-                            onNewPermissionChange({
-                              ...newPermission,
-                              description: event.target.value,
-                            });
-                          }}
                         />
                       </FormControl>
                       <FormMessage />
