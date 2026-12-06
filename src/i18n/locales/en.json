@@ -46,6 +46,7 @@
     "actionError": "That action could not be completed. Please try again.",
     "callError": "Unable to start or connect the call. Check camera/microphone permissions and network settings.",
     "dismiss": "Dismiss",
+    "backToConversations": "Back to conversations",
     "noPermission": "You do not have permission to access chat."
   },
   "home": {

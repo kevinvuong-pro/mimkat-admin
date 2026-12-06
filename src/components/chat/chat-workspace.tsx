@@ -9,6 +9,7 @@ import {
   Search,
   Ellipsis,
   UserPlus,
+  ArrowLeft,
   LoaderCircle,
   MessageCircle,
 } from 'lucide-react';
@@ -849,10 +850,18 @@ export function ChatWorkspace({
         </div>
       )}
 
-      <section className="grid h-[calc(100dvh-12rem)] min-h-[34rem] grid-cols-[4rem_minmax(0,1fr)] overflow-hidden rounded-xl border md:grid-cols-[19rem_minmax(0,1fr)]">
-        <aside className="flex h-full min-h-0 flex-col border-r">
-          <div className="flex h-[65px] shrink-0 items-center justify-center gap-2 border-b px-2 md:justify-between md:px-3">
-            <h2 className="hidden truncate font-semibold md:block">{text.conversations}</h2>
+      <section
+        className={`flex flex-col overflow-hidden rounded-xl border md:grid md:h-[calc(100dvh-12rem)] md:max-h-none md:min-h-[34rem] md:grid-cols-[19rem_minmax(0,1fr)] ${
+          activeConversation ? 'h-[calc(100dvh-12rem)] min-h-[34rem]' : 'max-h-[calc(100dvh-12rem)]'
+        }`}
+      >
+        <aside
+          className={`min-h-0 flex-1 flex-col md:flex md:h-full md:border-r ${
+            activeConversation ? 'hidden' : 'flex'
+          }`}
+        >
+          <div className="flex h-[65px] shrink-0 items-center justify-between gap-2 border-b px-3">
+            <h2 className="truncate font-semibold">{text.conversations}</h2>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button type="button" size="icon" variant="ghost" aria-label={text.moreActions}>
@@ -898,16 +907,16 @@ export function ChatWorkspace({
                     selectConversation(conversation);
                     setNotice('');
                   }}
-                  className={`hover:bg-muted/70 flex w-full flex-row items-center justify-center border-b px-2 py-3 text-left md:justify-start md:px-3 ${
+                  className={`hover:bg-muted/70 flex w-full flex-row items-center justify-start border-b px-3 py-3 text-left last:border-b-0 md:last:border-b ${
                     activeConversation?.id === conversation.id ? 'bg-muted' : ''
                   }`}
                 >
                   {conversation.type === 'GROUP' ? (
-                    <div className="bg-muted flex size-8 shrink-0 items-center justify-center rounded-full md:mr-2 md:size-6">
+                    <div className="bg-muted mr-2 flex size-6 shrink-0 items-center justify-center rounded-full">
                       <Users className="size-4" />
                     </div>
                   ) : (
-                    <Avatar className="size-8 shrink-0 md:mr-4 md:size-6">
+                    <Avatar className="mr-4 size-6 shrink-0">
                       <AvatarImage
                         src={peer?.avatar || '/images/default-avatar.png'}
                         alt={peer ? displayUser(peer) : ''}
@@ -918,7 +927,7 @@ export function ChatWorkspace({
                     </Avatar>
                   )}
 
-                  <div className="relative hidden min-w-0 flex-1 flex-col justify-center pr-8 md:flex">
+                  <div className="relative flex min-w-0 flex-1 flex-col justify-center pr-8">
                     <span className="truncate font-medium">{label}</span>
 
                     <span className="text-muted-foreground w-full truncate text-xs">
@@ -947,46 +956,61 @@ export function ChatWorkspace({
               <LoaderCircle className="text-muted-foreground mx-auto my-2 size-4 animate-spin" />
             )}
             {!conversations.length && !loadingConversations && (
-              <p className="text-muted-foreground hidden p-4 text-sm md:block">
-                {text.noConversations}
-              </p>
+              <p className="text-muted-foreground p-4 text-sm">{text.noConversations}</p>
             )}
           </div>
         </aside>
 
-        <div className="flex h-full min-h-0 min-w-0 flex-col">
+        <div
+          className={`min-h-0 min-w-0 flex-1 flex-col md:flex md:h-full ${
+            activeConversation ? 'flex' : 'hidden'
+          }`}
+        >
           {activeConversation ? (
             <>
               <header className="flex h-[65px] shrink-0 items-center justify-between gap-2 border-b px-3">
-                <div className="min-w-0">
-                  <h2 className="truncate font-semibold">
-                    {activePeerHref ? (
-                      <Link
-                        prefetch={false}
-                        href={activePeerHref}
-                        className="underline-offset-4 hover:underline"
-                      >
-                        {conversationLabel(activeConversation)}
-                      </Link>
-                    ) : (
-                      conversationLabel(activeConversation)
-                    )}
-                  </h2>
-                  <p className="text-muted-foreground text-xs">
-                    {activeConversation.type === 'GROUP' ? (
-                      <button
-                        type="button"
-                        onClick={() => openDialog('members')}
-                        className="hover:text-foreground underline-offset-4 hover:underline"
-                      >
-                        {activeConversation.members.length} {text.members}
-                      </button>
-                    ) : (
-                      text.privateChat
-                    )}
-                  </p>
+                <div className="flex min-w-0 items-center gap-1">
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="ghost"
+                    className="shrink-0 md:hidden"
+                    aria-label={text.backToConversations}
+                    title={text.backToConversations}
+                    onClick={() => setSelectedConversation(null)}
+                  >
+                    <ArrowLeft />
+                  </Button>
+                  <div className="min-w-0">
+                    <h2 className="truncate font-semibold">
+                      {activePeerHref ? (
+                        <Link
+                          prefetch={false}
+                          href={activePeerHref}
+                          className="underline-offset-4 hover:underline"
+                        >
+                          {conversationLabel(activeConversation)}
+                        </Link>
+                      ) : (
+                        conversationLabel(activeConversation)
+                      )}
+                    </h2>
+                    <p className="text-muted-foreground text-xs">
+                      {activeConversation.type === 'GROUP' ? (
+                        <button
+                          type="button"
+                          onClick={() => openDialog('members')}
+                          className="hover:text-foreground underline-offset-4 hover:underline"
+                        >
+                          {activeConversation.members.length} {text.members}
+                        </button>
+                      ) : (
+                        text.privateChat
+                      )}
+                    </p>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2">
                   {canManageGroups && activeConversation.type === 'GROUP' && (
                     <details
                       className="relative"

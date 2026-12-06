@@ -46,6 +46,7 @@
     "actionError": "Không thể thực hiện thao tác. Vui lòng thử lại.",
     "callError": "Không thể bắt đầu hoặc kết nối cuộc gọi. Kiểm tra quyền camera/micro và mạng.",
     "dismiss": "Đóng",
+    "backToConversations": "Quay lại danh sách cuộc trò chuyện",
     "noPermission": "Bạn không có quyền truy cập trò chuyện."
   },
   "home": {
