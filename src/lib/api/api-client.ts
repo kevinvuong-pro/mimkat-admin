@@ -37,12 +37,6 @@ apiClient.interceptors.response.use(
     const originalRequest = error.config;
     const currentPath = getCurrentPath();
 
-    if (error.response?.status === 403) {
-      redirectToLogin(currentPath);
-
-      return Promise.reject(error);
-    }
-
     if (!originalRequest._retry && error.response?.status === 401) {
       if (isRefreshEndpoint(originalRequest.url)) {
         return Promise.reject(error);
