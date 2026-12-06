@@ -13,7 +13,7 @@ const messages: Record<Locale, Messages> = { en, vi };
 const isValidLocale = (value: string | null): value is Locale =>
   value !== null && Object.prototype.hasOwnProperty.call(messages, value);
 
-const getInitialLocale = (): Locale => {
+export const getInitialLocale = (): Locale => {
   if (typeof window === 'undefined') return 'en';
 
   try {

@@ -22,7 +22,7 @@ import {
   applySidebarVariant,
   applySidebarCollapsible,
 } from '@/lib/preferences/layout-utils';
-import { useI18n } from '@/context/i18n';
+import { useI18n, getInitialLocale } from '@/context/i18n';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { FontKey, fontOptions } from '@/lib/fonts/font-options';
@@ -107,6 +107,12 @@ export function LayoutControls() {
     onSidebarStyleChange(PREFERENCE_DEFAULTS.sidebar_variant);
     onSidebarCollapseModeChange(PREFERENCE_DEFAULTS.sidebar_collapsible);
     onFontChange(PREFERENCE_DEFAULTS.font);
+    try {
+      localStorage.removeItem('locale');
+    } catch {
+      // Ignore storage access errors
+    }
+    setLocale(getInitialLocale());
   };
 
   return (

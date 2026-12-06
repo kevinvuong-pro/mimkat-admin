@@ -208,6 +208,9 @@ export function NotificationCenter() {
   };
 
   const pageData = notificationsQuery.data;
+  const recipientItems = recipientsSearchMutation.data?.items.filter(
+    (user) => user.id !== currentUserId,
+  );
 
   return (
     <main className="@container/main flex w-full flex-col gap-6">
@@ -296,40 +299,41 @@ export function NotificationCenter() {
                       </p>
                     </div>
                   )}
-                  {recipientsSearchMutation.data?.items.length === 0 ? (
-                    <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2">
-                      <p className="text-muted-foreground p-2 text-sm">
-                        {t.notifications.noMatchingUsers}
-                      </p>
-                    </div>
-                  ) : (
-                    <>
+                  {recipientItems &&
+                    (recipientItems.length === 0 ? (
                       <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2">
-                        {recipientsSearchMutation.data?.items.map((user) => (
-                          <label
-                            key={user.id}
-                            className="hover:bg-muted flex items-center gap-2 rounded p-2 text-sm"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={selectedUserIds.includes(user.id)}
-                              onChange={() => toggleRecipient(user.id)}
-                            />
-                            <span>{user.fullName || user.username || user.email}</span>
-                            <span className="text-muted-foreground ml-auto">{user.email}</span>
-                          </label>
-                        ))}
+                        <p className="text-muted-foreground p-2 text-sm">
+                          {t.notifications.noMatchingUsers}
+                        </p>
                       </div>
-                      <p className="text-muted-foreground text-xs">
-                        {selectedUserIds.length
-                          ? t.notifications.selectedSummary.replace(
-                              '{count}',
-                              String(selectedUserIds.length),
-                            )
-                          : t.notifications.allUsersHint}
-                      </p>
-                    </>
-                  )}
+                    ) : (
+                      <>
+                        <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2">
+                          {recipientItems.map((user) => (
+                            <label
+                              key={user.id}
+                              className="hover:bg-muted flex items-center gap-2 rounded p-2 text-sm"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={selectedUserIds.includes(user.id)}
+                                onChange={() => toggleRecipient(user.id)}
+                              />
+                              <span>{user.fullName || user.username || user.email}</span>
+                              <span className="text-muted-foreground ml-auto">{user.email}</span>
+                            </label>
+                          ))}
+                        </div>
+                        <p className="text-muted-foreground text-xs">
+                          {selectedUserIds.length
+                            ? t.notifications.selectedSummary.replace(
+                                '{count}',
+                                String(selectedUserIds.length),
+                              )
+                            : t.notifications.allUsersHint}
+                        </p>
+                      </>
+                    ))}
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="space-y-2 text-sm font-medium">

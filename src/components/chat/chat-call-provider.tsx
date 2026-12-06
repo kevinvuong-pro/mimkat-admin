@@ -191,10 +191,10 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (localVideoRef.current) localVideoRef.current.srcObject = localStream;
-  }, [callActive, callDialogOpen, incomingOffer, localStream]);
+  }, [callActive, callBusy, callDialogOpen, incomingOffer, localStream]);
   useEffect(() => {
     if (remoteVideoRef.current) remoteVideoRef.current.srcObject = remoteStream;
-  }, [callActive, callDialogOpen, incomingOffer, remoteStream]);
+  }, [callActive, callBusy, callDialogOpen, incomingOffer, remoteStream]);
   useEffect(
     () => () => {
       callAttemptRef.current += 1;
@@ -296,7 +296,9 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const callIsVisible = Boolean(incomingOffer || callActive || localStream);
+  const isIncomingWaiting = Boolean(incomingOffer && !callBusy && !callActive && !localStream);
+  const showCallVideos = Boolean(callActive || localStream || callBusy);
+  const peerDisplayName = callPeerLabel || text.otherParticipant;
   const contextValue = useMemo<ChatCallContextValue>(
     () => ({ callActive, callConversationId, startCall }),
     [callActive, callConversationId, startCall],
@@ -312,66 +314,77 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
           else finishCall(true);
         }}
       >
-        <DialogContent className="sm:max-w-3xl">
-          <DialogHeader>
-            <DialogTitle>{incomingOffer ? text.incomingCall : text.videoCall}</DialogTitle>
-            <DialogDescription>
-              {callError ||
-                (incomingOffer
-                  ? `${text.incomingCallFrom} ${callPeerLabel}`
-                  : callPeerLabel || text.videoCall)}
-            </DialogDescription>
-          </DialogHeader>
-          {callIsVisible && (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1">
-                <p className="text-muted-foreground text-xs font-medium">
-                  {callPeerLabel || text.otherParticipant}
-                </p>
-                <video
-                  ref={remoteVideoRef}
-                  autoPlay
-                  playsInline
-                  className="bg-muted max-h-72 min-h-40 w-full rounded-md object-cover"
-                />
-              </div>
-              <div className="space-y-1">
-                <p className="text-muted-foreground text-xs font-medium">{text.you}</p>
-                <video
-                  ref={localVideoRef}
-                  autoPlay
-                  playsInline
-                  muted
-                  className="bg-muted max-h-72 min-h-40 w-full rounded-md object-cover"
-                />
-              </div>
-            </div>
-          )}
-          {callBusy && (
-            <p className="text-muted-foreground flex items-center justify-center gap-2 text-sm">
-              <LoaderCircle className="size-4 animate-spin" />
-              {text.connectingCall}
-            </p>
-          )}
-          <DialogFooter>
-            {incomingOffer && (
-              <>
+        <DialogContent className={showCallVideos ? 'sm:max-w-3xl' : 'sm:max-w-md'}>
+          {isIncomingWaiting ? (
+            <>
+              <DialogHeader className="items-center text-center">
+                <div className="bg-primary/10 text-primary mb-2 flex size-12 items-center justify-center rounded-full">
+                  <Video className="size-6" />
+                </div>
+                <DialogTitle>{text.incomingCall}</DialogTitle>
+                <DialogDescription>
+                  {text.incomingCallFrom}{' '}
+                  <span className="text-foreground font-medium">{peerDisplayName}</span>
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter className="gap-2 pt-2 sm:justify-center">
+                <Button type="button" variant="outline" onClick={() => finishCall(true)}>
+                  <PhoneOff />
+                  {text.decline}
+                </Button>
                 <Button type="button" disabled={callBusy} onClick={() => void answerCall()}>
                   <Video />
                   {text.answer}
                 </Button>
-                <Button type="button" variant="outline" onClick={() => finishCall(true)}>
-                  {text.decline}
-                </Button>
-              </>
-            )}
-            {(callActive || localStream || (callBusy && !incomingOffer)) && (
-              <Button type="button" variant="destructive" onClick={() => finishCall(true)}>
-                <PhoneOff />
-                {text.endCall}
-              </Button>
-            )}
-          </DialogFooter>
+              </DialogFooter>
+            </>
+          ) : (
+            <>
+              <DialogHeader>
+                <DialogTitle>{text.videoCall}</DialogTitle>
+                {callError && (
+                  <DialogDescription className="text-destructive">{callError}</DialogDescription>
+                )}
+              </DialogHeader>
+              {showCallVideos && (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="flex flex-col space-y-1">
+                    <p className="text-muted-foreground text-xs font-medium">{peerDisplayName}</p>
+                    <video
+                      ref={remoteVideoRef}
+                      autoPlay
+                      playsInline
+                      className="bg-muted aspect-video w-full rounded-md object-cover"
+                    />
+                  </div>
+                  <div className="flex flex-col space-y-1">
+                    <p className="text-muted-foreground text-xs font-medium">{text.you}</p>
+                    <video
+                      ref={localVideoRef}
+                      autoPlay
+                      playsInline
+                      muted
+                      className="bg-muted aspect-video w-full rounded-md object-cover"
+                    />
+                  </div>
+                </div>
+              )}
+              {callBusy && (
+                <p className="text-muted-foreground flex items-center justify-center gap-2 text-sm">
+                  <LoaderCircle className="size-4 animate-spin" />
+                  {text.connectingCall}
+                </p>
+              )}
+              {showCallVideos && (
+                <DialogFooter>
+                  <Button type="button" variant="destructive" onClick={() => finishCall(true)}>
+                    <PhoneOff />
+                    {text.endCall}
+                  </Button>
+                </DialogFooter>
+              )}
+            </>
+          )}
         </DialogContent>
       </Dialog>
     </ChatCallContext.Provider>

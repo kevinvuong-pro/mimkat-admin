@@ -27,7 +27,6 @@ import { useI18n } from '@/context/i18n';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { logoutDevice } from '@/services/users';
-import { Checkbox } from '@/components/ui/checkbox';
 import type { Locale, Messages } from '@/types/i18n';
 import { formatDate } from '@/lib/formatting/formatters';
 import { SessionLocationMap } from '@/components/session-location/session-location-map';
@@ -109,29 +108,6 @@ function SessionActions({ session }: { session: Session }) {
 
 export function getSessionsColumns(t: Messages, locale: Locale): ColumnDef<Session>[] {
   return [
-    {
-      id: 'select',
-      header: ({ table }) => (
-        <div className="flex items-center justify-center">
-          <Checkbox
-            checked={table.getIsAllPageRowsSelected()}
-            onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-            aria-label={t.sessions.selectAll}
-          />
-        </div>
-      ),
-      cell: ({ row }) => (
-        <div className="flex items-center justify-center">
-          <Checkbox
-            checked={row.getIsSelected()}
-            onCheckedChange={(value) => row.toggleSelected(!!value)}
-            aria-label={t.sessions.selectRow}
-          />
-        </div>
-      ),
-      enableSorting: false,
-      enableHiding: false,
-    },
     {
       enableHiding: false,
       enableSorting: false,
