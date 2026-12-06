@@ -141,6 +141,7 @@ export default function ProfilePage() {
     onSuccess: () => {
       setIsPasswordDialogOpen(false);
       toast.success(t.profile.passwordChanged);
+      queryClient.clear();
       router.replace('/login');
     },
     onError: (passwordError) => toast.error(passwordError.message),

@@ -37,12 +37,13 @@ apiClient.interceptors.response.use(
     const originalRequest = error.config;
     const currentPath = getCurrentPath();
 
-    if (!originalRequest._retry && error.response?.status === 401) {
+    if (originalRequest && !originalRequest._retry && error.response?.status === 401) {
       if (isRefreshEndpoint(originalRequest.url)) {
         return Promise.reject(error);
       }
 
       if (isRefreshing) {
+        originalRequest._retry = true;
         return new Promise((resolve, reject) => {
           refreshQueue.add({ resolve, reject });
         }).then(() => apiClient(originalRequest));

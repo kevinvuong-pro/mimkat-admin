@@ -3,11 +3,19 @@ import axios from 'axios';
 import { ErrorResponse } from '@/types';
 
 export const handleApiError = (error: unknown): ErrorResponse => {
-  if (axios.isAxiosError(error) && error.response) return error.response.data;
+  if (
+    axios.isAxiosError(error) &&
+    error.response?.data &&
+    typeof error.response.data === 'object' &&
+    'message' in error.response.data &&
+    typeof (error.response.data as { message?: unknown }).message === 'string'
+  ) {
+    return error.response.data as ErrorResponse;
+  }
 
   return {
     success: false,
-    statusCode: 500,
+    statusCode: axios.isAxiosError(error) ? (error.response?.status ?? 500) : 500,
     error: 'Internal Server Error',
     timestamp: new Date().toISOString(),
     message: 'An unexpected error occurred. Please try again later.',

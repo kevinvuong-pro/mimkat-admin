@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import { useForm } from 'react-hook-form';
 import { Eye, EyeOff } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -22,7 +22,6 @@ import { login } from '@/services/auth';
 import { useI18n } from '@/context/i18n';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { setTokens } from '@/lib/auth/auth-token-storage';
 
 export function LoginForm() {
   const { t } = useI18n();
@@ -34,18 +33,6 @@ export function LoginForm() {
     email: z.string().email(t.login.invalidEmail),
     password: z.string().min(1, t.login.passwordRequired),
   });
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.hash.slice(1));
-    const accessToken = params.get('accessToken');
-    const refreshToken = params.get('refreshToken');
-
-    if (accessToken && refreshToken) {
-      setTokens(accessToken, refreshToken, true);
-      window.history.replaceState(null, '', window.location.pathname);
-      window.location.replace('/home');
-    }
-  }, []);
 
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),

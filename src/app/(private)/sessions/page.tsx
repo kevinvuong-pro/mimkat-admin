@@ -1,11 +1,11 @@
 'use client';
 
 import { toast } from 'sonner';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { LogOut, Loader2 } from 'lucide-react';
 import type { PaginationState } from '@tanstack/react-table';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import {
   Card,
@@ -38,6 +38,7 @@ import { DataTableViewOptions } from '@/components/data-table/data-table-view-op
 
 export default function SessionsPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { t, locale } = useI18n();
   const [isLogoutAllOpen, setIsLogoutAllOpen] = useState(false);
   const [pagination, setPagination] = useState<PaginationState>({
@@ -50,13 +51,22 @@ export default function SessionsPage() {
     queryKey: ['sessions', pagination.pageIndex, pagination.pageSize],
   });
 
+  useEffect(() => {
+    const totalPages = sessionsData?.meta.totalPages;
+    if (totalPages !== undefined && totalPages > 0 && pagination.pageIndex >= totalPages) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setPagination((prev) => ({ ...prev, pageIndex: Math.max(0, totalPages - 1) }));
+    }
+  }, [sessionsData?.meta.totalPages, pagination.pageIndex]);
+
   const { mutate: logoutAllMutation, isPending: isLogoutAllPending } = useMutation({
     mutationFn: () => logoutAllDevices(),
     onError: (error) => toast.error(error.message),
     onSuccess: () => {
       toast.success(t.sessions.logoutAllSuccess);
       setIsLogoutAllOpen(false);
-      setTimeout(() => router.push('/login'), 3000);
+      queryClient.clear();
+      router.replace('/login');
     },
   });
 

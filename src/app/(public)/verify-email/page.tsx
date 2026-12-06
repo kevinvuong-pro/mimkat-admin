@@ -17,6 +17,10 @@ function VerifyEmailContent() {
   const [countdown, setCountdown] = useState(10);
 
   const { error, isLoading, isSuccess } = useQuery({
+    retry: false,
+    staleTime: Infinity,
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
     enabled: Boolean(searchParams.get('token')),
     queryKey: ['verifyEmail', searchParams.get('token')],
     queryFn: () => verifyEmail({ token: searchParams.get('token')! }),

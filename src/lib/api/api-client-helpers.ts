@@ -11,19 +11,19 @@ class RefreshQueue {
   }
 
   resolve(): void {
-    this.flush();
+    this.flush(false);
   }
 
   reject(error: unknown): void {
-    this.flush(error);
+    this.flush(true, error);
   }
 
-  private flush(error?: unknown): void {
+  private flush(shouldReject: boolean, error?: unknown): void {
     const requests = this.queue;
     this.queue = [];
 
     requests.forEach(({ resolve, reject }) => {
-      if (error) reject(error);
+      if (shouldReject) reject(error);
       else resolve();
     });
   }
@@ -33,10 +33,11 @@ const isRefreshEndpoint = (url?: string): boolean =>
   ['/auth/login', '/auth/refresh'].some((path) => url?.includes(path));
 
 const getCurrentPath = (): string =>
-  typeof window !== 'undefined' ? window.location.pathname : '/';
+  typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '/';
 
 const redirectToLogin = (currentPath: string): void => {
   if (typeof window !== 'undefined') {
+    if (window.location.pathname === '/login') return;
     window.location.href = `/login?redirect=${encodeURIComponent(currentPath)}`;
   }
 };

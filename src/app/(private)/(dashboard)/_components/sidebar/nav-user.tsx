@@ -29,8 +29,13 @@ export function NavUser() {
   const { t } = useI18n();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { isMobile } = useSidebar();
+  const { isMobile, setOpenMobile } = useSidebar();
   const currentUser = useCurrentUserStore((s) => s.currentUser);
+  const profileIdentifier = currentUser?.username || currentUser?.id;
+  const profileHref = profileIdentifier ? `/${profileIdentifier}` : '/home';
+  const closeMobileSidebar = () => {
+    if (isMobile) setOpenMobile(false);
+  };
 
   const { mutate, isPending } = useMutation({
     mutationFn: logout,
@@ -72,7 +77,8 @@ export function NavUser() {
           >
             <DropdownMenuItem asChild className="cursor-pointer p-0 font-normal">
               <Link
-                href={`/${currentUser?.username || currentUser?.id}`}
+                href={profileHref}
+                onClick={closeMobileSidebar}
                 className="hover:bg-accent focus:bg-accent flex items-center gap-2 px-1 py-1.5 text-left text-sm outline-none"
               >
                 <Avatar className="h-8 w-8 rounded-lg">
@@ -93,7 +99,7 @@ export function NavUser() {
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
               <DropdownMenuItem asChild>
-                <Link href="/sessions" className="cursor-pointer">
+                <Link href="/sessions" onClick={closeMobileSidebar} className="cursor-pointer">
                   <Monitor />
                   {t.home.sessions}
                 </Link>

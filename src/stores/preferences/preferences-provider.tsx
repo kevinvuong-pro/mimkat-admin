@@ -74,11 +74,14 @@ export const PreferencesStoreProvider = ({
 
   useEffect(() => {
     const domState = readDomState();
-    domSnapshotRef.current = domState;
+    const definedDomState = Object.fromEntries(
+      Object.entries(domState).filter(([, value]) => value !== undefined),
+    ) as Partial<PreferencesState>;
+    domSnapshotRef.current = definedDomState;
 
     store.setState((prev) => ({
       ...prev,
-      ...domState,
+      ...definedDomState,
       isSynced: true,
     }));
   }, [store]);

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
+import { useState, useEffect } from 'react';
 
 import { useI18n } from '@/context/i18n';
 import { getAccessToken } from '@/lib/auth/auth-token-storage';
@@ -9,6 +10,12 @@ import { PwaInstallManager } from '@/components/pwa/pwa-install-manager';
 
 export default function Home() {
   const { t } = useI18n();
+  const [hasToken, setHasToken] = useState(false);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setHasToken(Boolean(getAccessToken()));
+  }, []);
   const highlights = [
     [t.landing.highlight1Title, t.landing.highlight1Description],
     [t.landing.highlight2Title, t.landing.highlight2Description],
@@ -29,7 +36,7 @@ export default function Home() {
             />
             <span className="text-lg font-semibold tracking-tight">{t.landing.brand}</span>
           </Link>
-          {!getAccessToken() && (
+          {!hasToken && (
             <div className="flex items-center gap-3">
               <Link
                 href="/login"
@@ -59,7 +66,7 @@ export default function Home() {
             <p className="mt-6 max-w-2xl text-lg leading-8 text-slate-300">
               {t.landing.description}
             </p>
-            {!getAccessToken() ? (
+            {!hasToken ? (
               <Link
                 href="/register"
                 className="mt-9 inline-block rounded-full bg-cyan-300 px-6 py-3 font-semibold text-slate-950 transition hover:bg-cyan-200"

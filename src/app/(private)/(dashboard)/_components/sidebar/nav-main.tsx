@@ -44,9 +44,11 @@ const IsComingSoon = () => {
 const NavItemExpanded = ({
   item,
   isActive,
+  onNavigate,
   isSubmenuOpen,
 }: {
   item: NavMainItem;
+  onNavigate: () => void;
   isActive: (url: string, subItems?: NavMainItem['subItems']) => boolean;
   isSubmenuOpen: (subItems?: NavMainItem['subItems']) => boolean;
 }) => {
@@ -68,7 +70,6 @@ const NavItemExpanded = ({
               {item.icon && <item.icon />}
               <span>{item.title}</span>
               {item.comingSoon && <IsComingSoon />}
-              {item.badge && <SidebarMenuBadge>{item.badge}</SidebarMenuBadge>}
               <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
             </SidebarMenuButton>
           ) : (
@@ -78,15 +79,20 @@ const NavItemExpanded = ({
               isActive={isActive(item.url)}
               tooltip={item.title}
             >
-              <Link prefetch={false} href={item.url} target={item.newTab ? '_blank' : undefined}>
+              <Link
+                prefetch={false}
+                href={item.url}
+                onClick={onNavigate}
+                target={item.newTab ? '_blank' : undefined}
+              >
                 {item.icon && <item.icon />}
                 <span>{item.title}</span>
                 {item.comingSoon && <IsComingSoon />}
-                {item.badge && <SidebarMenuBadge>{item.badge}</SidebarMenuBadge>}
               </Link>
             </SidebarMenuButton>
           )}
         </CollapsibleTrigger>
+        {item.badge && <SidebarMenuBadge>{item.badge}</SidebarMenuBadge>}
         {item.subItems && (
           <CollapsibleContent>
             <SidebarMenuSub>
@@ -100,6 +106,7 @@ const NavItemExpanded = ({
                     <Link
                       prefetch={false}
                       href={subItem.url}
+                      onClick={onNavigate}
                       target={subItem.newTab ? '_blank' : undefined}
                     >
                       {subItem.icon && <subItem.icon />}
@@ -169,7 +176,10 @@ const NavItemCollapsed = ({
 
 export function NavMain({ items }: NavMainProps) {
   const path = usePathname();
-  const { state, isMobile } = useSidebar();
+  const { state, isMobile, setOpenMobile } = useSidebar();
+  const handleNavigate = () => {
+    if (isMobile) setOpenMobile(false);
+  };
 
   const isItemActive = (url: string, subItems?: NavMainItem['subItems']) => {
     if (subItems?.length) {
@@ -222,6 +232,7 @@ export function NavMain({ items }: NavMainProps) {
                     key={item.title}
                     item={item}
                     isActive={isItemActive}
+                    onNavigate={handleNavigate}
                     isSubmenuOpen={isSubmenuOpen}
                   />
                 );
