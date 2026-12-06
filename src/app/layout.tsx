@@ -2,13 +2,13 @@ import { Metadata } from 'next';
 import { ReactNode } from 'react';
 
 import './globals.css';
-import { I18nProvider } from '@/context/i18n';
 import { fontVars } from '@/lib/fonts/registry';
 import { Toaster } from '@/components/ui/sonner';
-import { ThemeBootScript } from '@/scripts/theme-boot';
+import { I18nProvider } from '@/providers/i18n-provider';
 import { QueryProvider } from '@/providers/query-provider';
 import { PwaServiceWorker } from '@/components/pwa/pwa-service-worker';
 import { PREFERENCE_DEFAULTS } from '@/lib/preferences/preferences-config';
+import { ThemeBootScript } from '@/components/preferences/theme-boot-script';
 import { PreferencesStoreProvider } from '@/stores/preferences/preferences-provider';
 
 export const metadata: Metadata = {

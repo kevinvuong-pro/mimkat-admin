@@ -16,10 +16,16 @@ interface ChatMessage {
   conversationId: string;
 }
 
+interface UnreadSummaryEntry {
+  unreadCount: number;
+  conversationId: string;
+}
+
 interface ChatConversation {
   id: string;
   createdAt: string;
   updatedAt: string;
+  unreadCount: number;
   title: null | string;
   messages?: ChatMessage[];
   type: 'GROUP' | 'DIRECT';
@@ -27,37 +33,35 @@ interface ChatConversation {
   members: { userId: string; user: ChatUser }[];
 }
 
+type ChatResponse<T> = SuccessResponse<T> & { data: T };
+
 // Request
 interface ChatListRequest {
   page: number;
   limit: number;
 }
 
-interface ChatSearchUsersRequest extends ChatListRequest {
-  search?: string;
-}
-
-// Response
-type ChatResponse<T> = SuccessResponse<T> & { data: T };
-
-type IceServersResponse = ChatResponse<{ iceServers: RTCIceServer[] }>;
-
 interface SendChatMessageRequest {
   content: string;
   conversationId: string;
+}
+
+interface ChatSearchUsersRequest extends ChatListRequest {
+  search?: string;
 }
 
 interface ListChatMessagesRequest extends ChatListRequest {
   conversationId: string;
 }
 
-type SearchChatUsersResponse = ChatResponse<PaginatedData<ChatUser>>;
+interface ListConversationsRequest extends ChatListRequest {
+  search?: string;
+  type?: 'GROUP' | 'DIRECT';
+}
 
-type SendChatMessageResponse = ChatResponse<ChatMessage>;
-
-type ListChatMessagesResponse = ChatResponse<PaginatedData<ChatMessage>>;
-
-type ListConversationsResponse = ChatResponse<PaginatedData<ChatConversation>>;
+interface MarkConversationReadRequest {
+  conversationId: string;
+}
 
 interface CreateGroupConversationRequest {
   title: string;
@@ -77,6 +81,38 @@ interface CreateDirectConversationRequest {
   targetUserId: string;
 }
 
+interface RemoveConversationMemberRequest {
+  memberId: string;
+  conversationId: string;
+}
+
+interface ManageConversationMembersRequest {
+  memberIds: string[];
+  conversationId: string;
+}
+
+// Response
+type IceServersResponse = ChatResponse<{ iceServers: RTCIceServer[] }>;
+
+type UnreadSummaryResponse = ChatResponse<{
+  unreadConversationCount: number;
+  conversationUnreadCounts: UnreadSummaryEntry[];
+}>;
+
+type SearchChatUsersResponse = ChatResponse<PaginatedData<ChatUser>>;
+
+type SendChatMessageResponse = ChatResponse<ChatMessage>;
+
+type ListChatMessagesResponse = ChatResponse<PaginatedData<ChatMessage>>;
+
+type ListConversationsResponse = ChatResponse<PaginatedData<ChatConversation>>;
+
+type MarkConversationReadResponse = ChatResponse<{
+  reset: boolean;
+  unreadCount: number;
+  conversationId: string;
+}>;
+
 type CreateGroupConversationResponse = ChatResponse<ChatConversation>;
 
 type DeleteGroupConversationResponse = ChatResponse<{
@@ -84,19 +120,9 @@ type DeleteGroupConversationResponse = ChatResponse<{
   conversationId: string;
 }>;
 
-interface RemoveConversationMemberRequest {
-  memberId: string;
-  conversationId: string;
-}
-
 type UpdateGroupConversationResponse = ChatResponse<ChatConversation>;
 
 type CreateDirectConversationResponse = ChatResponse<ChatConversation>;
-
-interface ManageConversationMembersRequest {
-  memberIds: string[];
-  conversationId: string;
-}
 
 type RemoveConversationMemberResponse = ChatResponse<{
   memberId: string;
@@ -110,29 +136,34 @@ export type {
   ChatUser,
   ChatMessage,
   ChatConversation,
+  UnreadSummaryEntry,
 
   //Request
   ChatListRequest,
-  ChatSearchUsersRequest,
-
-  // Response
-  IceServersResponse,
   SendChatMessageRequest,
+  ChatSearchUsersRequest,
   ListChatMessagesRequest,
-  SearchChatUsersResponse,
-  SendChatMessageResponse,
-  ListChatMessagesResponse,
-  ListConversationsResponse,
+  ListConversationsRequest,
+  MarkConversationReadRequest,
   CreateGroupConversationRequest,
   DeleteGroupConversationRequest,
   UpdateGroupConversationRequest,
   CreateDirectConversationRequest,
+  RemoveConversationMemberRequest,
+  ManageConversationMembersRequest,
+
+  // Response
+  IceServersResponse,
+  UnreadSummaryResponse,
+  SearchChatUsersResponse,
+  SendChatMessageResponse,
+  ListChatMessagesResponse,
+  ListConversationsResponse,
+  MarkConversationReadResponse,
   CreateGroupConversationResponse,
   DeleteGroupConversationResponse,
-  RemoveConversationMemberRequest,
   UpdateGroupConversationResponse,
   CreateDirectConversationResponse,
-  ManageConversationMembersRequest,
   RemoveConversationMemberResponse,
   ManageConversationMembersResponse,
 };

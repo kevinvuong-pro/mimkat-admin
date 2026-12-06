@@ -10,10 +10,9 @@
  * Others are flexible and can use any persistence.
  */
 
-import type { FontKey } from '@/lib/fonts/font-options';
-
-import type { ContentLayout, NavbarStyle, SidebarCollapsible, SidebarVariant } from './layout';
 import type { ThemeMode, ThemePreset } from './theme';
+import type { FontKey } from '@/lib/fonts/font-options';
+import type { NavbarStyle, ContentLayout, SidebarVariant, SidebarCollapsible } from './layout';
 
 export type PreferencePersistence = 'none' | 'client-cookie' | 'localStorage';
 
@@ -21,11 +20,11 @@ export type PreferencePersistence = 'none' | 'client-cookie' | 'localStorage';
  * All available preference keys and their value types.
  */
 export type PreferenceValueMap = {
-  theme_mode: ThemeMode;
-  theme_preset: ThemePreset;
   font: FontKey;
-  content_layout: ContentLayout;
+  theme_mode: ThemeMode;
   navbar_style: NavbarStyle;
+  theme_preset: ThemePreset;
+  content_layout: ContentLayout;
   sidebar_variant: SidebarVariant;
   sidebar_collapsible: SidebarCollapsible;
 };

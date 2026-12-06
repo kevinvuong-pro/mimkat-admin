@@ -15,17 +15,17 @@ import {
   type BeforeInstallPromptEvent,
 } from '@/lib/pwa/pwa-install';
 import { Button } from '@/components/ui/button';
+import { useI18n } from '@/providers/i18n-provider';
 
 type ManagerState = 'ios' | 'hidden' | 'browser' | 'install' | 'installed';
 
 export function PwaInstallManager() {
+  const { t } = useI18n();
   const [state, setState] = useState<ManagerState>('hidden');
   const [showInstructions, setShowInstructions] = useState(false);
   const [prompt, setPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
   const isBrowserAction = state === 'browser';
-  const isVi =
-    typeof navigator !== 'undefined' && navigator.language.toLowerCase().startsWith('vi');
 
   useEffect(() => {
     const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : '';
@@ -141,39 +141,14 @@ export function PwaInstallManager() {
     }
   };
 
-  const isViLang = isVi;
-  const labels = isViLang
-    ? {
-        installTitle: 'Cài đặt ứng dụng',
-        openTitle: 'Mở ứng dụng',
-        browserTitle: 'Mở bằng trình duyệt',
-        close: 'Đóng',
-        howTo: 'Cách tiếp tục',
-      }
-    : {
-        installTitle: 'Install App',
-        openTitle: 'Open App',
-        browserTitle: 'Open in Browser',
-        close: 'Close',
-        howTo: 'How to continue',
-      };
-
   const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
   const instructions = isBrowserAction
     ? isAndroid(ua)
-      ? isViLang
-        ? 'Nhấn Mở. Nếu không có gì xảy ra, mở menu trình duyệt và chọn "Mở bằng Chrome/trình duyệt mặc định".'
-        : 'Tap Open. If nothing happens, open the browser menu and choose "Open in Chrome/default browser".'
-      : isViLang
-        ? 'Nhấn Mở. Nếu không mở Safari, nhấn nút Chia sẻ rồi chọn "Mở trong Safari".'
-        : 'Tap Open. If Safari does not open, tap the Share button and choose "Open in Safari".'
+      ? t.pwa.androidInstructions
+      : t.pwa.iosBrowserInstructions
     : state === 'ios'
-      ? isViLang
-        ? 'Nhấn nút Chia sẻ, sau đó chọn "Thêm vào Màn hình chính".'
-        : 'Tap the Share button, then choose "Add to Home Screen".'
-      : isViLang
-        ? 'Mở menu trình duyệt (⋮) và chọn "Cài đặt ứng dụng" hoặc "Thêm vào Màn hình chính".'
-        : 'Open the browser menu (⋮) and choose "Install app" or "Add to Home screen".';
+      ? t.pwa.iosInstructions
+      : t.pwa.defaultInstructions;
 
   return (
     <aside className="bg-background text-foreground fixed bottom-4 left-1/2 z-50 flex w-fit max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl border p-3 shadow-lg">
@@ -184,13 +159,13 @@ export function PwaInstallManager() {
       )}
       <Button size="sm" onClick={handleAction}>
         {state === 'installed'
-          ? labels.openTitle
+          ? t.pwa.openTitle
           : isBrowserAction
-            ? labels.browserTitle
-            : labels.installTitle}
+            ? t.pwa.browserTitle
+            : t.pwa.installTitle}
       </Button>
       <Button
-        aria-label={labels.close}
+        aria-label={t.pwa.close}
         size="icon"
         variant="ghost"
         onClick={() => setState('hidden')}
@@ -199,10 +174,10 @@ export function PwaInstallManager() {
       </Button>
       {showInstructions && (
         <div className="bg-background absolute bottom-full left-1/2 mb-2 w-[400px] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-xl border p-4 text-sm shadow-lg">
-          <p className="font-semibold">{labels.howTo}</p>
+          <p className="font-semibold">{t.pwa.howTo}</p>
           <p className="mt-2">{instructions}</p>
           <Button className="mt-3" size="sm" onClick={() => setShowInstructions(false)}>
-            {isVi ? 'Đã hiểu' : 'Got it'}
+            {t.pwa.gotIt}
           </Button>
         </div>
       )}

@@ -2,8 +2,11 @@
 
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { useI18n } from '@/providers/i18n-provider';
 
 export function GoogleButton({ className, ...props }: React.ComponentProps<typeof Button>) {
+  const { t } = useI18n();
+
   const handleGoogleLogin = () => {
     const currentOrigin = window.location.origin;
     const apiUrl = process.env.NEXT_PUBLIC_API_URL;
@@ -15,7 +18,7 @@ export function GoogleButton({ className, ...props }: React.ComponentProps<typeo
 
   return (
     <Button variant="secondary" className={cn(className)} onClick={handleGoogleLogin} {...props}>
-      Continue with Google
+      {t.login.googleLogin}
     </Button>
   );
 }

@@ -2,8 +2,8 @@
 
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
-import { useState, useEffect } from 'react';
 import { Bell, BellOff, Loader2 } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import {
@@ -12,7 +12,16 @@ import {
   listNotifications,
   createNotification,
   markNotificationRead,
+  getUnreadNotificationCount,
 } from '@/services/notifications';
+import {
+  buildSyncedPushKey,
+  setSyncedPushToken,
+  clearSyncedPushToken,
+  syncPushTokenForUser,
+  isPushDisabledForUser,
+  setPushDisabledForUser,
+} from '@/lib/notifications/push-sync';
 import { listUsers } from '@/services/rbac';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -22,14 +31,15 @@ import {
   requestPushToken,
   getExistingPushToken,
 } from '@/lib/notifications/firebase-messaging';
+import { useI18n } from '@/providers/i18n-provider';
 import { hasPermission } from '@/lib/auth/permissions';
+import { useChatUnreadStore } from '@/stores/chat-unread/chat-unread-provider';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
-const PUSH_DISABLED_KEY = 'mimkat-admin-push-disabled';
-
 export function NotificationCenter() {
   const router = useRouter();
+  const { t, locale } = useI18n();
   const queryClient = useQueryClient();
 
   const [url, setUrl] = useState('');
@@ -41,32 +51,56 @@ export function NotificationCenter() {
   const [pushEnabled, setPushEnabled] = useState(false);
   const [isPushUpdating, setIsPushUpdating] = useState(false);
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
-  const [permission, setPermission] = useState<NotificationPermission>('default');
+  const [permission, setPermission] = useState<NotificationPermission>(() =>
+    typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'default',
+  );
 
-  const permissions = useCurrentUserStore((state) => state.currentUser?.permissions ?? []);
+  const setNotificationUnreadCount = useChatUnreadStore(
+    (state) => state.setNotificationUnreadCount,
+  );
+
+  const refreshNotificationUnreadCount = useCallback(async () => {
+    try {
+      const result = await getUnreadNotificationCount();
+      setNotificationUnreadCount(result?.unreadCount ?? 0);
+    } catch {
+      // swallow lỗi mạng, badge sẽ được khôi phục sau lần kết nối lại
+    }
+  }, [setNotificationUnreadCount]);
+
+  const currentUser = useCurrentUserStore((state) => state.currentUser);
+  const currentUserId = currentUser?.id;
+  const permissions = currentUser?.permissions ?? [];
+  const canReadNotifications = hasPermission(permissions, 'notifications', 'read');
+  const canManageDevices = hasPermission(permissions, 'notifications', 'manage_devices');
   const canSend = hasPermission(permissions, 'notifications', 'create');
   const canReadUsers = hasPermission(permissions, 'users', 'read');
   const configured = isPushConfigured();
 
   const notificationsQuery = useQuery({
+    enabled: canReadNotifications,
     queryKey: ['notifications', page],
     queryFn: () => listNotifications({ page, limit: 10 }),
   });
   const recipientsSearchMutation = useMutation({
-    mutationFn: (searchTerm: string) => listUsers({ page: 1, limit: 100, search: searchTerm }),
+    mutationFn: (searchTerm: string) =>
+      listUsers({ page: 1, limit: 100, search: searchTerm, isActive: true }),
   });
   const searchRecipients = recipientsSearchMutation.mutate;
 
   const markReadMutation = useMutation({
     mutationFn: markNotificationRead,
     onError: (error) => toast.error(error.message),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+    onSuccess: async () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      await refreshNotificationUnreadCount();
+    },
   });
   const sendMutation = useMutation({
     mutationFn: createNotification,
     onError: (error) => toast.error(error.message),
     onSuccess: async (result) => {
-      toast.success(`Notification saved for ${result.created} user(s)`);
+      toast.success(t.notifications.savedForUsers.replace('{count}', String(result.created)));
       setSelectedUserIds([]);
       setTitle('');
       setBody('');
@@ -77,12 +111,13 @@ export function NotificationCenter() {
   });
 
   useEffect(() => {
+    if (!currentUserId || !canManageDevices) return;
     if (typeof window === 'undefined' || !('Notification' in window)) return;
     if (!configured || Notification.permission !== 'granted') return;
     try {
-      if (window.localStorage.getItem(PUSH_DISABLED_KEY) === 'true') return;
+      if (isPushDisabledForUser(currentUserId)) return;
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not read push preference');
+      toast.error(error instanceof Error ? error.message : t.notifications.pushPreferenceError);
       return;
     }
 
@@ -90,14 +125,8 @@ export function NotificationCenter() {
     getExistingPushToken()
       .then(async (token) => {
         if (!token) return;
-        await registerFcmToken({
-          token,
-          platform: 'WEB',
-          deviceType: 'web',
-          deviceName: navigator.userAgent.slice(0, 100),
-          userAgent: navigator.userAgent.slice(0, 1024),
-        });
-        window.localStorage.removeItem(PUSH_DISABLED_KEY);
+        await syncPushTokenForUser(currentUserId, token);
+        setPushDisabledForUser(currentUserId, false);
         if (active) setPushEnabled(true);
       })
       .catch((error: Error) => {
@@ -107,13 +136,14 @@ export function NotificationCenter() {
     return () => {
       active = false;
     };
-  }, [configured]);
+  }, [currentUserId, canManageDevices, configured, t.notifications.pushPreferenceError]);
 
   useEffect(() => {
     if (canSend && canReadUsers) searchRecipients('');
   }, [canReadUsers, canSend, searchRecipients]);
 
   const enablePush = async () => {
+    if (!currentUserId || !canManageDevices) return;
     setIsPushUpdating(true);
     try {
       const token = await requestPushToken();
@@ -124,29 +154,32 @@ export function NotificationCenter() {
         deviceName: navigator.userAgent.slice(0, 100),
         userAgent: navigator.userAgent.slice(0, 1024),
       });
-      window.localStorage.removeItem(PUSH_DISABLED_KEY);
+      setSyncedPushToken(buildSyncedPushKey(currentUserId, token));
+      setPushDisabledForUser(currentUserId, false);
       setPermission(Notification.permission);
       setPushEnabled(true);
-      toast.success('Push notifications enabled');
+      toast.success(t.notifications.pushEnabled);
     } catch (error) {
       if ('Notification' in window) setPermission(Notification.permission);
-      toast.error(error instanceof Error ? error.message : 'Could not enable push notifications');
+      toast.error(error instanceof Error ? error.message : t.notifications.pushEnableError);
     } finally {
       setIsPushUpdating(false);
     }
   };
 
   const disablePush = async () => {
+    if (!currentUserId || !canManageDevices) return;
     setIsPushUpdating(true);
     try {
       const token = await getExistingPushToken();
       if (token) await revokeFcmToken({ token });
-      window.localStorage.setItem(PUSH_DISABLED_KEY, 'true');
+      clearSyncedPushToken();
+      setPushDisabledForUser(currentUserId, true);
       setPushEnabled(false);
       if (token) await removePushToken();
-      toast.success('Push notifications disabled');
+      toast.success(t.notifications.pushDisabled);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not disable push notifications');
+      toast.error(error instanceof Error ? error.message : t.notifications.pushDisableError);
     } finally {
       setIsPushUpdating(false);
     }
@@ -154,7 +187,7 @@ export function NotificationCenter() {
 
   const toggleRecipient = (userId: string) => {
     if (!selectedUserIds.includes(userId) && selectedUserIds.length >= 500) {
-      toast.error('You can select up to 500 users per notification');
+      toast.error(t.notifications.maxRecipientsError);
       return;
     }
 
@@ -175,76 +208,71 @@ export function NotificationCenter() {
   };
 
   const pageData = notificationsQuery.data;
+  const recipientItems = recipientsSearchMutation.data?.items.filter(
+    (user) => user.id !== currentUserId,
+  );
 
   return (
     <main className="@container/main flex w-full flex-col gap-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Notifications</h1>
-        <p className="text-muted-foreground text-sm">
-          Receive push notifications and review messages sent to your account.
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight">{t.notifications.title}</h1>
+        <p className="text-muted-foreground text-sm">{t.notifications.description}</p>
       </header>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Push notifications</CardTitle>
-          <CardDescription>
-            Notifications work in this browser and in an installed Mimkat Admin PWA.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col items-start gap-3">
-          {!configured && (
-            <p className="text-muted-foreground text-sm">
-              Firebase web push is not configured for this application.
-            </p>
-          )}
-          {permission === 'denied' && (
-            <p className="text-muted-foreground text-sm">
-              Notifications are blocked in browser settings. Allow them there before enabling push.
-            </p>
-          )}
-          <Button
-            type="button"
-            variant={pushEnabled ? 'outline' : 'default'}
-            onClick={() => void (pushEnabled ? disablePush() : enablePush())}
-            disabled={isPushUpdating || !configured || permission === 'denied'}
-          >
-            {isPushUpdating ? (
-              <Loader2 className="animate-spin" />
-            ) : pushEnabled ? (
-              <BellOff />
-            ) : (
-              <Bell />
+      {canManageDevices && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t.notifications.pushTitle}</CardTitle>
+            <CardDescription>{t.notifications.pushDescription}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col items-start gap-3">
+            {!configured && (
+              <p className="text-muted-foreground text-sm">{t.notifications.notConfigured}</p>
             )}
-            {isPushUpdating
-              ? pushEnabled
-                ? 'Disabling push...'
-                : 'Enabling push...'
-              : pushEnabled
-                ? 'Disable push'
-                : 'Enable push'}
-          </Button>
-        </CardContent>
-      </Card>
+            {permission === 'denied' && (
+              <p className="text-muted-foreground text-sm">{t.notifications.blocked}</p>
+            )}
+            <Button
+              type="button"
+              variant={pushEnabled ? 'outline' : 'default'}
+              onClick={() => void (pushEnabled ? disablePush() : enablePush())}
+              disabled={isPushUpdating || !configured || permission === 'denied'}
+            >
+              {isPushUpdating ? (
+                <Loader2 className="animate-spin" />
+              ) : pushEnabled ? (
+                <BellOff />
+              ) : (
+                <Bell />
+              )}
+              {isPushUpdating
+                ? pushEnabled
+                  ? t.notifications.disablingPush
+                  : t.notifications.enablingPush
+                : pushEnabled
+                  ? t.notifications.disablePush
+                  : t.notifications.enablePush}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
       {canSend && (
         <Card>
           <CardHeader>
-            <CardTitle>Send a notification</CardTitle>
-            <CardDescription>
-              The message is saved to each recipient&apos;s inbox and delivered to active devices.
-            </CardDescription>
+            <CardTitle>{t.notifications.sendTitle}</CardTitle>
+            <CardDescription>{t.notifications.sendDescription}</CardDescription>
           </CardHeader>
           <CardContent>
             {!canReadUsers ? (
               <p role="alert" className="text-destructive text-sm">
-                The users/read permission is required to select recipients.
+                {t.notifications.readUsersRequired}
               </p>
             ) : (
               <form className="space-y-4" onSubmit={submitNotification}>
                 <div className="space-y-2">
                   <label htmlFor="notification-recipient-search" className="text-sm font-medium">
-                    Recipients
+                    {t.notifications.recipients}
                   </label>
                   <Input
                     id="notification-recipient-search"
@@ -255,11 +283,13 @@ export function NotificationCenter() {
                       event.preventDefault();
                       searchRecipients(search.trim());
                     }}
-                    placeholder="Search users by name, username, or email"
+                    placeholder={t.notifications.searchPlaceholder}
                   />
                   {recipientsSearchMutation.isPending && (
                     <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2">
-                      <p className="text-muted-foreground p-2 text-sm">Loading users...</p>
+                      <p className="text-muted-foreground p-2 text-sm">
+                        {t.notifications.loadingUsers}
+                      </p>
                     </div>
                   )}
                   {recipientsSearchMutation.isError && (
@@ -269,39 +299,45 @@ export function NotificationCenter() {
                       </p>
                     </div>
                   )}
-                  {recipientsSearchMutation.data?.items.length === 0 ? (
-                    <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2">
-                      <p className="text-muted-foreground p-2 text-sm">No matching users.</p>
-                    </div>
-                  ) : (
-                    <>
+                  {recipientItems &&
+                    (recipientItems.length === 0 ? (
                       <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2">
-                        {recipientsSearchMutation.data?.items.map((user) => (
-                          <label
-                            key={user.id}
-                            className="hover:bg-muted flex items-center gap-2 rounded p-2 text-sm"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={selectedUserIds.includes(user.id)}
-                              onChange={() => toggleRecipient(user.id)}
-                            />
-                            <span>{user.fullName || user.username || user.email}</span>
-                            <span className="text-muted-foreground ml-auto">{user.email}</span>
-                          </label>
-                        ))}
+                        <p className="text-muted-foreground p-2 text-sm">
+                          {t.notifications.noMatchingUsers}
+                        </p>
                       </div>
-                      <p className="text-muted-foreground text-xs">
-                        {selectedUserIds.length
-                          ? `${selectedUserIds.length} selected (maximum 500 per send)`
-                          : 'No users selected: send to all active users with an FCM token.'}
-                      </p>
-                    </>
-                  )}
+                    ) : (
+                      <>
+                        <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2">
+                          {recipientItems.map((user) => (
+                            <label
+                              key={user.id}
+                              className="hover:bg-muted flex items-center gap-2 rounded p-2 text-sm"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={selectedUserIds.includes(user.id)}
+                                onChange={() => toggleRecipient(user.id)}
+                              />
+                              <span>{user.fullName || user.username || user.email}</span>
+                              <span className="text-muted-foreground ml-auto">{user.email}</span>
+                            </label>
+                          ))}
+                        </div>
+                        <p className="text-muted-foreground text-xs">
+                          {selectedUserIds.length
+                            ? t.notifications.selectedSummary.replace(
+                                '{count}',
+                                String(selectedUserIds.length),
+                              )
+                            : t.notifications.allUsersHint}
+                        </p>
+                      </>
+                    ))}
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="space-y-2 text-sm font-medium">
-                    Title
+                    {t.notifications.fieldTitle}
                     <Input
                       value={title}
                       onChange={(event) => setTitle(event.target.value)}
@@ -310,7 +346,7 @@ export function NotificationCenter() {
                     />
                   </label>
                   <label className="space-y-2 text-sm font-medium">
-                    Type
+                    {t.notifications.fieldType}
                     <Input
                       value={type}
                       onChange={(event) => setType(event.target.value)}
@@ -321,7 +357,7 @@ export function NotificationCenter() {
                   </label>
                 </div>
                 <label className="block space-y-2 text-sm font-medium">
-                  Message
+                  {t.notifications.fieldMessage}
                   <textarea
                     className="border-input bg-background min-h-24 w-full rounded-md border px-3 py-2 text-sm"
                     value={body}
@@ -331,12 +367,12 @@ export function NotificationCenter() {
                   />
                 </label>
                 <label className="block space-y-2 text-sm font-medium">
-                  In-app destination (same-origin path)
+                  {t.notifications.fieldUrl}
                   <Input
                     value={url}
                     onChange={(event) => setUrl(event.target.value)}
                     placeholder="/home"
-                    pattern="/(?!/).*"
+                    pattern="/(?![\\/]).*"
                     maxLength={256}
                   />
                 </label>
@@ -346,8 +382,11 @@ export function NotificationCenter() {
                 >
                   {sendMutation.isPending && <Loader2 className="animate-spin" />}
                   {selectedUserIds.length
-                    ? `Send to ${selectedUserIds.length} selected user(s)`
-                    : 'Send to all users with push'}
+                    ? t.notifications.sendToSelected.replace(
+                        '{count}',
+                        String(selectedUserIds.length),
+                      )
+                    : t.notifications.sendToAll}
                 </Button>
               </form>
             )}
@@ -355,82 +394,95 @@ export function NotificationCenter() {
         </Card>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Your inbox</CardTitle>
-          <CardDescription>Notifications sent to your Mimkat Admin account.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {notificationsQuery.isPending && (
-            <div className="text-muted-foreground flex items-center gap-2 text-sm">
-              <Loader2 className="size-4 animate-spin" /> Loading notifications
-            </div>
-          )}
-          {notificationsQuery.isError && (
-            <p role="alert" className="text-destructive text-sm">
-              {notificationsQuery.error.message}
-            </p>
-          )}
-          {pageData?.items.length === 0 && (
-            <p className="text-muted-foreground text-sm">You have no notifications yet.</p>
-          )}
-          {pageData?.items.map((notification) => (
-            <button
-              key={notification.id}
-              type="button"
-              className="hover:bg-muted/50 w-full rounded-md border p-4 text-left"
-              onClick={() => {
-                if (!notification.readAt)
-                  markReadMutation.mutate({ notificationId: notification.id });
-                if (notification.url) router.push(notification.url);
-              }}
-            >
-              <div className="flex items-start justify-between gap-4">
-                <span className="font-medium">{notification.title}</span>
-                {!notification.readAt && (
-                  <span
-                    className="bg-primary mt-1 size-2 shrink-0 rounded-full"
-                    aria-label="Unread"
-                  />
+      {canReadNotifications && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t.notifications.inboxTitle}</CardTitle>
+            <CardDescription>{t.notifications.inboxDescription}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {notificationsQuery.isPending && (
+              <div className="text-muted-foreground flex items-center gap-2 text-sm">
+                <Loader2 className="size-4 animate-spin" /> {t.notifications.loadingInbox}
+              </div>
+            )}
+            {notificationsQuery.isError && (
+              <p role="alert" className="text-destructive text-sm">
+                {notificationsQuery.error.message}
+              </p>
+            )}
+            {pageData?.items.length === 0 && (
+              <p className="text-muted-foreground text-sm">{t.notifications.emptyInbox}</p>
+            )}
+            {pageData?.items.map((notification) => (
+              <button
+                key={notification.id}
+                type="button"
+                className="hover:bg-muted/50 w-full rounded-md border p-4 text-left"
+                onClick={() => {
+                  if (!notification.readAt)
+                    markReadMutation.mutate({ notificationId: notification.id });
+                  if (notification.url) {
+                    try {
+                      const target = new URL(notification.url, window.location.origin);
+                      if (target.origin === window.location.origin) {
+                        router.push(`${target.pathname}${target.search}${target.hash}`);
+                      }
+                    } catch {
+                      // ignore malformed URL
+                    }
+                  }
+                }}
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <span className="font-medium">{notification.title}</span>
+                  {!notification.readAt && (
+                    <span
+                      className="bg-primary mt-1 size-2 shrink-0 rounded-full"
+                      aria-label={t.notifications.unread}
+                    />
+                  )}
+                </div>
+                {notification.body && (
+                  <p className="text-muted-foreground mt-1 text-sm">{notification.body}</p>
                 )}
+                <time className="text-muted-foreground mt-2 block text-xs">
+                  {new Date(notification.createdAt).toLocaleString(locale)}
+                </time>
+              </button>
+            ))}
+            {pageData && (
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground text-sm">
+                  {t.notifications.pageOf
+                    .replace('{page}', String(pageData.meta.page))
+                    .replace('{total}', String(pageData.meta.totalPages || 1))}
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!pageData.meta.hasPreviousPage}
+                    onClick={() => setPage((current) => current - 1)}
+                  >
+                    {t.notifications.previous}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!pageData.meta.hasNextPage}
+                    onClick={() => setPage((current) => current + 1)}
+                  >
+                    {t.notifications.next}
+                  </Button>
+                </div>
               </div>
-              {notification.body && (
-                <p className="text-muted-foreground mt-1 text-sm">{notification.body}</p>
-              )}
-              <time className="text-muted-foreground mt-2 block text-xs">
-                {new Date(notification.createdAt).toLocaleString()}
-              </time>
-            </button>
-          ))}
-          {pageData && (
-            <div className="flex items-center justify-between">
-              <span className="text-muted-foreground text-sm">
-                Page {pageData.meta.page} of {pageData.meta.totalPages || 1}
-              </span>
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={!pageData.meta.hasPreviousPage}
-                  onClick={() => setPage((current) => current - 1)}
-                >
-                  Previous
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={!pageData.meta.hasNextPage}
-                  onClick={() => setPage((current) => current + 1)}
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+            )}
+          </CardContent>
+        </Card>
+      )}
     </main>
   );
 }

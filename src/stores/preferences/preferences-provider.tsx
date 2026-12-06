@@ -16,7 +16,7 @@ import { applyThemeMode, subscribeToSystemTheme } from '@/lib/preferences/theme-
 
 const PreferencesStoreContext = createContext<StoreApi<PreferencesState> | null>(null);
 
-function getSafeValue<T extends string>(raw: string | null, allowed: readonly T[]): T | undefined {
+function getSafeValue<T extends string>(raw: null | string, allowed: readonly T[]): T | undefined {
   if (!raw) return undefined;
   return allowed.includes(raw as T) ? (raw as T) : undefined;
 }
@@ -70,15 +70,18 @@ export const PreferencesStoreProvider = ({
     }),
   );
 
-  const domSnapshotRef = useRef<Partial<PreferencesState> | null>(null);
+  const domSnapshotRef = useRef<Partial<null | PreferencesState>>(null);
 
   useEffect(() => {
     const domState = readDomState();
-    domSnapshotRef.current = domState;
+    const definedDomState = Object.fromEntries(
+      Object.entries(domState).filter(([, value]) => value !== undefined),
+    ) as Partial<PreferencesState>;
+    domSnapshotRef.current = definedDomState;
 
     store.setState((prev) => ({
       ...prev,
-      ...domState,
+      ...definedDomState,
       isSynced: true,
     }));
   }, [store]);

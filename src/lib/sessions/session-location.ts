@@ -10,9 +10,9 @@ export const collectSessionLocationAfterLogin = async (): Promise<void> => {
 
   const position = await new Promise<GeolocationPosition | undefined>((resolve) => {
     navigator.geolocation.getCurrentPosition(resolve, () => resolve(undefined), {
-      enableHighAccuracy: false,
-      maximumAge: 60_000,
       timeout: 8_000,
+      maximumAge: 60_000,
+      enableHighAccuracy: false,
     });
   });
 

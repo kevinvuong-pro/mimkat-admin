@@ -4,7 +4,10 @@ out
 *.log
 .next
 .env.*
+**/.env
 coverage
+**/.env.*
 .gitignore
 node_modules
 !.env.example
+!**/.env.example

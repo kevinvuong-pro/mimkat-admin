@@ -6,6 +6,12 @@ import {
   RegisterResponse,
   VerifyEmailRequest,
   VerifyEmailResponse,
+  ResetPasswordRequest,
+  ResetPasswordResponse,
+  ForgotPasswordRequest,
+  ForgotPasswordResponse,
+  ResendVerificationRequest,
+  ResendVerificationResponse,
 } from '@/types';
 import { apiClient } from '@/lib/api/api-client';
 import { handleApiError } from '@/lib/api/error-handler';
@@ -31,11 +37,12 @@ const logout = async () => {
     const response: LogoutResponse = await apiClient.post(endpoint, {
       refreshToken: getRefreshToken(),
     });
-    clearTokens();
 
     return response.data;
   } catch (error) {
     throw handleApiError(error);
+  } finally {
+    clearTokens();
   }
 };
 
@@ -65,4 +72,41 @@ const verifyEmail = async (data: VerifyEmailRequest) => {
   }
 };
 
-export { login, logout, register, verifyEmail };
+const resetPassword = async (data: ResetPasswordRequest) => {
+  try {
+    const endpoint = '/verification/reset-password';
+
+    const response: ResetPasswordResponse = await apiClient.post(endpoint, data);
+    clearTokens();
+
+    return response.data;
+  } catch (error) {
+    throw handleApiError(error);
+  }
+};
+
+const forgotPassword = async (data: ForgotPasswordRequest) => {
+  try {
+    const endpoint = '/verification/forgot-password';
+
+    const response: ForgotPasswordResponse = await apiClient.post(endpoint, data);
+
+    return response.data;
+  } catch (error) {
+    throw handleApiError(error);
+  }
+};
+
+const resendVerification = async (data: ResendVerificationRequest) => {
+  try {
+    const endpoint = '/verification/resend';
+
+    const response: ResendVerificationResponse = await apiClient.post(endpoint, data);
+
+    return response.data;
+  } catch (error) {
+    throw handleApiError(error);
+  }
+};
+
+export { login, logout, register, verifyEmail, resetPassword, forgotPassword, resendVerification };

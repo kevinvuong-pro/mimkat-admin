@@ -1,16 +1,16 @@
 import type { PaginatedData, SuccessResponse } from './api-response';
 
-type PushPlatform = 'WEB' | 'IOS' | 'ANDROID';
+type PushPlatform = 'IOS' | 'WEB' | 'ANDROID';
 
 interface NotificationItem {
   id: string;
   type: string;
   title: string;
   createdAt: string;
-  url: string | null;
-  body: string | null;
-  readAt: string | null;
-  metadata: Record<string, unknown> | null;
+  url: null | string;
+  body: null | string;
+  readAt: null | string;
+  metadata: null | Record<string, unknown>;
 }
 
 // Requests
@@ -54,6 +54,7 @@ type RegisterFcmTokenResponse = SuccessResponse<{
 type ListNotificationsResponse = SuccessResponse<PaginatedData<NotificationItem>>;
 type CreateNotificationResponse = SuccessResponse<{ created: number }>;
 type MarkNotificationReadResponse = SuccessResponse<{ id: string; read: boolean }>;
+type UnreadNotificationCountResponse = SuccessResponse<{ unreadCount: number }>;
 
 export type {
   PushPlatform,
@@ -72,4 +73,5 @@ export type {
   ListNotificationsResponse,
   CreateNotificationResponse,
   MarkNotificationReadResponse,
+  UnreadNotificationCountResponse,
 };

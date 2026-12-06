@@ -19,7 +19,6 @@ export type PreferencesState = {
   contentLayout: ContentLayout;
   sidebarVariant: SidebarVariant;
   setFont: (font: FontKey) => void;
-  setIsSynced: (val: boolean) => void;
   resolvedThemeMode: ResolvedThemeMode;
   sidebarCollapsible: SidebarCollapsible;
   setThemeMode: (mode: ThemeMode) => void;
@@ -27,7 +26,6 @@ export type PreferencesState = {
   setThemePreset: (preset: ThemePreset) => void;
   setContentLayout: (layout: ContentLayout) => void;
   setSidebarVariant: (variant: SidebarVariant) => void;
-  setResolvedThemeMode: (mode: ResolvedThemeMode) => void;
   setSidebarCollapsible: (mode: SidebarCollapsible) => void;
 };
 
@@ -36,14 +34,12 @@ export const createPreferencesStore = (init?: Partial<PreferencesState>) =>
     setFont: (font) => set({ font }),
     isSynced: init?.isSynced ?? false,
     font: init?.font ?? PREFERENCE_DEFAULTS.font,
-    setIsSynced: (val) => set({ isSynced: val }),
     setThemeMode: (mode) => set({ themeMode: mode }),
     resolvedThemeMode: init?.resolvedThemeMode ?? 'light',
     setNavbarStyle: (style) => set({ navbarStyle: style }),
     setThemePreset: (preset) => set({ themePreset: preset }),
     setContentLayout: (layout) => set({ contentLayout: layout }),
     themeMode: init?.themeMode ?? PREFERENCE_DEFAULTS.theme_mode,
-    setResolvedThemeMode: (mode) => set({ resolvedThemeMode: mode }),
     setSidebarVariant: (variant) => set({ sidebarVariant: variant }),
     navbarStyle: init?.navbarStyle ?? PREFERENCE_DEFAULTS.navbar_style,
     setSidebarCollapsible: (mode) => set({ sidebarCollapsible: mode }),

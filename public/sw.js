@@ -47,14 +47,14 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       const visibleClients = clients.filter((client) => client.visibilityState === 'visible');
-      if (visibleClients.length) {
-        visibleClients.forEach((client) =>
-          client.postMessage({
-            type: 'MIMKAT_PUSH_NOTIFICATION',
-            title,
-            body: options.body,
-          }),
-        );
+      const targetClient = visibleClients.find((client) => client.focused) || visibleClients[0];
+      if (targetClient) {
+        targetClient.postMessage({
+          type: 'MIMKAT_PUSH_NOTIFICATION',
+          title,
+          body: options.body,
+          url: options.data.url,
+        });
         return undefined;
       }
       return self.registration.showNotification(title, options);

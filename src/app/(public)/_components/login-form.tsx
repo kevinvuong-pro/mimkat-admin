@@ -1,9 +1,12 @@
 'use client';
 
 import { z } from 'zod';
+import Link from 'next/link';
 import { toast } from 'sonner';
-import { useEffect } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { Eye, EyeOff } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 
@@ -18,29 +21,18 @@ import {
 import { login } from '@/services/auth';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { useSearchParams } from 'next/navigation';
-import { setTokens } from '@/lib/auth/auth-token-storage';
-
-const FormSchema = z.object({
-  email: z.string().email({ message: 'Please enter a valid email address.' }),
-  password: z.string().min(1, { message: 'Password is required.' }),
-});
+import { useI18n } from '@/providers/i18n-provider';
 
 export function LoginForm() {
+  const { t } = useI18n();
   const searchParams = useSearchParams();
   const { mutate, isPending } = useMutation({ mutationFn: login });
+  const [showPassword, setShowPassword] = useState(false);
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.hash.slice(1));
-    const accessToken = params.get('accessToken');
-    const refreshToken = params.get('refreshToken');
-
-    if (accessToken && refreshToken) {
-      setTokens(accessToken, refreshToken, true);
-      window.history.replaceState(null, '', window.location.pathname);
-      window.location.replace('/home');
-    }
-  }, []);
+  const FormSchema = z.object({
+    email: z.string().email(t.login.invalidEmail),
+    password: z.string().min(1, t.login.passwordRequired),
+  });
 
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
@@ -55,7 +47,19 @@ export function LoginForm() {
       onError: (err) => toast.error(err.message),
       onSuccess: () => {
         form.reset();
-        window.location.href = searchParams.get('redirect') || '/home';
+        const rawRedirect = searchParams.get('redirect');
+        let targetPath = '/home';
+        if (rawRedirect && /^\/(?![\\/])/.test(rawRedirect)) {
+          try {
+            const parsed = new URL(rawRedirect, window.location.origin);
+            if (parsed.origin === window.location.origin) {
+              targetPath = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+            }
+          } catch {
+            targetPath = '/home';
+          }
+        }
+        window.location.href = targetPath;
       },
     });
   };
@@ -68,12 +72,12 @@ export function LoginForm() {
           name="email"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Email Address</FormLabel>
+              <FormLabel>{t.login.email}</FormLabel>
               <FormControl>
                 <Input
                   id="email"
                   type="email"
-                  placeholder="you@example.com"
+                  placeholder={t.login.email}
                   autoComplete="email"
                   {...field}
                 />
@@ -87,22 +91,36 @@ export function LoginForm() {
           name="password"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Password</FormLabel>
+              <div className="flex items-center justify-between">
+                <FormLabel>{t.login.password}</FormLabel>
+                <Link href="/forgot-password" className="text-primary text-sm hover:underline">
+                  {t.login.forgotPassword}
+                </Link>
+              </div>
               <FormControl>
-                <Input
-                  id="password"
-                  type="password"
-                  placeholder="••••••••"
-                  autoComplete="current-password"
-                  {...field}
-                />
+                <div className="relative">
+                  <Input
+                    id="password"
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder={t.login.password}
+                    autoComplete="current-password"
+                    {...field}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2 transition-colors"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               </FormControl>
               <FormMessage />
             </FormItem>
           )}
         />
         <Button className="w-full" type="submit" disabled={isPending}>
-          Login
+          {t.login.submit}
         </Button>
       </form>
     </Form>

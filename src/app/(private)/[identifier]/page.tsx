@@ -1,0 +1,483 @@
+'use client';
+
+import { z } from 'zod';
+import { toast } from 'sonner';
+import { useRef, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useParams, useRouter } from 'next/navigation';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { X, Edit, Camera, Loader2, KeyRound, UserRound, ShieldCheck } from 'lucide-react';
+
+import {
+  Form,
+  FormItem,
+  FormField,
+  FormLabel,
+  FormControl,
+  FormMessage,
+} from '@/components/ui/form';
+import {
+  Dialog,
+  DialogTitle,
+  DialogFooter,
+  DialogHeader,
+  DialogContent,
+  DialogTrigger,
+  DialogDescription,
+} from '@/components/ui/dialog';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { useI18n } from '@/providers/i18n-provider';
+import { hasPermission } from '@/lib/auth/permissions';
+import { User, ErrorResponse, ChangePasswordRequest } from '@/types';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { EditProfileDialog } from '@/components/profile/edit-profile-dialog';
+import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
+import { changePassword, getProfileByIdentifier, uploadAvatar } from '@/services/users';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+
+function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1 border-b py-3 last:border-0 sm:flex-row sm:items-center sm:justify-between">
+      <span className="text-muted-foreground text-sm">{label}</span>
+      <span className="text-sm font-medium">{value}</span>
+    </div>
+  );
+}
+
+function formatMemberSince(date: string | undefined, locale: string) {
+  if (!date) return '—';
+
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(date));
+}
+
+function createPasswordSchema(
+  hasPassword: boolean,
+  messages: {
+    minLength: string;
+    pattern: string;
+    confirmRequired: string;
+    mismatch: string;
+    currentRequired: string;
+  },
+) {
+  return z
+    .object({
+      currentPassword: z.string(),
+      newPassword: z
+        .string()
+        .min(8, messages.minLength)
+        .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/, messages.pattern),
+      confirmPassword: z.string().min(1, messages.confirmRequired),
+    })
+    .refine((values) => values.newPassword === values.confirmPassword, {
+      path: ['confirmPassword'],
+      message: messages.mismatch,
+    })
+    .refine((values) => !hasPassword || values.currentPassword.length > 0, {
+      path: ['currentPassword'],
+      message: messages.currentRequired,
+    });
+}
+
+export default function ProfilePage() {
+  const { t, locale } = useI18n();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const currentUser = useCurrentUserStore((state) => state.currentUser);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const { identifier } = useParams<{ identifier: string }>();
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
+
+  const accessLabel = hasPermission(currentUser?.permissions ?? [], '*', '*')
+    ? t.profile.systemAdmin
+    : (currentUser?.roles ?? [])
+        .map(({ name }: { name: string }) => name.charAt(0).toUpperCase() + name.slice(1))
+        .join(' & ');
+
+  const isOwnProfile = currentUser?.id === identifier || identifier === currentUser?.username;
+
+  const {
+    data: publicProfile,
+    error,
+    isLoading,
+  } = useQuery({
+    enabled: Boolean(currentUser && !isOwnProfile),
+    queryKey: ['getProfileByIdentifier', identifier],
+    queryFn: () => getProfileByIdentifier({ identifier }),
+  });
+
+  const { mutate: saveAvatar, isPending: isUploadingAvatar } = useMutation({
+    mutationFn: (file: File) => uploadAvatar({ file }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['getMe'] });
+      toast.success(t.profile.avatarUpdated);
+    },
+    onError: (uploadError) => toast.error(uploadError.message),
+  });
+
+  const passwordForm = useForm<z.infer<ReturnType<typeof createPasswordSchema>>>({
+    resolver: zodResolver(
+      createPasswordSchema(currentUser?.hasPassword ?? false, {
+        minLength: t.profile.passwordMinLength,
+        pattern: t.profile.passwordPattern,
+        confirmRequired: t.profile.confirmPasswordRequired,
+        mismatch: t.profile.passwordsDoNotMatch,
+        currentRequired: t.profile.currentPasswordRequired,
+      }),
+    ),
+    defaultValues: {
+      currentPassword: '',
+      newPassword: '',
+      confirmPassword: '',
+    },
+  });
+
+  const { mutate: savePassword, isPending: isChangingPassword } = useMutation({
+    mutationFn: changePassword,
+    onSuccess: () => {
+      setIsPasswordDialogOpen(false);
+      toast.success(t.profile.passwordChanged);
+      queryClient.clear();
+      router.replace('/login');
+    },
+    onError: (passwordError) => toast.error(passwordError.message),
+  });
+
+  const displayUser = (isOwnProfile ? currentUser : publicProfile) as User | null | undefined;
+
+  const onAvatarChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    if (!allowedTypes.includes(file.type)) {
+      toast.error(t.profile.fileTypeError);
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error(t.profile.maxSizeError.replace('{size}', '5MB'));
+      return;
+    }
+
+    saveAvatar(file);
+  };
+
+  const onPasswordSubmit = (values: z.infer<ReturnType<typeof createPasswordSchema>>) => {
+    const request: ChangePasswordRequest = {
+      newPassword: values.newPassword,
+      ...(currentUser?.hasPassword && { currentPassword: values.currentPassword }),
+    };
+    savePassword(request);
+  };
+
+  if (isLoading) {
+    return (
+      <main className="@container/main flex w-full max-w-full min-w-0 flex-col gap-6">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">{t.profile.title}</h1>
+          <p className="text-muted-foreground text-sm">{t.profile.description}</p>
+        </div>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>{t.profile.contact}</CardTitle>
+              <CardDescription>{t.profile.contactDescription}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Loader2 className="text-primary size-6 animate-spin" />
+            </CardContent>
+          </Card>
+        </div>
+      </main>
+    );
+  }
+
+  if (error || !displayUser) {
+    return (
+      <main className="@container/main flex w-full max-w-full min-w-0 flex-col gap-6">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">{t.profile.title}</h1>
+          <p className="text-muted-foreground text-sm">{t.profile.description}</p>
+        </div>
+        <Card>
+          <CardContent className="flex flex-col items-center gap-4 py-10 text-center">
+            <div className="bg-muted flex size-16 items-center justify-center rounded-full">
+              <X className="text-muted-foreground size-8" />
+            </div>
+            <CardTitle>
+              {(error as ErrorResponse | null)?.statusCode === 404
+                ? t.profile.userNotFound
+                : t.profile.errorLoading}
+            </CardTitle>
+          </CardContent>
+        </Card>
+      </main>
+    );
+  }
+
+  return (
+    <main className="@container/main flex w-full max-w-full min-w-0 flex-col gap-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">{t.profile.title}</h1>
+        <p className="text-muted-foreground text-sm">{t.profile.description}</p>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2 lg:items-stretch">
+        <Card className="min-w-0">
+          <CardHeader>
+            <div className="flex flex-col items-start justify-between gap-4 sm:flex-row">
+              <div className="space-y-2">
+                <CardTitle>{t.profile.contact}</CardTitle>
+                <CardDescription>{t.profile.contactDescription}</CardDescription>
+              </div>
+              {isOwnProfile && (
+                <Button type="button" variant="outline" onClick={() => setIsEditDialogOpen(true)}>
+                  <Edit />
+                  {t.profile.edit}
+                </Button>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="mb-6 flex flex-col gap-4 rounded-lg border p-4 sm:flex-row sm:items-center">
+              <Avatar className="size-20 rounded-xl">
+                <AvatarImage
+                  src={displayUser.avatar || '/images/default-avatar.png'}
+                  alt={displayUser.fullName || t.profile.photo}
+                />
+                <AvatarFallback className="rounded-xl">
+                  {displayUser.fullName?.slice(0, 2) || <UserRound />}
+                </AvatarFallback>
+              </Avatar>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">{displayUser.fullName || t.profile.photo}</p>
+                {displayUser.username && (
+                  <p className="text-muted-foreground truncate text-sm">@{displayUser.username}</p>
+                )}
+              </div>
+              {isOwnProfile && (
+                <>
+                  <input
+                    ref={avatarInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    className="hidden"
+                    onChange={onAvatarChange}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isUploadingAvatar}
+                    onClick={() => avatarInputRef.current?.click()}
+                  >
+                    {isUploadingAvatar ? <Loader2 className="animate-spin" /> : <Camera />}
+                    {isUploadingAvatar ? t.profile.uploading : t.profile.updatePhoto}
+                  </Button>
+                </>
+              )}
+            </div>
+
+            <div className="divide-y">
+              {isOwnProfile ? (
+                <>
+                  <InfoRow label={t.profile.fullName} value={currentUser?.fullName || '—'} />
+                  <InfoRow label={t.profile.email} value={currentUser?.email || '—'} />
+                  <InfoRow label={t.profile.role} value={accessLabel} />
+                  <InfoRow label={t.profile.phoneNumber} value={currentUser?.phoneNumber || '—'} />
+                </>
+              ) : (
+                <InfoRow label={t.profile.username} value={displayUser.username || '—'} />
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        {isOwnProfile && currentUser && (
+          <div className="flex flex-col gap-6">
+            <Card className="order-1 h-fit">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <ShieldCheck className="size-5" />
+                  {t.profile.accountStatus}
+                </CardTitle>
+                <CardDescription>{t.profile.accountStatusDescription}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="divide-y">
+                  <InfoRow
+                    label={t.profile.account}
+                    value={
+                      <Badge variant={currentUser.isActive ? 'default' : 'destructive'}>
+                        {currentUser.isActive ? t.profile.active : t.profile.inactive}
+                      </Badge>
+                    }
+                  />
+                  <InfoRow
+                    label={t.profile.emailVerification}
+                    value={
+                      <Badge variant={currentUser.isEmailVerified ? 'default' : 'secondary'}>
+                        {currentUser.isEmailVerified ? t.profile.verified : t.profile.notVerified}
+                      </Badge>
+                    }
+                  />
+                  <InfoRow
+                    label={t.profile.signInMethod}
+                    value={
+                      [
+                        currentUser.hasPassword && t.profile.password,
+                        currentUser.hasGoogleAuth && 'Google',
+                      ]
+                        .filter(Boolean)
+                        .join(', ') || t.profile.notSet
+                    }
+                  />
+                  <InfoRow
+                    label={t.profile.memberSince}
+                    value={formatMemberSince(currentUser.createdAt, locale)}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+            <Card className="order-2 flex-1">
+              <CardHeader>
+                <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+                  <div className="space-y-2">
+                    <CardTitle className="flex items-center gap-2">
+                      <KeyRound className="size-5" />
+                      {t.profile.password}
+                    </CardTitle>
+                    <CardDescription>
+                      {currentUser.hasPassword
+                        ? t.profile.passwordDescription
+                        : t.profile.setPasswordDescription}
+                    </CardDescription>
+                  </div>
+                  <Dialog
+                    open={isPasswordDialogOpen}
+                    onOpenChange={(open) => {
+                      if (open) {
+                        passwordForm.reset({
+                          currentPassword: '',
+                          newPassword: '',
+                          confirmPassword: '',
+                        });
+                      }
+                      setIsPasswordDialogOpen(open);
+                    }}
+                  >
+                    <DialogTrigger asChild>
+                      <Button type="button" variant="outline">
+                        <KeyRound />
+                        {currentUser.hasPassword ? t.profile.changePassword : t.profile.setPassword}
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>
+                          {currentUser.hasPassword
+                            ? t.profile.changePassword
+                            : t.profile.setPassword}
+                        </DialogTitle>
+                        <DialogDescription>
+                          {currentUser.hasPassword
+                            ? t.profile.changePasswordDescription
+                            : t.profile.setPasswordDescription}
+                        </DialogDescription>
+                      </DialogHeader>
+                      <Form {...passwordForm}>
+                        <form
+                          id="password-form"
+                          className="space-y-4"
+                          onSubmit={passwordForm.handleSubmit(onPasswordSubmit)}
+                        >
+                          {currentUser.hasPassword && (
+                            <FormField
+                              control={passwordForm.control}
+                              name="currentPassword"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel>{t.profile.currentPassword}</FormLabel>
+                                  <FormControl>
+                                    <Input
+                                      type="password"
+                                      autoComplete="current-password"
+                                      {...field}
+                                    />
+                                  </FormControl>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                          )}
+                          <FormField
+                            control={passwordForm.control}
+                            name="newPassword"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>{t.profile.newPassword}</FormLabel>
+                                <FormControl>
+                                  <Input type="password" autoComplete="new-password" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={passwordForm.control}
+                            name="confirmPassword"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>{t.profile.confirmNewPassword}</FormLabel>
+                                <FormControl>
+                                  <Input type="password" autoComplete="new-password" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </form>
+                      </Form>
+                      <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={isChangingPassword}
+                          onClick={() => setIsPasswordDialogOpen(false)}
+                        >
+                          {t.profile.cancel}
+                        </Button>
+                        <Button type="submit" form="password-form" disabled={isChangingPassword}>
+                          {isChangingPassword && <Loader2 className="animate-spin" />}
+                          {currentUser.hasPassword
+                            ? t.profile.changePassword
+                            : t.profile.setPassword}
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+              </CardHeader>
+            </Card>
+          </div>
+        )}
+      </div>
+
+      {isOwnProfile && currentUser && (
+        <EditProfileDialog
+          open={isEditDialogOpen}
+          currentUser={currentUser}
+          onOpenChange={setIsEditDialogOpen}
+          onProfileUpdated={({ username }) => {
+            if (username) router.replace(`/${username}`);
+          }}
+        />
+      )}
+    </main>
+  );
+}

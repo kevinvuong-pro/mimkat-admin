@@ -1,7 +1,15 @@
 'use client';
 
+import {
+  useRef,
+  useMemo,
+  useState,
+  useEffect,
+  useContext,
+  useCallback,
+  createContext,
+} from 'react';
 import { Video, PhoneOff, LoaderCircle } from 'lucide-react';
-import { useRef, useState, useEffect, useContext, useCallback, createContext } from 'react';
 
 import {
   Dialog,
@@ -11,10 +19,12 @@ import {
   DialogContent,
   DialogDescription,
 } from '@/components/ui/dialog';
-import { useI18n } from '@/context/i18n';
 import { Button } from '@/components/ui/button';
 import { getIceServers } from '@/services/chat';
-import { useChatSocket } from '@/hooks/use-chat-socket';
+import { useI18n } from '@/providers/i18n-provider';
+import { hasPermission } from '@/lib/auth/permissions';
+import { useChatSocket } from '@/components/chat/chat-socket-provider';
+import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 
 interface CallSignal {
   senderId: string;
@@ -64,10 +74,14 @@ const displayPeer = (peer: CallSignal['sender']) => peer?.fullName || peer?.user
 export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   const { t } = useI18n();
   const { socket } = useChatSocket();
+  const currentPermissions = useCurrentUserStore((state) => state.currentUser?.permissions);
+  const permissions = currentPermissions ?? [];
+
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const peerRef = useRef<RTCPeerConnection | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
+  const callAttemptRef = useRef(0);
   const callConversationIdRef = useRef<string | null>(null);
   const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
 
@@ -82,9 +96,11 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   const [incomingOffer, setIncomingOffer] = useState<RTCSessionDescriptionInit | null>(null);
 
   const text = t.chat;
+  const canCall = hasPermission(permissions, 'chat', 'call');
 
   const finishCall = useCallback(
     (notifyPeer: boolean) => {
+      callAttemptRef.current += 1;
       const conversationId = callConversationIdRef.current;
       if (notifyPeer && conversationId && socket) {
         socket.emit('call:signal', { conversationId, kind: 'end' });
@@ -120,11 +136,17 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
-    if (!socket) return;
+    if (!socket || !canCall) return;
     const onSignal = async (signal: CallSignal) => {
       if (signal.kind === 'offer' && signal.description) {
         const currentId = callConversationIdRef.current;
-        if (currentId && currentId !== signal.conversationId) return;
+        if (currentId && currentId !== signal.conversationId) {
+          socket.emit('call:signal', { conversationId: signal.conversationId, kind: 'end' });
+          return;
+        }
+        if (currentId === signal.conversationId && (peerRef.current || localStreamRef.current)) {
+          finishCall(false);
+        }
         callConversationIdRef.current = signal.conversationId;
         setCallConversationId(signal.conversationId);
         setCallPeerLabel(displayPeer(signal.sender) || text.otherParticipant);
@@ -151,69 +173,97 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
         }
       }
     };
+    const onException = () => {
+      if (callConversationIdRef.current) showCallError();
+    };
+    const onDisconnect = () => {
+      if (callConversationIdRef.current) finishCall(false);
+    };
     socket.on('call:signal', onSignal);
+    socket.on('exception', onException);
+    socket.on('disconnect', onDisconnect);
     return () => {
       socket.off('call:signal', onSignal);
+      socket.off('exception', onException);
+      socket.off('disconnect', onDisconnect);
     };
-  }, [finishCall, showCallError, socket, text.otherParticipant]);
+  }, [canCall, finishCall, showCallError, socket, text.otherParticipant]);
 
   useEffect(() => {
     if (localVideoRef.current) localVideoRef.current.srcObject = localStream;
-  }, [callActive, callDialogOpen, incomingOffer, localStream]);
+  }, [callActive, callBusy, callDialogOpen, incomingOffer, localStream]);
   useEffect(() => {
     if (remoteVideoRef.current) remoteVideoRef.current.srcObject = remoteStream;
-  }, [callActive, callDialogOpen, incomingOffer, remoteStream]);
+  }, [callActive, callBusy, callDialogOpen, incomingOffer, remoteStream]);
   useEffect(
     () => () => {
+      callAttemptRef.current += 1;
       localStreamRef.current?.getTracks().forEach((track) => track.stop());
       peerRef.current?.close();
     },
     [],
   );
 
-  const startCall = async (conversationId: string, peerLabel: string) => {
-    if (!socket || callConversationIdRef.current || callBusy) return;
-    callConversationIdRef.current = conversationId;
-    setCallConversationId(conversationId);
-    setCallPeerLabel(peerLabel);
-    setCallDialogOpen(true);
-    setCallBusy(true);
-    setCallError('');
-    try {
-      const { iceServers } = await getIceServers();
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
-      localStreamRef.current = stream;
-      setLocalStream(stream);
-      const peer = createPeerConnection(
-        socket,
-        conversationId,
-        iceServers,
-        setRemoteStream,
-        showCallError,
-      );
-      peerRef.current = peer;
-      stream.getTracks().forEach((track) => peer.addTrack(track, stream));
-      const offer = await peer.createOffer();
-      await peer.setLocalDescription(offer);
-      socket.emit('call:signal', {
-        conversationId,
-        kind: 'offer',
-        description: { type: offer.type, sdp: offer.sdp },
-      });
-      setCallActive(true);
-      setCallBusy(false);
-    } catch {
-      showCallError();
-    }
-  };
+  const startCall = useCallback(
+    async (conversationId: string, peerLabel: string) => {
+      if (!canCall || !socket || callConversationIdRef.current || callBusy) return;
+      const attemptId = ++callAttemptRef.current;
+      callConversationIdRef.current = conversationId;
+      setCallConversationId(conversationId);
+      setCallPeerLabel(peerLabel);
+      setCallDialogOpen(true);
+      setCallBusy(true);
+      setCallError('');
+      try {
+        const { iceServers } = await getIceServers();
+        if (callAttemptRef.current !== attemptId) return;
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+        if (callAttemptRef.current !== attemptId) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        localStreamRef.current = stream;
+        setLocalStream(stream);
+        const peer = createPeerConnection(
+          socket,
+          conversationId,
+          iceServers,
+          setRemoteStream,
+          showCallError,
+        );
+        peerRef.current = peer;
+        stream.getTracks().forEach((track) => peer.addTrack(track, stream));
+        const offer = await peer.createOffer();
+        if (callAttemptRef.current !== attemptId) return;
+        await peer.setLocalDescription(offer);
+        if (callAttemptRef.current !== attemptId) return;
+        socket.emit('call:signal', {
+          conversationId,
+          kind: 'offer',
+          description: { type: offer.type, sdp: offer.sdp },
+        });
+        setCallActive(true);
+        setCallBusy(false);
+      } catch {
+        if (callAttemptRef.current === attemptId) showCallError();
+      }
+    },
+    [canCall, socket, callBusy, showCallError],
+  );
 
   const answerCall = async () => {
     if (!socket || !callConversationId || !incomingOffer || callBusy) return;
+    const attemptId = ++callAttemptRef.current;
     setCallBusy(true);
     setCallError('');
     try {
       const { iceServers } = await getIceServers();
+      if (callAttemptRef.current !== attemptId) return;
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+      if (callAttemptRef.current !== attemptId) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       localStreamRef.current = stream;
       setLocalStream(stream);
       const peer = createPeerConnection(
@@ -226,9 +276,13 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       peerRef.current = peer;
       stream.getTracks().forEach((track) => peer.addTrack(track, stream));
       await peer.setRemoteDescription(incomingOffer);
+      if (callAttemptRef.current !== attemptId) return;
       await flushPendingCandidates(peer);
+      if (callAttemptRef.current !== attemptId) return;
       const answer = await peer.createAnswer();
+      if (callAttemptRef.current !== attemptId) return;
       await peer.setLocalDescription(answer);
+      if (callAttemptRef.current !== attemptId) return;
       socket.emit('call:signal', {
         conversationId: callConversationId,
         kind: 'answer',
@@ -238,14 +292,20 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       setCallActive(true);
       setCallBusy(false);
     } catch {
-      showCallError();
+      if (callAttemptRef.current === attemptId) showCallError();
     }
   };
 
-  const callIsVisible = Boolean(incomingOffer || callActive || localStream);
+  const isIncomingWaiting = Boolean(incomingOffer && !callBusy && !callActive && !localStream);
+  const showCallVideos = Boolean(callActive || localStream || callBusy);
+  const peerDisplayName = callPeerLabel || text.otherParticipant;
+  const contextValue = useMemo<ChatCallContextValue>(
+    () => ({ callActive, callConversationId, startCall }),
+    [callActive, callConversationId, startCall],
+  );
 
   return (
-    <ChatCallContext.Provider value={{ callActive, callConversationId, startCall }}>
+    <ChatCallContext.Provider value={contextValue}>
       {children}
       <Dialog
         open={callDialogOpen}
@@ -254,66 +314,77 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
           else finishCall(true);
         }}
       >
-        <DialogContent className="sm:max-w-3xl">
-          <DialogHeader>
-            <DialogTitle>{incomingOffer ? text.incomingCall : text.videoCall}</DialogTitle>
-            <DialogDescription>
-              {callError ||
-                (incomingOffer
-                  ? `${text.incomingCallFrom} ${callPeerLabel}`
-                  : callPeerLabel || text.videoCall)}
-            </DialogDescription>
-          </DialogHeader>
-          {callIsVisible && (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1">
-                <p className="text-muted-foreground text-xs font-medium">
-                  {callPeerLabel || text.otherParticipant}
-                </p>
-                <video
-                  ref={remoteVideoRef}
-                  autoPlay
-                  playsInline
-                  className="bg-muted max-h-72 min-h-40 w-full rounded-md object-cover"
-                />
-              </div>
-              <div className="space-y-1">
-                <p className="text-muted-foreground text-xs font-medium">{text.you}</p>
-                <video
-                  ref={localVideoRef}
-                  autoPlay
-                  playsInline
-                  muted
-                  className="bg-muted max-h-72 min-h-40 w-full rounded-md object-cover"
-                />
-              </div>
-            </div>
-          )}
-          {callBusy && (
-            <p className="text-muted-foreground flex items-center justify-center gap-2 text-sm">
-              <LoaderCircle className="size-4 animate-spin" />
-              {text.connectingCall}
-            </p>
-          )}
-          <DialogFooter>
-            {incomingOffer && (
-              <>
+        <DialogContent className={showCallVideos ? 'sm:max-w-3xl' : 'sm:max-w-md'}>
+          {isIncomingWaiting ? (
+            <>
+              <DialogHeader className="items-center text-center">
+                <div className="bg-primary/10 text-primary mb-2 flex size-12 items-center justify-center rounded-full">
+                  <Video className="size-6" />
+                </div>
+                <DialogTitle>{text.incomingCall}</DialogTitle>
+                <DialogDescription>
+                  {text.incomingCallFrom}{' '}
+                  <span className="text-foreground font-medium">{peerDisplayName}</span>
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter className="gap-2 pt-2 sm:justify-center">
+                <Button type="button" variant="outline" onClick={() => finishCall(true)}>
+                  <PhoneOff />
+                  {text.decline}
+                </Button>
                 <Button type="button" disabled={callBusy} onClick={() => void answerCall()}>
                   <Video />
                   {text.answer}
                 </Button>
-                <Button type="button" variant="outline" onClick={() => finishCall(true)}>
-                  {text.decline}
-                </Button>
-              </>
-            )}
-            {(callActive || localStream || (callBusy && !incomingOffer)) && (
-              <Button type="button" variant="destructive" onClick={() => finishCall(true)}>
-                <PhoneOff />
-                {text.endCall}
-              </Button>
-            )}
-          </DialogFooter>
+              </DialogFooter>
+            </>
+          ) : (
+            <>
+              <DialogHeader>
+                <DialogTitle>{text.videoCall}</DialogTitle>
+                {callError && (
+                  <DialogDescription className="text-destructive">{callError}</DialogDescription>
+                )}
+              </DialogHeader>
+              {showCallVideos && (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="flex flex-col space-y-1">
+                    <p className="text-muted-foreground text-xs font-medium">{peerDisplayName}</p>
+                    <video
+                      ref={remoteVideoRef}
+                      autoPlay
+                      playsInline
+                      className="bg-muted aspect-video w-full rounded-md object-cover"
+                    />
+                  </div>
+                  <div className="flex flex-col space-y-1">
+                    <p className="text-muted-foreground text-xs font-medium">{text.you}</p>
+                    <video
+                      ref={localVideoRef}
+                      autoPlay
+                      playsInline
+                      muted
+                      className="bg-muted aspect-video w-full rounded-md object-cover"
+                    />
+                  </div>
+                </div>
+              )}
+              {callBusy && (
+                <p className="text-muted-foreground flex items-center justify-center gap-2 text-sm">
+                  <LoaderCircle className="size-4 animate-spin" />
+                  {text.connectingCall}
+                </p>
+              )}
+              {showCallVideos && (
+                <DialogFooter>
+                  <Button type="button" variant="destructive" onClick={() => finishCall(true)}>
+                    <PhoneOff />
+                    {text.endCall}
+                  </Button>
+                </DialogFooter>
+              )}
+            </>
+          )}
         </DialogContent>
       </Dialog>
     </ChatCallContext.Provider>

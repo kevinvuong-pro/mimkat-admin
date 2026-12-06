@@ -1,28 +1,24 @@
 services:
   admin:
+    networks:
+      - proxy
+    restart: unless-stopped
     build:
       context: ..
       dockerfile: Dockerfile
       args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?NEXT_PUBLIC_API_URL is required}
-        NEXT_PUBLIC_FIREBASE_API_KEY: ${NEXT_PUBLIC_FIREBASE_API_KEY:-}
-        NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN:-}
-        NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${NEXT_PUBLIC_FIREBASE_PROJECT_ID:-}
-        NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID:-}
         NEXT_PUBLIC_FIREBASE_APP_ID: ${NEXT_PUBLIC_FIREBASE_APP_ID:-}
+        NEXT_PUBLIC_FIREBASE_API_KEY: ${NEXT_PUBLIC_FIREBASE_API_KEY:-}
         NEXT_PUBLIC_FIREBASE_VAPID_KEY: ${NEXT_PUBLIC_FIREBASE_VAPID_KEY:-}
-    restart: unless-stopped
-    networks:
-      - proxy
-    labels:
-      - traefik.enable=true
-      - traefik.docker.network=proxy
-      - traefik.http.routers.mimkat-admin.rule=Host(`${APP_HOST:?APP_HOST is required}`)
-      - traefik.http.routers.mimkat-admin.entrypoints=websecure
-      - traefik.http.routers.mimkat-admin.tls=true
-      - traefik.http.routers.mimkat-admin.tls.certresolver=${TRAEFIK_CERTRESOLVER:?TRAEFIK_CERTRESOLVER is required}
-      - traefik.http.services.mimkat-admin.loadbalancer.server.port=3000
+        NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${NEXT_PUBLIC_FIREBASE_PROJECT_ID:-}
+        NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN:-}
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?NEXT_PUBLIC_API_URL is required}
+        NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID:-}
     healthcheck:
+      retries: 5
+      timeout: 5s
+      interval: 30s
+      start_period: 15s
       test:
         [
           'CMD',
@@ -30,10 +26,14 @@ services:
           '-e',
           "fetch('http://127.0.0.1:3000').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
         ]
-      interval: 30s
-      timeout: 5s
-      retries: 5
-      start_period: 15s
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.mimkat-admin.tls=true
+      - traefik.http.routers.mimkat-admin.entrypoints=websecure
+      - traefik.http.services.mimkat-admin.loadbalancer.server.port=3000
+      - traefik.http.routers.mimkat-admin.rule=Host(`${APP_HOST:?APP_HOST is required}`)
+      - traefik.http.routers.mimkat-admin.tls.certresolver=${TRAEFIK_CERTRESOLVER:?TRAEFIK_CERTRESOLVER is required}
 
 networks:
   proxy:
