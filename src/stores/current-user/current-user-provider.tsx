@@ -14,6 +14,7 @@ const CurrentUserStoreContext = createContext<StoreApi<CurrentUserState> | null>
 
 export const CurrentUserStoreProvider = ({ children }: { children: React.ReactNode }) => {
   const router = useRouter();
+
   const {
     error,
     isLoading,

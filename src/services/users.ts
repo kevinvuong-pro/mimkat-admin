@@ -1,4 +1,3 @@
-import { apiClient } from '@/lib/api/api-client';
 import {
   CurrentUser,
   GetMeResponse,
@@ -9,6 +8,7 @@ import {
   ChangePasswordRequest,
   ChangePasswordResponse,
 } from '@/types';
+import { apiClient } from '@/lib/api/api-client';
 import { handleApiError } from '@/lib/api/error-handler';
 import { clearTokens } from '@/lib/auth/auth-token-storage';
 

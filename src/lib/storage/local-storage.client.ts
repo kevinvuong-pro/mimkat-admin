@@ -8,7 +8,7 @@ export function setLocalStorageValue(key: string, value: string) {
   }
 }
 
-export function getLocalStorageValue(key: string): string | null {
+export function getLocalStorageValue(key: string): null | string {
   try {
     return window.localStorage.getItem(key);
   } catch {

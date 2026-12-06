@@ -10,6 +10,7 @@ export default function MessagePage() {
   const { t } = useI18n();
   const searchParams = useSearchParams();
   const currentUser = useCurrentUserStore((state) => state.currentUser);
+
   if (!currentUser) return null;
 
   const permissions = currentUser.permissions ?? [];
