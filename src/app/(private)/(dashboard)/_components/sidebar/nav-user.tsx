@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { LogOut, Monitor, EllipsisVertical } from 'lucide-react';
 
 import {
@@ -28,13 +28,17 @@ import { useCurrentUserStore } from '@/stores/current-user/current-user-provider
 export function NavUser() {
   const { t } = useI18n();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { isMobile } = useSidebar();
   const currentUser = useCurrentUserStore((s) => s.currentUser);
 
-  const { mutate } = useMutation({
+  const { mutate, isPending } = useMutation({
     mutationFn: logout,
-    onSuccess: () => router.push('/login'),
     onError: (err) => toast.error(err.message),
+    onSettled: () => {
+      queryClient.clear();
+      router.replace('/login');
+    },
   });
 
   return (
@@ -96,7 +100,7 @@ export function NavUser() {
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => mutate()}>
+            <DropdownMenuItem disabled={isPending} onClick={() => mutate()}>
               <LogOut />
               {t.home.logout}
             </DropdownMenuItem>

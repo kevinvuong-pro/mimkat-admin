@@ -37,11 +37,12 @@ const logout = async () => {
     const response: LogoutResponse = await apiClient.post(endpoint, {
       refreshToken: getRefreshToken(),
     });
-    clearTokens();
 
     return response.data;
   } catch (error) {
     throw handleApiError(error);
+  } finally {
+    clearTokens();
   }
 };
 

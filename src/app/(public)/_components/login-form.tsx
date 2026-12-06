@@ -60,7 +60,19 @@ export function LoginForm() {
       onError: (err) => toast.error(err.message),
       onSuccess: () => {
         form.reset();
-        window.location.href = searchParams.get('redirect') || '/home';
+        const rawRedirect = searchParams.get('redirect');
+        let targetPath = '/home';
+        if (rawRedirect && /^\/(?![\\/])/.test(rawRedirect)) {
+          try {
+            const parsed = new URL(rawRedirect, window.location.origin);
+            if (parsed.origin === window.location.origin) {
+              targetPath = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+            }
+          } catch {
+            targetPath = '/home';
+          }
+        }
+        window.location.href = targetPath;
       },
     });
   };

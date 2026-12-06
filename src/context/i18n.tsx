@@ -10,11 +10,18 @@ const I18nContext = createContext<I18nContextType | undefined>(undefined);
 
 const messages: Record<Locale, Messages> = { en, vi };
 
-const getInitialLocale = () => {
+const isValidLocale = (value: string | null): value is Locale =>
+  value !== null && Object.prototype.hasOwnProperty.call(messages, value);
+
+const getInitialLocale = (): Locale => {
   if (typeof window === 'undefined') return 'en';
 
-  const savedLocale = localStorage.getItem('locale') as Locale;
-  if (savedLocale) return savedLocale;
+  try {
+    const savedLocale = localStorage.getItem('locale');
+    if (isValidLocale(savedLocale)) return savedLocale;
+  } catch {
+    // Ignore storage access errors in privacy-restricted browsers
+  }
 
   const browserLang = navigator.language.toLowerCase();
   if (browserLang.startsWith('vi')) return 'vi';
@@ -33,15 +40,26 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     setIsReady(true);
   }, []);
 
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = locale;
+    }
+  }, [locale]);
+
   const setLocale = (newLocale: Locale) => {
+    if (!isValidLocale(newLocale)) return;
     setLocaleState(newLocale);
-    localStorage.setItem('locale', newLocale);
+    try {
+      localStorage.setItem('locale', newLocale);
+    } catch {
+      // Ignore storage access errors
+    }
   };
 
   if (!isReady) return null;
 
   return (
-    <I18nContext.Provider value={{ locale, setLocale, t: messages[locale] }}>
+    <I18nContext.Provider value={{ locale, setLocale, t: messages[locale] ?? messages.en }}>
       {children}
     </I18nContext.Provider>
   );

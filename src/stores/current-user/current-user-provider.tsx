@@ -2,8 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { StoreApi, useStore } from 'zustand';
-import { useQuery } from '@tanstack/react-query';
-import { useContext, useEffect, createContext } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState, useContext, useEffect, createContext } from 'react';
 
 import { getMe } from '@/services/users';
 import { CurrentUserState } from '@/types';
@@ -14,6 +14,8 @@ const CurrentUserStoreContext = createContext<StoreApi<CurrentUserState> | null>
 
 export const CurrentUserStoreProvider = ({ children }: { children: React.ReactNode }) => {
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const [store] = useState(() => createCurrentUserStore({ currentUser: undefined }));
 
   const {
     error,
@@ -25,18 +27,21 @@ export const CurrentUserStoreProvider = ({ children }: { children: React.ReactNo
   });
 
   useEffect(() => {
+    store.setState({ currentUser });
+  }, [currentUser, store]);
+
+  useEffect(() => {
     if (!isLoading && (error || !currentUser)) {
       clearTokens();
+      queryClient.clear();
       router.replace('/login');
     }
-  }, [currentUser, error, isLoading, router]);
+  }, [currentUser, error, isLoading, queryClient, router]);
 
   if (isLoading || !currentUser) return null;
 
   return (
-    <CurrentUserStoreContext.Provider value={createCurrentUserStore({ currentUser })}>
-      {children}
-    </CurrentUserStoreContext.Provider>
+    <CurrentUserStoreContext.Provider value={store}>{children}</CurrentUserStoreContext.Provider>
   );
 };
 
