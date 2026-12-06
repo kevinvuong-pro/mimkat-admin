@@ -2,6 +2,7 @@
 
 import { z } from 'zod';
 import { toast } from 'sonner';
+import { useEffect } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -83,6 +84,15 @@ export function EditProfileDialog({
       phoneNumber: currentUser.phoneNumber ?? '',
     },
   });
+
+  useEffect(() => {
+    if (!open) return;
+    form.reset({
+      fullName: currentUser.fullName ?? '',
+      username: currentUser.username ?? '',
+      phoneNumber: currentUser.phoneNumber ?? '',
+    });
+  }, [open, currentUser.fullName, currentUser.username, currentUser.phoneNumber, form]);
 
   const onSubmit = (values: z.infer<typeof formSchema>) => {
     const updateData: UpdateProfileRequest = {};

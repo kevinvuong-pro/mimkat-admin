@@ -112,7 +112,7 @@ export function LayoutControls() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button size="icon-sm">
+        <Button size="icon-sm" aria-label={t.preferences.title}>
           <Settings />
         </Button>
       </PopoverTrigger>

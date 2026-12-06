@@ -4,7 +4,7 @@ import { z } from 'zod';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { useForm } from 'react-hook-form';
-import { Suspense, useState } from 'react';
+import { Suspense, useState, useEffect } from 'react';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -27,6 +27,13 @@ function ResetPasswordContent() {
   const { t } = useI18n();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const [isResetSuccess, setIsResetSuccess] = useState(false);
+
+  useEffect(() => {
+    if (!isResetSuccess) return;
+    const timer = setTimeout(() => router.replace('/login'), 3000);
+    return () => clearTimeout(timer);
+  }, [isResetSuccess, router]);
 
   const [showPassword, setShowPassword] = useState({
     new: false,
@@ -73,9 +80,7 @@ function ResetPasswordContent() {
         onError: (err) => toast.error(err.message),
         onSuccess: () => {
           form.reset();
-
-          setTimeout(() => router.push('/login'), 3000);
-
+          setIsResetSuccess(true);
           toast.success(t.resetPassword.passwordResetSuccess);
         },
       },

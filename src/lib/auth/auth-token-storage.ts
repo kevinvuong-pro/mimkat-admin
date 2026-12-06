@@ -6,7 +6,7 @@ const SESSION_LOCATION_CAPTURED_KEY = 'sessionLocationCaptured';
 const setTokens = (accessToken: string, refreshToken: string, isNewSession = false) => {
   if (isNewSession) {
     window.localStorage.removeItem(SYNCED_PUSH_TOKEN_KEY);
-    window.sessionStorage.removeItem(SESSION_LOCATION_CAPTURED_KEY);
+    window.localStorage.removeItem(SESSION_LOCATION_CAPTURED_KEY);
   }
   window.localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
   window.localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
@@ -17,7 +17,7 @@ const clearTokens = () => {
   window.localStorage.removeItem(REFRESH_TOKEN_KEY);
 
   window.localStorage.removeItem(SYNCED_PUSH_TOKEN_KEY);
-  window.sessionStorage.removeItem(SESSION_LOCATION_CAPTURED_KEY);
+  window.localStorage.removeItem(SESSION_LOCATION_CAPTURED_KEY);
 };
 
 const getAccessToken = () =>
@@ -28,10 +28,10 @@ const getRefreshToken = () =>
 
 const hasCapturedSessionLocation = () =>
   typeof window !== 'undefined' &&
-  window.sessionStorage.getItem(SESSION_LOCATION_CAPTURED_KEY) === '1';
+  window.localStorage.getItem(SESSION_LOCATION_CAPTURED_KEY) === '1';
 
 const markSessionLocationCaptured = () => {
-  window.sessionStorage.setItem(SESSION_LOCATION_CAPTURED_KEY, '1');
+  window.localStorage.setItem(SESSION_LOCATION_CAPTURED_KEY, '1');
 };
 
 const getSyncedPushToken = () =>

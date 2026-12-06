@@ -4,24 +4,24 @@ interface UserAgentData {
   ) => Promise<{ model?: string; platform?: string; mobile?: boolean }>;
 }
 
-const getDeviceHeaders = async (): Promise<Record<string, string>> => {
-  if (typeof navigator === 'undefined') return {};
+let cachedDeviceHeadersPromise: Promise<Record<string, string>> | null = null;
+
+const getDeviceHeaders = (): Promise<Record<string, string>> => {
+  if (typeof navigator === 'undefined') return Promise.resolve({});
+  if (cachedDeviceHeadersPromise) return cachedDeviceHeadersPromise;
 
   const userAgentData = (navigator as Navigator & { userAgentData?: UserAgentData }).userAgentData;
-  if (!userAgentData) return {};
+  if (!userAgentData) return Promise.resolve({});
 
-  try {
-    const data = await userAgentData.getHighEntropyValues(['model', 'platform', 'mobile']);
+  cachedDeviceHeadersPromise = userAgentData
+    .getHighEntropyValues(['model'])
+    .then((data): Record<string, string> => (data.model ? { 'X-Device-Model': data.model } : {}))
+    .catch((error): Record<string, string> => {
+      console.warn('Unable to read device model from User-Agent Client Hints', error);
+      return {};
+    });
 
-    return {
-      ...(data.model ? { 'X-Device-Model': data.model } : {}),
-      ...(data.platform ? { 'X-Device-Platform': data.platform } : {}),
-      ...(typeof data.mobile === 'boolean' ? { 'X-Device-Mobile': String(data.mobile) } : {}),
-    };
-  } catch (error) {
-    console.warn('Unable to read device model from User-Agent Client Hints', error);
-    return {};
-  }
+  return cachedDeviceHeadersPromise;
 };
 
 export { getDeviceHeaders };

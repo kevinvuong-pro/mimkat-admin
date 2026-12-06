@@ -15,8 +15,12 @@ import { Button } from '@/components/ui/button';
 
 function getOpenStreetMapEmbedUrl(latitude: number, longitude: number) {
   const delta = 0.01;
+  const minLon = Math.max(-180, longitude - delta);
+  const maxLon = Math.min(180, longitude + delta);
+  const minLat = Math.max(-90, latitude - delta);
+  const maxLat = Math.min(90, latitude + delta);
   const params = new URLSearchParams({
-    bbox: `${longitude - delta},${latitude - delta},${longitude + delta},${latitude + delta}`,
+    bbox: `${minLon},${minLat},${maxLon},${maxLat}`,
     layer: 'mapnik',
     marker: `${latitude},${longitude}`,
   });
