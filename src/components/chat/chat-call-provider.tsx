@@ -9,7 +9,7 @@ import {
   useCallback,
   createContext,
 } from 'react';
-import { Video, PhoneOff, LoaderCircle } from 'lucide-react';
+import { Video, PhoneOff, LoaderCircle, SwitchCamera } from 'lucide-react';
 
 import {
   Dialog,
@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button';
 import { getIceServers } from '@/services/chat';
 import { useI18n } from '@/providers/i18n-provider';
 import { hasPermission } from '@/lib/auth/permissions';
+import { isStandalone, isMobileBrowser } from '@/lib/pwa/pwa-install';
 import { useChatSocket } from '@/components/chat/chat-socket-provider';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 
@@ -69,6 +70,46 @@ function createPeerConnection(
   return peer;
 }
 
+type CameraFacingMode = 'user' | 'environment';
+
+const resolveFacingMode = (
+  track: MediaStreamTrack | undefined,
+  fallback: CameraFacingMode = 'user',
+): CameraFacingMode => {
+  const mode = track?.getSettings?.().facingMode;
+  return mode === 'environment' || mode === 'user' ? mode : fallback;
+};
+
+const requestCameraStream = async (
+  targetFacingMode: CameraFacingMode,
+  previousDeviceId?: string,
+): Promise<MediaStream> => {
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { exact: targetFacingMode } },
+    });
+  } catch {
+    if (navigator.mediaDevices.enumerateDevices) {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const videoInputs = devices.filter((device) => device.kind === 'videoinput');
+      const nextDevice = videoInputs.find(
+        (device) => device.deviceId && device.deviceId !== previousDeviceId,
+      );
+      if (nextDevice) {
+        return navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { deviceId: { exact: nextDevice.deviceId } },
+        });
+      }
+    }
+    return navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: targetFacingMode },
+    });
+  }
+};
+
 const displayPeer = (peer: CallSignal['sender']) => peer?.fullName || peer?.username || peer?.id;
 
 export function ChatCallProvider({ children }: { children: React.ReactNode }) {
@@ -88,6 +129,9 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   const [callError, setCallError] = useState('');
   const [callBusy, setCallBusy] = useState(false);
   const [callActive, setCallActive] = useState(false);
+  const [hasMultipleCameras, setHasMultipleCameras] = useState(false);
+  const [switchingCamera, setSwitchingCamera] = useState(false);
+  const [cameraFacingMode, setCameraFacingMode] = useState<CameraFacingMode>('user');
   const [callPeerLabel, setCallPeerLabel] = useState('');
   const [callDialogOpen, setCallDialogOpen] = useState(false);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
@@ -114,6 +158,9 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       setRemoteStream(null);
       setCallActive(false);
       setCallBusy(false);
+      setHasMultipleCameras(false);
+      setSwitchingCamera(false);
+      setCameraFacingMode('user');
       setIncomingOffer(null);
       callConversationIdRef.current = null;
       setCallConversationId(null);
@@ -190,6 +237,34 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   }, [canCall, finishCall, showCallError, socket, text.otherParticipant]);
 
   useEffect(() => {
+    if (!localStream || !isStandalone()) return;
+    let cancelled = false;
+    const detectCameras = async () => {
+      const mobileFallback =
+        typeof navigator !== 'undefined' && isMobileBrowser(navigator.userAgent);
+      try {
+        if (!navigator.mediaDevices?.enumerateDevices) {
+          if (!cancelled) setHasMultipleCameras(mobileFallback);
+          return;
+        }
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const videoInputs = devices.filter((device) => device.kind === 'videoinput');
+        if (!cancelled) {
+          setHasMultipleCameras(
+            videoInputs.length > 1 || (videoInputs.length === 0 && mobileFallback),
+          );
+        }
+      } catch {
+        if (!cancelled) setHasMultipleCameras(mobileFallback);
+      }
+    };
+    void detectCameras();
+    return () => {
+      cancelled = true;
+    };
+  }, [localStream]);
+
+  useEffect(() => {
     if (localVideoRef.current) localVideoRef.current.srcObject = localStream;
   }, [callActive, callBusy, callDialogOpen, incomingOffer, localStream]);
   useEffect(() => {
@@ -217,12 +292,16 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       try {
         const { iceServers } = await getIceServers();
         if (callAttemptRef.current !== attemptId) return;
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: true,
+          video: { facingMode: 'user' },
+        });
         if (callAttemptRef.current !== attemptId) {
           stream.getTracks().forEach((track) => track.stop());
           return;
         }
         localStreamRef.current = stream;
+        setCameraFacingMode(resolveFacingMode(stream.getVideoTracks()[0], 'user'));
         setLocalStream(stream);
         const peer = createPeerConnection(
           socket,
@@ -259,12 +338,16 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
     try {
       const { iceServers } = await getIceServers();
       if (callAttemptRef.current !== attemptId) return;
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: { facingMode: 'user' },
+      });
       if (callAttemptRef.current !== attemptId) {
         stream.getTracks().forEach((track) => track.stop());
         return;
       }
       localStreamRef.current = stream;
+      setCameraFacingMode(resolveFacingMode(stream.getVideoTracks()[0], 'user'));
       setLocalStream(stream);
       const peer = createPeerConnection(
         socket,
@@ -296,8 +379,77 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const switchCamera = useCallback(async () => {
+    const currentStream = localStreamRef.current;
+    if (!currentStream || switchingCamera || callBusy || !navigator.mediaDevices?.getUserMedia) {
+      return;
+    }
+
+    const attemptId = callAttemptRef.current;
+    const previousFacingMode = cameraFacingMode;
+    const nextFacingMode: CameraFacingMode = previousFacingMode === 'user' ? 'environment' : 'user';
+    const previousVideoTrack = currentStream.getVideoTracks()[0];
+    const previousDeviceId = previousVideoTrack?.getSettings?.().deviceId;
+    const audioTracks = currentStream.getAudioTracks();
+
+    setSwitchingCamera(true);
+    setCallError('');
+
+    const applyVideoTrack = async (track: MediaStreamTrack, fallbackMode: CameraFacingMode) => {
+      const videoSender = peerRef.current
+        ?.getSenders()
+        .find((sender) => sender.track?.kind === 'video');
+      if (videoSender) {
+        await videoSender.replaceTrack(track);
+      }
+      const updatedStream = new MediaStream([...audioTracks, track]);
+      localStreamRef.current = updatedStream;
+      setLocalStream(updatedStream);
+      setCameraFacingMode(resolveFacingMode(track, fallbackMode));
+    };
+
+    try {
+      // Release the current camera before opening the other lens on mobile PWAs.
+      previousVideoTrack?.stop();
+      const nextStream = await requestCameraStream(nextFacingMode, previousDeviceId);
+      if (callAttemptRef.current !== attemptId) {
+        nextStream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      const newVideoTrack = nextStream.getVideoTracks()[0];
+      if (!newVideoTrack) {
+        nextStream.getTracks().forEach((track) => track.stop());
+        throw new Error('No video track available');
+      }
+      await applyVideoTrack(newVideoTrack, nextFacingMode);
+    } catch {
+      if (callAttemptRef.current !== attemptId) return;
+      try {
+        const fallbackStream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { facingMode: previousFacingMode },
+        });
+        if (callAttemptRef.current !== attemptId) {
+          fallbackStream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        const recoveredTrack = fallbackStream.getVideoTracks()[0];
+        if (recoveredTrack) {
+          await applyVideoTrack(recoveredTrack, previousFacingMode);
+        }
+      } catch {
+        setCallError(text.callError);
+      }
+    } finally {
+      if (callAttemptRef.current === attemptId) {
+        setSwitchingCamera(false);
+      }
+    }
+  }, [callBusy, cameraFacingMode, switchingCamera, text.callError]);
+
   const isIncomingWaiting = Boolean(incomingOffer && !callBusy && !callActive && !localStream);
   const showCallVideos = Boolean(callActive || localStream || callBusy);
+  const canSwitchCamera = Boolean(localStream && !callBusy && hasMultipleCameras);
   const peerDisplayName = callPeerLabel || text.otherParticipant;
   const contextValue = useMemo<ChatCallContextValue>(
     () => ({ callActive, callConversationId, startCall }),
@@ -376,7 +528,22 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
                 </p>
               )}
               {showCallVideos && (
-                <DialogFooter>
+                <DialogFooter className="gap-2">
+                  {canSwitchCamera && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={switchingCamera}
+                      onClick={() => void switchCamera()}
+                    >
+                      {switchingCamera ? (
+                        <LoaderCircle className="animate-spin" />
+                      ) : (
+                        <SwitchCamera />
+                      )}
+                      {text.switchCamera}
+                    </Button>
+                  )}
                   <Button type="button" variant="destructive" onClick={() => finishCall(true)}>
                     <PhoneOff />
                     {text.endCall}

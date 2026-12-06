@@ -39,6 +39,7 @@
     "connectingCall": "Connecting call...",
     "answer": "Answer",
     "decline": "Decline",
+    "switchCamera": "Switch camera",
     "endCall": "End call",
     "messagePlaceholder": "Write a message...",
     "send": "Send message",
