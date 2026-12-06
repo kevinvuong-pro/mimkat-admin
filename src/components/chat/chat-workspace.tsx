@@ -1088,6 +1088,7 @@ export function ChatWorkspace({
               </div>
               {canSendMessages && (
                 <ChatMessageComposer
+                  key={activeConversation.id}
                   sendLabel={text.send}
                   onSend={sendMessage}
                   placeholder={text.messagePlaceholder}
