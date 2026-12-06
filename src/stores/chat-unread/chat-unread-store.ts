@@ -8,8 +8,11 @@ export type ConversationUnreadEntry = {
 export type ChatUnreadState = {
   notificationUnreadCount: number;
   unreadConversationCount: number;
+  activeConversationId: string | null;
   conversationUnreadCounts: ConversationUnreadEntry[];
+  incrementNotificationUnread: () => void;
   setNotificationUnreadCount: (count: number) => void;
+  setActiveConversationId: (conversationId: string | null) => void;
   setUnreadSummary: (summary: {
     unreadConversationCount: number;
     conversationUnreadCounts: ConversationUnreadEntry[];
@@ -21,9 +24,11 @@ export type ChatUnreadState = {
 
 export const createChatUnreadStore = (init?: Partial<ChatUnreadState>) =>
   createStore<ChatUnreadState>()((set) => ({
+    activeConversationId: init?.activeConversationId ?? null,
     conversationUnreadCounts: init?.conversationUnreadCounts ?? [],
     unreadConversationCount: init?.unreadConversationCount ?? 0,
     notificationUnreadCount: init?.notificationUnreadCount ?? 0,
+    setActiveConversationId: (conversationId) => set({ activeConversationId: conversationId }),
     setUnreadSummary: (summary) =>
       set({
         conversationUnreadCounts: summary.conversationUnreadCounts,
@@ -31,13 +36,14 @@ export const createChatUnreadStore = (init?: Partial<ChatUnreadState>) =>
       }),
     setConversationUnread: (conversationId, unreadCount) =>
       set((state) => {
-        const counts = [...state.conversationUnreadCounts];
-        const existing = counts.find((c) => c.conversationId === conversationId);
-        if (existing) {
-          existing.unreadCount = unreadCount;
-        } else {
-          counts.push({ conversationId, unreadCount });
-        }
+        const exists = state.conversationUnreadCounts.some(
+          (c) => c.conversationId === conversationId,
+        );
+        const counts = exists
+          ? state.conversationUnreadCounts.map((c) =>
+              c.conversationId === conversationId ? { ...c, unreadCount } : c,
+            )
+          : [...state.conversationUnreadCounts, { conversationId, unreadCount }];
         return {
           conversationUnreadCounts: counts,
           unreadConversationCount: counts.filter((c) => c.unreadCount > 0).length,
@@ -66,5 +72,7 @@ export const createChatUnreadStore = (init?: Partial<ChatUnreadState>) =>
           unreadConversationCount: counts.filter((c) => c.unreadCount > 0).length,
         };
       }),
+    incrementNotificationUnread: () =>
+      set((state) => ({ notificationUnreadCount: state.notificationUnreadCount + 1 })),
     setNotificationUnreadCount: (count) => set({ notificationUnreadCount: count }),
   }));

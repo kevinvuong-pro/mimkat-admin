@@ -15,6 +15,7 @@ import { CurrentUserStoreProvider } from '@/stores/current-user/current-user-pro
 import { SidebarInset, SidebarTrigger, SidebarProvider } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/app/(private)/(dashboard)/_components/sidebar/app-sidebar';
 import { SessionLocationCapture } from '@/components/session-location/session-location-capture';
+import { PushTokenSync } from '@/components/notifications/push-token-sync';
 
 export default async function Layout({ children }: Readonly<{ children: ReactNode }>) {
   const cookieStore = await cookies();
@@ -27,6 +28,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
           <ChatCallProvider>
             <ChatRealtimeListener />
             <SessionLocationCapture />
+            <PushTokenSync />
             <SidebarProvider defaultOpen={defaultOpen}>
               <AppSidebar />
               <SidebarInset

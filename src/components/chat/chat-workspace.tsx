@@ -160,6 +160,7 @@ export function ChatWorkspace({
 
   const conversationUnreadCounts = useChatUnreadStore((state) => state.conversationUnreadCounts);
   const markConversationReadStore = useChatUnreadStore((state) => state.markConversationRead);
+  const setActiveConversationIdStore = useChatUnreadStore((state) => state.setActiveConversationId);
 
   const conversationUnreadMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -298,17 +299,19 @@ export function ChatWorkspace({
   );
 
   useEffect(() => {
-    if (!activeConversationId || isUserSelectionActive) return;
+    setActiveConversationIdStore(activeConversationId ?? null);
+    return () => {
+      setActiveConversationIdStore(null);
+    };
+  }, [activeConversationId, setActiveConversationIdStore]);
+
+  useEffect(() => {
+    if (!activeConversationId) return;
     const unreadCount = conversationUnreadMap.get(activeConversationId) ?? 0;
     if (unreadCount > 0) {
       void markConversationReadHandler(activeConversationId);
     }
-  }, [
-    activeConversationId,
-    isUserSelectionActive,
-    conversationUnreadMap,
-    markConversationReadHandler,
-  ]);
+  }, [activeConversationId, conversationUnreadMap, markConversationReadHandler]);
 
   useEffect(() => {
     if (!socket) return;
@@ -368,8 +371,8 @@ export function ChatWorkspace({
   ]);
 
   useEffect(() => {
-    if (!socket || !activeConversation) return;
-    const conversationId = activeConversation.id;
+    if (!socket || !activeConversationId) return;
+    const conversationId = activeConversationId;
     const joinRoom = () => socket.emit('conversation:join', { conversationId });
     const onMessage = (payload: {
       conversationId: string;
@@ -393,7 +396,7 @@ export function ChatWorkspace({
       socket.off('connect', joinRoom);
       socket.off('message:new', onMessage);
     };
-  }, [socket, activeConversation, queryClient]);
+  }, [socket, activeConversationId, queryClient]);
   useEffect(() => {
     if (messagesRef.current && lastMessageId) {
       messagesRef.current.scrollTop = messagesRef.current.scrollHeight;
@@ -639,11 +642,9 @@ export function ChatWorkspace({
           </div>
         );
       })}
+      <div data-chat-list-sentinel className="h-1" />
       {fetchingMoreContacts && (
-        <>
-          <div data-chat-list-sentinel className="h-1" />
-          <LoaderCircle className="text-muted-foreground mx-auto my-2 size-4 animate-spin" />
-        </>
+        <LoaderCircle className="text-muted-foreground mx-auto my-2 size-4 animate-spin" />
       )}
       {contactsQuery.isLoading && (
         <p className="text-muted-foreground p-3 text-sm">{text.loading}</p>

@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { io, type Socket } from 'socket.io-client';
+import { useQueryClient } from '@tanstack/react-query';
 
 import { apiClient } from '@/lib/api/api-client';
 import { hasPermission } from '@/lib/auth/permissions';
@@ -23,15 +24,18 @@ interface ChatSocketState {
 
 const ChatSocketContext = createContext<ChatSocketState | null>(null);
 
+const hasChatSocketPermission = (permissions: string[]) =>
+  hasPermission(permissions, 'chat', 'read') ||
+  hasPermission(permissions, 'chat', 'send') ||
+  hasPermission(permissions, 'chat', 'call') ||
+  hasPermission(permissions, 'notifications', 'read');
+
 function useChatSocketConnection(): ChatSocketState {
+  const queryClient = useQueryClient();
   const currentUser = useCurrentUserStore((state) => state.currentUser);
+  const currentUserId = currentUser?.id;
   const permissions = currentUser?.permissions ?? [];
-  const canConnectChatSocket =
-    Boolean(currentUser) &&
-    (hasPermission(permissions, 'chat', 'read') ||
-      hasPermission(permissions, 'chat', 'send') ||
-      hasPermission(permissions, 'chat', 'call') ||
-      hasPermission(permissions, 'notifications', 'read'));
+  const canConnectChatSocket = Boolean(currentUserId) && hasChatSocketPermission(permissions);
 
   const [connected, setConnected] = useState(false);
   const [socket, setSocket] = useState<Socket | null>(null);
@@ -39,8 +43,9 @@ function useChatSocketConnection(): ChatSocketState {
 
   useEffect(() => {
     const apiUrl = process.env.NEXT_PUBLIC_API_URL;
-    if (!apiUrl || !canConnectChatSocket) return;
+    if (!apiUrl || !canConnectChatSocket || !currentUserId) return;
 
+    let disposed = false;
     const connection = io(`${apiUrl}/chat`, {
       reconnection: true,
       reconnectionDelayMax: 5000,
@@ -50,28 +55,40 @@ function useChatSocketConnection(): ChatSocketState {
     });
     let refreshingSession = false;
     const refreshSession = () => {
-      if (refreshingSession) return;
+      if (refreshingSession || disposed) return;
       refreshingSession = true;
       void apiClient
         .get('/users/me')
-        .then(() => {
+        .then((response: { data?: { permissions?: string[] } }) => {
+          if (disposed) return;
+          void queryClient.invalidateQueries({ queryKey: ['getMe'] });
+          const nextPermissions = response?.data?.permissions;
+          if (Array.isArray(nextPermissions) && !hasChatSocketPermission(nextPermissions)) {
+            connection.disconnect();
+            return;
+          }
           if (!connection.active) connection.connect();
         })
-        .catch(() => setConnectionFailed(true))
+        .catch(() => {
+          if (!disposed) setConnectionFailed(true);
+        })
         .finally(() => {
           refreshingSession = false;
         });
     };
     const onConnect = () => {
+      if (disposed) return;
       setSocket(connection);
       setConnected(true);
       setConnectionFailed(false);
     };
     const onDisconnect = (reason: string) => {
+      if (disposed) return;
       setConnected(false);
       if (reason === 'io server disconnect') refreshSession();
     };
     const onConnectError = () => {
+      if (disposed) return;
       setConnected(false);
       setConnectionFailed(true);
       refreshSession();
@@ -80,12 +97,13 @@ function useChatSocketConnection(): ChatSocketState {
     connection.on('disconnect', onDisconnect);
     connection.on('connect_error', onConnectError);
     return () => {
+      disposed = true;
       connection.off('connect', onConnect);
       connection.off('disconnect', onDisconnect);
       connection.off('connect_error', onConnectError);
       connection.disconnect();
     };
-  }, [canConnectChatSocket]);
+  }, [canConnectChatSocket, currentUserId, queryClient]);
 
   return {
     socket: canConnectChatSocket ? socket : null,

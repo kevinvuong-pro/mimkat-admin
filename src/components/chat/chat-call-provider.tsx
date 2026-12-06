@@ -72,6 +72,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const peerRef = useRef<RTCPeerConnection | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
+  const callAttemptRef = useRef(0);
   const callConversationIdRef = useRef<string | null>(null);
   const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
 
@@ -90,6 +91,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
 
   const finishCall = useCallback(
     (notifyPeer: boolean) => {
+      callAttemptRef.current += 1;
       const conversationId = callConversationIdRef.current;
       if (notifyPeer && conversationId && socket) {
         socket.emit('call:signal', { conversationId, kind: 'end' });
@@ -170,6 +172,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   }, [callActive, callDialogOpen, incomingOffer, remoteStream]);
   useEffect(
     () => () => {
+      callAttemptRef.current += 1;
       localStreamRef.current?.getTracks().forEach((track) => track.stop());
       peerRef.current?.close();
     },
@@ -178,6 +181,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
 
   const startCall = async (conversationId: string, peerLabel: string) => {
     if (!canCall || !socket || callConversationIdRef.current || callBusy) return;
+    const attemptId = ++callAttemptRef.current;
     callConversationIdRef.current = conversationId;
     setCallConversationId(conversationId);
     setCallPeerLabel(peerLabel);
@@ -186,7 +190,12 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
     setCallError('');
     try {
       const { iceServers } = await getIceServers();
+      if (callAttemptRef.current !== attemptId) return;
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+      if (callAttemptRef.current !== attemptId) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       localStreamRef.current = stream;
       setLocalStream(stream);
       const peer = createPeerConnection(
@@ -199,7 +208,9 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       peerRef.current = peer;
       stream.getTracks().forEach((track) => peer.addTrack(track, stream));
       const offer = await peer.createOffer();
+      if (callAttemptRef.current !== attemptId) return;
       await peer.setLocalDescription(offer);
+      if (callAttemptRef.current !== attemptId) return;
       socket.emit('call:signal', {
         conversationId,
         kind: 'offer',
@@ -208,17 +219,23 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       setCallActive(true);
       setCallBusy(false);
     } catch {
-      showCallError();
+      if (callAttemptRef.current === attemptId) showCallError();
     }
   };
 
   const answerCall = async () => {
     if (!socket || !callConversationId || !incomingOffer || callBusy) return;
+    const attemptId = ++callAttemptRef.current;
     setCallBusy(true);
     setCallError('');
     try {
       const { iceServers } = await getIceServers();
+      if (callAttemptRef.current !== attemptId) return;
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+      if (callAttemptRef.current !== attemptId) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       localStreamRef.current = stream;
       setLocalStream(stream);
       const peer = createPeerConnection(
@@ -231,9 +248,13 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       peerRef.current = peer;
       stream.getTracks().forEach((track) => peer.addTrack(track, stream));
       await peer.setRemoteDescription(incomingOffer);
+      if (callAttemptRef.current !== attemptId) return;
       await flushPendingCandidates(peer);
+      if (callAttemptRef.current !== attemptId) return;
       const answer = await peer.createAnswer();
+      if (callAttemptRef.current !== attemptId) return;
       await peer.setLocalDescription(answer);
+      if (callAttemptRef.current !== attemptId) return;
       socket.emit('call:signal', {
         conversationId: callConversationId,
         kind: 'answer',
@@ -243,7 +264,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       setCallActive(true);
       setCallBusy(false);
     } catch {
-      showCallError();
+      if (callAttemptRef.current === attemptId) showCallError();
     }
   };
 

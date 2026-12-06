@@ -29,13 +29,18 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
   const setNotificationUnreadCount = useChatUnreadStore(
     (state) => state.setNotificationUnreadCount,
   );
+  const incrementNotificationUnread = useChatUnreadStore(
+    (state) => state.incrementNotificationUnread,
+  );
   const setUnreadSummary = useChatUnreadStore((state) => state.setUnreadSummary);
   const setConversationUnread = useChatUnreadStore((state) => state.setConversationUnread);
   const markConversationReadStore = useChatUnreadStore((state) => state.markConversationRead);
+  const activeConversationId = useChatUnreadStore((state) => state.activeConversationId);
   const notificationUnreadCount = useChatUnreadStore((state) => state.notificationUnreadCount);
   const unreadConversationCount = useChatUnreadStore((state) => state.unreadConversationCount);
 
   const optionsRef = useRef(options);
+  const activeConversationIdRef = useRef(activeConversationId);
   const permissions = currentUser?.permissions ?? [];
   const canReadChat = hasPermission(permissions, 'chat', 'read');
   const canReadNotifications = hasPermission(permissions, 'notifications', 'read');
@@ -43,6 +48,10 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
   useEffect(() => {
     optionsRef.current = options;
   }, [options]);
+
+  useEffect(() => {
+    activeConversationIdRef.current = activeConversationId;
+  }, [activeConversationId]);
 
   // Khi nhận tin nhắn mới (dù có chọn cuộc hội thoại hay không)
   const handleMessageNew = useCallback(
@@ -86,13 +95,15 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
       // Invalidate danh sách hội thoại để cập nhật lần cuối / unread realtime
       void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
 
-      // Hiển thị toast trên mọi màn hình (trừ tin nhắn của chính bản thân gửi)
+      // Hiển thị toast trên mọi màn hình (trừ tin nhắn của chính bản thân gửi hoặc đang xem đúng cuộc hội thoại đó)
       const isHidden = document.visibilityState !== 'visible';
       const senderName = message.sender?.fullName || message.sender?.username || 'Người dùng';
       const isCurrentTabFocused = document.hasFocus();
       const isOwnMessage = message.senderId === (currentUser?.id ?? '');
+      const isViewingConversation =
+        !isHidden && isCurrentTabFocused && activeConversationIdRef.current === conversationId;
 
-      if (!isOwnMessage) {
+      if (!isOwnMessage && !isViewingConversation) {
         toast(`${senderName}: ${message.content}`, {
           id: `chat-message-${message.id}`,
           className: 'chat-realtime-toast',
@@ -151,10 +162,11 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
     [router, queryClient, setUnreadSummary, currentUser?.id],
   );
 
-  // Thông báo mới (sidebar badge)
+  // Thông báo mới (sidebar badge + làm mới danh sách inbox nếu đang mở)
   const handleNotificationNew = useCallback(() => {
-    setNotificationUnreadCount(notificationUnreadCount + 1);
-  }, [setNotificationUnreadCount, notificationUnreadCount]);
+    incrementNotificationUnread();
+    void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+  }, [incrementNotificationUnread, queryClient]);
 
   // Xóa / rời khỏi cuộc hội thoại
   const handleConversationChange = useCallback(
@@ -165,40 +177,7 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
     [markConversationReadStore, queryClient],
   );
 
-  useEffect(() => {
-    if (!socket) return;
-    if (canReadChat) {
-      socket.on('message:new', handleMessageNew);
-      socket.on('conversation:new', handleConversationNew);
-      socket.on('conversation:removed', handleConversationChange);
-      socket.on('conversation:deleted', handleConversationChange);
-    }
-    if (canReadNotifications) {
-      socket.on('notification:new', handleNotificationNew);
-    }
-    return () => {
-      if (canReadChat) {
-        socket.off('message:new', handleMessageNew);
-        socket.off('conversation:new', handleConversationNew);
-        socket.off('conversation:removed', handleConversationChange);
-        socket.off('conversation:deleted', handleConversationChange);
-      }
-      if (canReadNotifications) {
-        socket.off('notification:new', handleNotificationNew);
-      }
-    };
-  }, [
-    socket,
-    canReadChat,
-    canReadNotifications,
-    handleMessageNew,
-    handleConversationNew,
-    handleNotificationNew,
-    handleConversationChange,
-  ]);
-
-  // Khởi tạo unread summary khi mount
-  useEffect(() => {
+  const syncUnreadCounts = useCallback(() => {
     if (!currentUser) return;
     if (canReadChat) {
       void getUnreadSummary().then((summary: any) => {
@@ -226,6 +205,46 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
     setUnreadSummary,
     setNotificationUnreadCount,
   ]);
+
+  useEffect(() => {
+    if (!socket) return;
+    socket.on('connect', syncUnreadCounts);
+    if (canReadChat) {
+      socket.on('message:new', handleMessageNew);
+      socket.on('conversation:new', handleConversationNew);
+      socket.on('conversation:removed', handleConversationChange);
+      socket.on('conversation:deleted', handleConversationChange);
+    }
+    if (canReadNotifications) {
+      socket.on('notification:new', handleNotificationNew);
+    }
+    return () => {
+      socket.off('connect', syncUnreadCounts);
+      if (canReadChat) {
+        socket.off('message:new', handleMessageNew);
+        socket.off('conversation:new', handleConversationNew);
+        socket.off('conversation:removed', handleConversationChange);
+        socket.off('conversation:deleted', handleConversationChange);
+      }
+      if (canReadNotifications) {
+        socket.off('notification:new', handleNotificationNew);
+      }
+    };
+  }, [
+    socket,
+    canReadChat,
+    canReadNotifications,
+    syncUnreadCounts,
+    handleMessageNew,
+    handleConversationNew,
+    handleNotificationNew,
+    handleConversationChange,
+  ]);
+
+  // Khởi tạo unread summary khi mount
+  useEffect(() => {
+    syncUnreadCounts();
+  }, [syncUnreadCounts]);
 
   // Làm mới badge thông báo chưa đọc (gọi sau khi đọc thông báo ở NotificationCenter)
   const refreshNotificationUnreadCount = useCallback(async () => {
