@@ -66,7 +66,8 @@ const displayPeer = (peer: CallSignal['sender']) => peer?.fullName || peer?.user
 export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   const { t } = useI18n();
   const { socket } = useChatSocket();
-  const permissions = useCurrentUserStore((state) => state.currentUser?.permissions ?? []);
+  const currentPermissions = useCurrentUserStore((state) => state.currentUser?.permissions);
+  const permissions = currentPermissions ?? [];
 
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);

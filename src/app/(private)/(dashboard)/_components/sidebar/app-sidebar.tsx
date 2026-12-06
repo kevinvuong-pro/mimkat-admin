@@ -30,7 +30,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       sidebarCollapsible: s.sidebarCollapsible,
     })),
   );
-  const permissions = useCurrentUserStore((state) => state.currentUser?.permissions ?? []);
+  const currentPermissions = useCurrentUserStore((state) => state.currentUser?.permissions);
+  const permissions = currentPermissions ?? [];
   const unreadConversationCount = useChatUnreadStore((state) => state.unreadConversationCount);
   const notificationUnreadCount = useChatUnreadStore((state) => state.notificationUnreadCount);
 
