@@ -12,6 +12,7 @@ import {
   LoaderCircle,
   MessageCircle,
 } from 'lucide-react';
+import Link from 'next/link';
 import { toast } from 'sonner';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
@@ -313,6 +314,13 @@ export function ChatWorkspace({
   }, [messagesQuery.data]);
   const lastMessageId = messages.at(-1)?.id;
   const visibleMembers = activeConversation?.members.slice(0, visibleMemberCount) ?? [];
+  const activePeer =
+    activeConversation?.type === 'DIRECT'
+      ? activeConversation.members.find((member) => member.userId !== currentUserId)?.user
+      : undefined;
+  const activePeerHref = activePeer
+    ? `/${encodeURIComponent(activePeer.username || activePeer.id)}`
+    : undefined;
   const conversationLabel = (conversation: ChatConversation) => {
     if (conversation.type === 'GROUP') return conversation.title || text.group;
     const peer = conversation.members.find((member) => member.userId !== currentUserId)?.user;
@@ -952,7 +960,17 @@ export function ChatWorkspace({
               <header className="flex h-[65px] shrink-0 items-center justify-between gap-2 border-b px-3">
                 <div className="min-w-0">
                   <h2 className="truncate font-semibold">
-                    {conversationLabel(activeConversation)}
+                    {activePeerHref ? (
+                      <Link
+                        prefetch={false}
+                        href={activePeerHref}
+                        className="underline-offset-4 hover:underline"
+                      >
+                        {conversationLabel(activeConversation)}
+                      </Link>
+                    ) : (
+                      conversationLabel(activeConversation)
+                    )}
                   </h2>
                   <p className="text-muted-foreground text-xs">
                     {activeConversation.type === 'GROUP' ? (

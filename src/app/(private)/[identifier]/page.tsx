@@ -228,8 +228,14 @@ export default function ProfilePage() {
         <p className="text-muted-foreground text-sm">{t.profile.description}</p>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2 lg:items-stretch">
-        <Card className="min-w-0">
+      <div
+        className={
+          isOwnProfile && currentUser ? 'grid gap-6 lg:grid-cols-2 lg:items-stretch' : 'grid gap-6'
+        }
+      >
+        <Card
+          className={isOwnProfile && currentUser ? 'min-w-0' : 'mx-auto w-full max-w-2xl min-w-0'}
+        >
           <CardHeader>
             <div className="flex flex-col items-start justify-between gap-4 sm:flex-row">
               <div className="space-y-2">
