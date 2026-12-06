@@ -9,9 +9,9 @@ import {
   DialogContent,
   DialogDescription,
 } from '@/components/ui/dialog';
-import { useI18n } from '@/context/i18n';
 import { Session } from '@/types/session';
 import { Button } from '@/components/ui/button';
+import { useI18n } from '@/providers/i18n-provider';
 
 function getOpenStreetMapEmbedUrl(latitude: number, longitude: number) {
   const delta = 0.01;

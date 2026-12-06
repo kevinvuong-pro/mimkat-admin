@@ -1,8 +1,8 @@
 'use client';
 
 import { cn } from '@/lib/utils';
-import { useI18n } from '@/context/i18n';
 import { Button } from '@/components/ui/button';
+import { useI18n } from '@/providers/i18n-provider';
 
 export function GoogleButton({ className, ...props }: React.ComponentProps<typeof Button>) {
   const { t } = useI18n();

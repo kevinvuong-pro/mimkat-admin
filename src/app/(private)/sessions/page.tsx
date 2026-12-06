@@ -15,6 +15,7 @@ import {
   CardContent,
   CardDescription,
 } from '@/components/ui/card';
+import { Session } from '@/types';
 import {
   AlertDialog,
   AlertDialogTitle,
@@ -25,12 +26,11 @@ import {
   AlertDialogContent,
   AlertDialogDescription,
 } from '@/components/ui/alert-dialog';
-import { Session } from '@/types';
-import { useI18n } from '@/context/i18n';
 import { Button } from '@/components/ui/button';
 import { getSessions } from '@/services/sessions';
 import { logoutAllDevices } from '@/services/users';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useI18n } from '@/providers/i18n-provider';
 import { getSessionsColumns } from './_components/columns';
 import { DataTable } from '@/components/data-table/data-table';
 import { useDataTableInstance } from '@/hooks/use-data-table-instance';

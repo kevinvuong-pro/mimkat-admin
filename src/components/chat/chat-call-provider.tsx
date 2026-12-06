@@ -19,11 +19,11 @@ import {
   DialogContent,
   DialogDescription,
 } from '@/components/ui/dialog';
-import { useI18n } from '@/context/i18n';
 import { Button } from '@/components/ui/button';
 import { getIceServers } from '@/services/chat';
+import { useI18n } from '@/providers/i18n-provider';
 import { hasPermission } from '@/lib/auth/permissions';
-import { useChatSocket } from '@/hooks/use-chat-socket';
+import { useChatSocket } from '@/components/chat/chat-socket-provider';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 
 interface CallSignal {

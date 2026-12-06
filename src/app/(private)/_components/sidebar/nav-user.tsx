@@ -21,7 +21,7 @@ import {
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import { logout } from '@/services/auth';
-import { useI18n } from '@/context/i18n';
+import { useI18n } from '@/providers/i18n-provider';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 

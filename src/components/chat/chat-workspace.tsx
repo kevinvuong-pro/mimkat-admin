@@ -53,13 +53,13 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { useI18n } from '@/context/i18n';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { useI18n } from '@/providers/i18n-provider';
 import { markConversationRead } from '@/services/chat';
-import { useChatSocket } from '@/hooks/use-chat-socket';
 import { useChatCall } from '@/components/chat/chat-call-provider';
+import { useChatSocket } from '@/components/chat/chat-socket-provider';
 import type { ChatUser, ChatMessage, ChatConversation } from '@/types';
 import { useChatUnreadStore } from '@/stores/chat-unread/chat-unread-provider';
 

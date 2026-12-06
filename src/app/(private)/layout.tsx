@@ -5,17 +5,17 @@ import { Monitor } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { ChatSocketProvider } from '@/hooks/use-chat-socket';
-import { MobileProfileLink } from '@/components/mobile-profile-link';
+import { AppSidebar } from './_components/sidebar/app-sidebar';
+import { LayoutControls } from './_components/sidebar/layout-controls';
 import { ChatCallProvider } from '@/components/chat/chat-call-provider';
-import { ChatRealtimeListener } from '@/components/chat-realtime-listener';
-import { LayoutControls } from './(dashboard)/_components/sidebar/layout-controls';
+import { PushTokenSync } from '@/components/notifications/push-token-sync';
+import { ChatSocketProvider } from '@/components/chat/chat-socket-provider';
+import { MobileProfileLink } from '@/components/profile/mobile-profile-link';
+import { ChatRealtimeListener } from '@/components/chat/chat-realtime-listener';
 import { ChatUnreadStoreProvider } from '@/stores/chat-unread/chat-unread-provider';
 import { CurrentUserStoreProvider } from '@/stores/current-user/current-user-provider';
 import { SidebarInset, SidebarTrigger, SidebarProvider } from '@/components/ui/sidebar';
-import { AppSidebar } from '@/app/(private)/(dashboard)/_components/sidebar/app-sidebar';
 import { SessionLocationCapture } from '@/components/session-location/session-location-capture';
-import { PushTokenSync } from '@/components/notifications/push-token-sync';
 
 export default async function Layout({ children }: Readonly<{ children: ReactNode }>) {
   const cookieStore = await cookies();

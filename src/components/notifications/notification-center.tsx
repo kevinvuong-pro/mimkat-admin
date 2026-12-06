@@ -22,7 +22,6 @@ import {
   isPushDisabledForUser,
   setPushDisabledForUser,
 } from '@/lib/notifications/push-sync';
-import { useI18n } from '@/context/i18n';
 import { listUsers } from '@/services/rbac';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -32,6 +31,7 @@ import {
   requestPushToken,
   getExistingPushToken,
 } from '@/lib/notifications/firebase-messaging';
+import { useI18n } from '@/providers/i18n-provider';
 import { hasPermission } from '@/lib/auth/permissions';
 import { useChatUnreadStore } from '@/stores/chat-unread/chat-unread-provider';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';

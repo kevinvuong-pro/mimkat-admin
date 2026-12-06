@@ -45,11 +45,11 @@ import {
   AlertDialogContent,
   AlertDialogDescription,
 } from '@/components/ui/alert-dialog';
-import { useI18n } from '@/context/i18n';
 import type { Messages } from '@/types/i18n';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { useI18n } from '@/providers/i18n-provider';
 import { hasPermission } from '@/lib/auth/permissions';
 import type { RbacPermission, RbacRole, RbacUser } from '@/types/rbac';
 import { Tabs, TabsList, TabsContent, TabsTrigger } from '@/components/ui/tabs';

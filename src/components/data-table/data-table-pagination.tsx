@@ -8,9 +8,9 @@ import {
   SelectContent,
   SelectTrigger,
 } from '@/components/ui/select';
-import { useI18n } from '@/context/i18n';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
+import { useI18n } from '@/providers/i18n-provider';
 
 interface DataTablePaginationProps<TData> {
   table: Table<TData>;

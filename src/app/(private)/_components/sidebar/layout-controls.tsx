@@ -24,9 +24,9 @@ import {
 } from '@/lib/preferences/layout-utils';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { useI18n, getInitialLocale } from '@/context/i18n';
 import { FontKey, fontOptions } from '@/lib/fonts/font-options';
 import { applyThemePreset } from '@/lib/preferences/theme-utils';
+import { useI18n, getInitialLocale } from '@/providers/i18n-provider';
 import { persistPreference } from '@/lib/preferences/preferences-storage';
 import { PREFERENCE_DEFAULTS } from '@/lib/preferences/preferences-config';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';

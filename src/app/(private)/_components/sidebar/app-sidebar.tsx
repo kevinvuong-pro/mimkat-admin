@@ -15,8 +15,8 @@ import {
 } from '@/components/ui/sidebar';
 import { NavMain } from './nav-main';
 import { NavUser } from './nav-user';
-import { useI18n } from '@/context/i18n';
 import { Badge } from '@/components/ui/badge';
+import { useI18n } from '@/providers/i18n-provider';
 import { hasPermission } from '@/lib/auth/permissions';
 import { useChatUnreadStore } from '@/stores/chat-unread/chat-unread-provider';
 import { usePreferencesStore } from '@/stores/preferences/preferences-provider';

@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { User } from 'lucide-react';
 
-import { useI18n } from '@/context/i18n';
 import { Button } from '@/components/ui/button';
+import { useI18n } from '@/providers/i18n-provider';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 
 export function MobileProfileLink() {

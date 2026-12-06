@@ -11,8 +11,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuCheckboxItem,
 } from '@/components/ui/dropdown-menu';
-import { useI18n } from '@/context/i18n';
 import { Button } from '@/components/ui/button';
+import { useI18n } from '@/providers/i18n-provider';
 
 interface DataTableViewOptionsProps<TData> {
   table: Table<TData>;

@@ -2,7 +2,7 @@
 
 import { Command } from 'lucide-react';
 
-import { useI18n } from '@/context/i18n';
+import { useI18n } from '@/providers/i18n-provider';
 import { RegisterForm } from '../_components/register-form';
 
 export default function RegisterV1() {

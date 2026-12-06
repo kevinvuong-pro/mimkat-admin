@@ -22,8 +22,8 @@ import {
   TableHead,
   TableHeader,
 } from '@/components/ui/table';
-import { useI18n } from '@/context/i18n';
 import { DraggableRow } from './draggable-row';
+import { useI18n } from '@/providers/i18n-provider';
 
 interface DataTableProps<TData, TValue> {
   table: TanStackTable<TData>;

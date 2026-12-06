@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 
-import { useI18n } from '@/context/i18n';
 import { Button } from '@/components/ui/button';
+import { useI18n } from '@/providers/i18n-provider';
 
 export default function NotFound() {
   const { t } = useI18n();

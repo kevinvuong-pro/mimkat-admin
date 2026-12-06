@@ -4,11 +4,11 @@ import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 import { useRef, useEffect, useCallback } from 'react';
 
-import { useChatSocket } from './use-chat-socket';
 import { getUnreadSummary } from '@/services/chat';
 import { hasPermission } from '@/lib/auth/permissions';
 import { useQueryClient } from '@tanstack/react-query';
 import { getUnreadNotificationCount } from '@/services/notifications';
+import { useChatSocket } from '@/components/chat/chat-socket-provider';
 import { useChatUnreadStore } from '@/stores/chat-unread/chat-unread-provider';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 

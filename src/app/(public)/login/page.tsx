@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { Command } from 'lucide-react';
 
-import { useI18n } from '@/context/i18n';
+import { useI18n } from '@/providers/i18n-provider';
 import { LoginForm } from '../_components/login-form';
 import { GoogleButton } from '../_components/social-auth/google-button';
 

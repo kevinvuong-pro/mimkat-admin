@@ -15,10 +15,10 @@ import {
   FormControl,
   FormMessage,
 } from '@/components/ui/form';
-import { useI18n } from '@/context/i18n';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { forgotPassword } from '@/services/auth';
+import { useI18n } from '@/providers/i18n-provider';
 
 export default function ForgotPasswordPage() {
   const { t } = useI18n();

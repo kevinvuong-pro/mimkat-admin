@@ -14,8 +14,8 @@ import {
   openInstalledApp,
   type BeforeInstallPromptEvent,
 } from '@/lib/pwa/pwa-install';
-import { useI18n } from '@/context/i18n';
 import { Button } from '@/components/ui/button';
+import { useI18n } from '@/providers/i18n-provider';
 
 type ManagerState = 'ios' | 'hidden' | 'browser' | 'install' | 'installed';
 

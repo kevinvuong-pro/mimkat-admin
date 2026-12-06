@@ -6,9 +6,9 @@ import { Suspense, useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Mail, Loader2, XCircle, CheckCircle2 } from 'lucide-react';
 
-import { useI18n } from '@/context/i18n';
 import { verifyEmail } from '@/services/auth';
 import { Button } from '@/components/ui/button';
+import { useI18n } from '@/providers/i18n-provider';
 
 function VerifyEmailContent() {
   const { t } = useI18n();

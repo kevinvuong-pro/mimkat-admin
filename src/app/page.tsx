@@ -4,7 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useState, useEffect } from 'react';
 
-import { useI18n } from '@/context/i18n';
+import { useI18n } from '@/providers/i18n-provider';
 import { getAccessToken } from '@/lib/auth/auth-token-storage';
 import { PwaInstallManager } from '@/components/pwa/pwa-install-manager';
 

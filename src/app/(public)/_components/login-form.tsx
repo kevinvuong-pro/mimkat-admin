@@ -19,9 +19,9 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { login } from '@/services/auth';
-import { useI18n } from '@/context/i18n';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { useI18n } from '@/providers/i18n-provider';
 
 export function LoginForm() {
   const { t } = useI18n();

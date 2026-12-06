@@ -1,7 +1,7 @@
 'use client';
 
-import { useI18n } from '@/context/i18n';
 import { useSearchParams } from 'next/navigation';
+import { useI18n } from '@/providers/i18n-provider';
 import { hasPermission } from '@/lib/auth/permissions';
 import { ChatWorkspace } from '@/components/chat/chat-workspace';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';

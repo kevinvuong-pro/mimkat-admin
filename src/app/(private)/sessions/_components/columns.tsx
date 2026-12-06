@@ -23,10 +23,10 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { useI18n } from '@/context/i18n';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { logoutDevice } from '@/services/users';
+import { useI18n } from '@/providers/i18n-provider';
 import type { Locale, Messages } from '@/types/i18n';
 import { formatDate } from '@/lib/formatting/formatters';
 import { SessionLocationMap } from '@/components/session-location/session-location-map';

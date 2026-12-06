@@ -26,14 +26,14 @@ import {
   DialogTrigger,
   DialogDescription,
 } from '@/components/ui/dialog';
-import { useI18n } from '@/context/i18n';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { useI18n } from '@/providers/i18n-provider';
 import { hasPermission } from '@/lib/auth/permissions';
-import { EditProfileDialog } from '@/components/edit-profile-dialog';
 import { User, ErrorResponse, ChangePasswordRequest } from '@/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { EditProfileDialog } from '@/components/profile/edit-profile-dialog';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 import { changePassword, getProfileByIdentifier, uploadAvatar } from '@/services/users';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
