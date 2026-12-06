@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useShallow } from 'zustand/react/shallow';
-import { Bell, Command, ChartBar, ShieldCheck, MessageCircle, LayoutDashboard } from 'lucide-react';
+import { Bell, Command, ShieldCheck, MessageCircle, LayoutDashboard } from 'lucide-react';
 
 import {
   Sidebar,
@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/sidebar';
 import { NavMain } from './nav-main';
 import { NavUser } from './nav-user';
+import { useI18n } from '@/context/i18n';
 import { Badge } from '@/components/ui/badge';
 import { hasPermission } from '@/lib/auth/permissions';
 import { useChatUnreadStore } from '@/stores/chat-unread/chat-unread-provider';
@@ -22,6 +23,7 @@ import { usePreferencesStore } from '@/stores/preferences/preferences-provider';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+  const { t } = useI18n();
   const { sidebarVariant, sidebarCollapsible } = usePreferencesStore(
     useShallow((s) => ({
       sidebarVariant: s.sidebarVariant,
@@ -51,28 +53,18 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           items={[
             {
               id: 1,
-              label: 'Dashboards',
+              label: t.sidebar.dashboards,
               items: [
                 {
                   url: '/home',
-                  title: 'Home',
+                  title: t.sidebar.home,
                   icon: LayoutDashboard,
-                },
-                {
-                  icon: ChartBar,
-                  url: '/page-1',
-                  title: 'Page 1',
-                },
-                {
-                  icon: ChartBar,
-                  url: '/page-2',
-                  title: 'Page 2',
                 },
                 ...(hasPermission(permissions, 'chat', 'read')
                   ? [
                       {
                         url: '/messages',
-                        title: 'Messages',
+                        title: t.sidebar.messages,
                         icon: MessageCircle,
                         badge:
                           unreadConversationCount > 0 ? (
@@ -86,7 +78,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                       {
                         icon: Bell,
                         url: '/notifications',
-                        title: 'Notifications',
+                        title: t.sidebar.notifications,
                         badge:
                           notificationUnreadCount > 0 ? (
                             <Badge variant="destructive">{notificationUnreadCount}</Badge>
@@ -99,7 +91,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                       {
                         icon: ShieldCheck,
                         url: '/access-control',
-                        title: 'Access control',
+                        title: t.sidebar.accessControl,
                       },
                     ]
                   : []),

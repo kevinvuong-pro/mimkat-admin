@@ -15,6 +15,17 @@ interface VerifyEmailRequest {
   token: string;
 }
 
+interface ResetPasswordRequest {
+  token: string;
+  password: string;
+}
+
+interface ForgotPasswordRequest {
+  email: string;
+}
+
+interface ResendVerificationRequest extends ForgotPasswordRequest {}
+
 // Responses
 interface LoginResponse extends SuccessResponse<{
   accessToken: string;
@@ -27,15 +38,27 @@ interface RegisterResponse extends SuccessResponse<null> {}
 
 interface VerifyEmailResponse extends SuccessResponse<null> {}
 
+interface ResetPasswordResponse extends SuccessResponse<null> {}
+
+interface ForgotPasswordResponse extends SuccessResponse<null> {}
+
+interface ResendVerificationResponse extends SuccessResponse<null> {}
+
 export type {
   // Requests
   LoginRequest,
   RegisterRequest,
   VerifyEmailRequest,
+  ResetPasswordRequest,
+  ForgotPasswordRequest,
+  ResendVerificationRequest,
 
   // Responses
   LoginResponse,
   LogoutResponse,
   RegisterResponse,
   VerifyEmailResponse,
+  ResetPasswordResponse,
+  ForgotPasswordResponse,
+  ResendVerificationResponse,
 };

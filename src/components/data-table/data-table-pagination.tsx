@@ -8,6 +8,7 @@ import {
   SelectContent,
   SelectTrigger,
 } from '@/components/ui/select';
+import { useI18n } from '@/context/i18n';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 
@@ -16,16 +17,21 @@ interface DataTablePaginationProps<TData> {
 }
 
 export function DataTablePagination<TData>({ table }: DataTablePaginationProps<TData>) {
+  const { t } = useI18n();
+  const selectedCount = table.getFilteredSelectedRowModel().rows.length;
+  const totalCount = table.getFilteredRowModel().rows.length;
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-4 px-0 sm:px-4">
       <div className="text-muted-foreground hidden flex-1 text-sm lg:flex">
-        {table.getFilteredSelectedRowModel().rows.length} of{' '}
-        {table.getFilteredRowModel().rows.length} row(s) selected.
+        {t.table.selectedRows
+          .replace('{selected}', String(selectedCount))
+          .replace('{total}', String(totalCount))}
       </div>
       <div className="flex w-full min-w-0 items-center justify-between gap-4 lg:w-fit">
         <div className="hidden items-center gap-2 lg:flex">
           <Label htmlFor="rows-per-page" className="text-sm font-medium">
-            Rows per page
+            {t.table.rowsPerPage}
           </Label>
           <Select
             value={`${table.getState().pagination.pageSize}`}
@@ -46,7 +52,9 @@ export function DataTablePagination<TData>({ table }: DataTablePaginationProps<T
           </Select>
         </div>
         <div className="flex w-fit shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap">
-          Page {table.getState().pagination.pageIndex + 1} of {table.getPageCount()}
+          {t.table.pageOf
+            .replace('{page}', String(table.getState().pagination.pageIndex + 1))
+            .replace('{total}', String(table.getPageCount()))}
         </div>
         <div className="ml-auto flex items-center gap-2 lg:ml-0">
           <Button
@@ -55,7 +63,7 @@ export function DataTablePagination<TData>({ table }: DataTablePaginationProps<T
             onClick={() => table.setPageIndex(0)}
             disabled={!table.getCanPreviousPage()}
           >
-            <span className="sr-only">Go to first page</span>
+            <span className="sr-only">{t.table.firstPage}</span>
             <ChevronsLeft />
           </Button>
           <Button
@@ -65,7 +73,7 @@ export function DataTablePagination<TData>({ table }: DataTablePaginationProps<T
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
           >
-            <span className="sr-only">Go to previous page</span>
+            <span className="sr-only">{t.table.previousPage}</span>
             <ChevronLeft />
           </Button>
           <Button
@@ -75,7 +83,7 @@ export function DataTablePagination<TData>({ table }: DataTablePaginationProps<T
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
           >
-            <span className="sr-only">Go to next page</span>
+            <span className="sr-only">{t.table.nextPage}</span>
             <ChevronRight />
           </Button>
           <Button
@@ -85,7 +93,7 @@ export function DataTablePagination<TData>({ table }: DataTablePaginationProps<T
             onClick={() => table.setPageIndex(table.getPageCount() - 1)}
             disabled={!table.getCanNextPage()}
           >
-            <span className="sr-only">Go to last page</span>
+            <span className="sr-only">{t.table.lastPage}</span>
             <ChevronsRight />
           </Button>
         </div>

@@ -9,6 +9,7 @@ import {
   DialogContent,
   DialogDescription,
 } from '@/components/ui/dialog';
+import { useI18n } from '@/context/i18n';
 import { Session } from '@/types/session';
 import { Button } from '@/components/ui/button';
 
@@ -24,7 +25,9 @@ function getOpenStreetMapEmbedUrl(latitude: number, longitude: number) {
 }
 
 export function SessionLocationMap({ session }: { session: Session }) {
+  const { t } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
+
   const { latitude, longitude } = session;
   const hasCoordinates =
     latitude !== null &&
@@ -37,7 +40,7 @@ export function SessionLocationMap({ session }: { session: Session }) {
     longitude <= 180;
 
   if (!hasCoordinates) {
-    return <span>Unknown</span>;
+    return <span>{t.sessions.unknownLocation}</span>;
   }
 
   const embedUrl = getOpenStreetMapEmbedUrl(latitude, longitude);
@@ -60,7 +63,7 @@ export function SessionLocationMap({ session }: { session: Session }) {
             <DialogDescription>{`${latitude}, ${longitude}`}</DialogDescription>
           </DialogHeader>
           <iframe
-            title={`Map showing ${location}`}
+            title={t.sessions.mapTitle.replace('{location}', location)}
             src={embedUrl}
             className="h-[min(60vh,480px)] w-full rounded-md border"
             loading="lazy"

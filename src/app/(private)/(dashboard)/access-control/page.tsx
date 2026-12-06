@@ -45,6 +45,8 @@ import {
   AlertDialogContent,
   AlertDialogDescription,
 } from '@/components/ui/alert-dialog';
+import { useI18n } from '@/context/i18n';
+import type { Messages } from '@/types/i18n';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -56,7 +58,7 @@ import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/com
 
 const RBAC_PAGE_SIZE = 25;
 
-const errorMessage = (error: unknown) => {
+const errorMessage = (error: unknown, fallback: string) => {
   if (error instanceof Error) return error.message;
   if (
     typeof error === 'object' &&
@@ -66,36 +68,38 @@ const errorMessage = (error: unknown) => {
   ) {
     return error.message;
   }
-  return 'Something went wrong';
+  return fallback;
 };
 
 const permissionResourceId = (resource: string) =>
   `permission-resource-${encodeURIComponent(resource)}`;
 
-const permissionSchema = z.object({
-  resource: z
-    .string()
-    .min(1, 'Resource is required')
-    .max(50, 'Resource must not exceed 50 characters')
-    .regex(/^[a-z][a-z0-9_-]*$/, 'Use lowercase letters, numbers, hyphens, or underscores'),
-  action: z
-    .string()
-    .min(1, 'Action is required')
-    .max(50, 'Action must not exceed 50 characters')
-    .regex(/^[a-z][a-z0-9_-]*$/, 'Use lowercase letters, numbers, hyphens, or underscores'),
-  description: z.string().max(200, 'Description must not exceed 200 characters'),
-});
+const createPermissionSchema = (messages: Messages['accessControl']) =>
+  z.object({
+    resource: z
+      .string()
+      .min(1, messages.resourceRequired)
+      .max(50, messages.resourceMax)
+      .regex(/^[a-z][a-z0-9_-]*$/, messages.identifierPattern),
+    action: z
+      .string()
+      .min(1, messages.actionRequired)
+      .max(50, messages.actionMax)
+      .regex(/^[a-z][a-z0-9_-]*$/, messages.identifierPattern),
+    description: z.string().max(200, messages.descriptionMax),
+  });
 
-const roleSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(2, 'Role name must be at least 2 characters')
-    .max(50, 'Role name must not exceed 50 characters'),
-  description: z.string().max(200, 'Description must not exceed 200 characters'),
-});
+const createRoleSchema = (messages: Messages['accessControl']) =>
+  z.object({
+    name: z.string().trim().min(2, messages.roleNameMin).max(50, messages.roleNameMax),
+    description: z.string().max(200, messages.descriptionMax),
+  });
+
+type PermissionFormValues = z.infer<ReturnType<typeof createPermissionSchema>>;
+type RoleFormValues = z.infer<ReturnType<typeof createRoleSchema>>;
 
 export default function AccessControlPage() {
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const currentUser = useCurrentUserStore((state) => state.currentUser);
 
@@ -167,50 +171,50 @@ export default function AccessControlPage() {
   const saveRoleMutation = useMutation({
     mutationFn: saveRole,
     onSuccess: async (role) => {
-      toast.success('Role saved');
+      toast.success(t.accessControl.roleSaved);
       setIsCreatingRole(false);
       setSelectedRoleId(role.id);
       await invalidateRbac();
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error, t.accessControl.somethingWentWrong)),
   });
 
   const deleteRoleMutation = useMutation({
     mutationFn: deleteRole,
     onSuccess: async () => {
-      toast.success('Role deleted');
+      toast.success(t.accessControl.roleDeleted);
       setSelectedRoleId('');
       await invalidateRbac();
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error, t.accessControl.somethingWentWrong)),
   });
 
   const savePermissionMutation = useMutation({
     mutationFn: savePermission,
     onSuccess: async () => {
-      toast.success('Permission saved');
+      toast.success(t.accessControl.permissionSaved);
       setNewPermission({ resource: '', action: '', description: '' });
       await invalidateRbac();
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error, t.accessControl.somethingWentWrong)),
   });
 
   const deletePermissionMutation = useMutation({
     mutationFn: deletePermission,
     onSuccess: async () => {
-      toast.success('Permission deleted');
+      toast.success(t.accessControl.permissionDeleted);
       await invalidateRbac();
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error, t.accessControl.somethingWentWrong)),
   });
 
   const assignRolesMutation = useMutation({
     mutationFn: assignUserRoles,
     onSuccess: async () => {
-      toast.success('User roles updated');
+      toast.success(t.accessControl.userRolesUpdated);
       await invalidateRbac();
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error, t.accessControl.somethingWentWrong)),
   });
 
   const isDeletePending =
@@ -218,13 +222,13 @@ export default function AccessControlPage() {
       ? deleteRoleMutation.isPending
       : deleteTarget?.type === 'permission' && deletePermissionMutation.isPending;
 
-  const handleCreatePermission = (permission: z.infer<typeof permissionSchema>) => {
+  const handleCreatePermission = (permission: PermissionFormValues) => {
     savePermissionMutation.mutate(permission);
   };
 
   const handlePermissionUpdate = (
     permission: { id: string; resource: string; action: string; description: string | null },
-    values: z.infer<typeof permissionSchema>,
+    values: PermissionFormValues,
   ) => {
     savePermissionMutation.mutate({
       id: permission.id,
@@ -237,7 +241,7 @@ export default function AccessControlPage() {
   if (!canReadRoles) {
     return (
       <p role="alert" className="text-muted-foreground">
-        You do not have permission to manage access control.
+        {t.accessControl.noPermission}
       </p>
     );
   }
@@ -247,13 +251,16 @@ export default function AccessControlPage() {
     (canReadPermissions && permissionsQuery.isLoading) ||
     (canViewAssignments && usersQuery.isLoading)
   ) {
-    return <p className="text-muted-foreground">Loading access control…</p>;
+    return <p className="text-muted-foreground">{t.accessControl.loading}</p>;
   }
 
   if (rolesQuery.error || (permissionsQuery.error && canReadPermissions)) {
     return (
       <p role="alert" className="text-destructive">
-        {errorMessage(rolesQuery.error ?? permissionsQuery.error)}
+        {errorMessage(
+          rolesQuery.error ?? permissionsQuery.error,
+          t.accessControl.somethingWentWrong,
+        )}
       </p>
     );
   }
@@ -266,43 +273,40 @@ export default function AccessControlPage() {
             <ShieldCheck className="size-6" />
           </div>
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Access control</h1>
-            <p className="text-muted-foreground mt-1 text-sm">
-              Control who can access administrative features by managing roles and permissions.
-              Changes are enforced by the API.
-            </p>
+            <h1 className="text-2xl font-semibold tracking-tight">{t.accessControl.title}</h1>
+            <p className="text-muted-foreground mt-1 text-sm">{t.accessControl.description}</p>
           </div>
         </div>
       </header>
 
       <Tabs defaultValue="users" className="gap-5">
         <TabsList
-          aria-label="Access control sections"
+          aria-label={t.accessControl.sectionsAriaLabel}
           className="grid h-auto w-full grid-cols-1 items-stretch justify-stretch gap-3 bg-transparent p-0 sm:grid-cols-2 lg:grid-cols-3"
         >
           {canViewAssignments && (
             <SummaryCard
-              label="Users"
+              label={t.accessControl.users}
               tabValue="users"
               value={userTotal}
               icon={<UsersRound />}
-              detail="Matching your search"
+              detail={t.accessControl.usersDetail}
             />
           )}
           <SummaryCard
-            label="Roles"
+            label={t.accessControl.roles}
             tabValue="roles"
             value={roleTotal}
             icon={<ShieldCheck />}
-            detail="Access profiles available"
+            detail={t.accessControl.rolesDetail}
           />
           {canReadPermissions && (
             <SummaryCard
               icon={<KeyRound />}
-              label="Permissions"
+              label={t.accessControl.permissions}
               tabValue="permissions"
               value={permissionTotal}
-              detail="Resource and action pairs"
+              detail={t.accessControl.permissionsDetail}
             />
           )}
         </TabsList>
@@ -312,8 +316,10 @@ export default function AccessControlPage() {
             <Card className="gap-0 self-start py-0">
               <CardHeader className="flex flex-row items-center justify-between border-b py-4">
                 <div>
-                  <CardTitle>Roles</CardTitle>
-                  <CardDescription className="mt-1">Each role groups permissions.</CardDescription>
+                  <CardTitle>{t.accessControl.roles}</CardTitle>
+                  <CardDescription className="mt-1">
+                    {t.accessControl.rolesCardDescription}
+                  </CardDescription>
                 </div>
                 {canCreateRoles && (
                   <Button
@@ -324,7 +330,7 @@ export default function AccessControlPage() {
                     }}
                   >
                     <Plus />
-                    New role
+                    {t.accessControl.newRole}
                   </Button>
                 )}
               </CardHeader>
@@ -346,26 +352,35 @@ export default function AccessControlPage() {
                       }}
                     >
                       <span className="flex items-center justify-between gap-2">
-                        <span className="font-medium">{formatRoleName(role.name)}</span>
-                        {role.isSystem && <Badge variant="outline">System</Badge>}
+                        <span className="font-medium">
+                          {formatRoleName(role.name, t.accessControl)}
+                        </span>
+                        {role.isSystem && (
+                          <Badge variant="outline">{t.accessControl.systemBadge}</Badge>
+                        )}
                       </span>
                       <span className="text-muted-foreground mt-1 block text-sm">
-                        {role.description || 'No description'}
+                        {role.description || t.accessControl.noDescription}
                       </span>
                       <span className="mt-3 flex items-center gap-3 text-xs">
                         <span className="text-muted-foreground">
-                          {role._count.users} {role._count.users === 1 ? 'user' : 'users'}
+                          {role._count.users}{' '}
+                          {role._count.users === 1
+                            ? t.accessControl.userSingular
+                            : t.accessControl.userPlural}
                         </span>
                         <span className="text-muted-foreground">
                           {role.permissions.length}{' '}
-                          {role.permissions.length === 1 ? 'permission' : 'permissions'}
+                          {role.permissions.length === 1
+                            ? t.accessControl.permissionSingular
+                            : t.accessControl.permissionPlural}
                         </span>
                       </span>
                     </button>
                   ))}
                   {!roles.length && (
                     <p className="text-muted-foreground px-3 py-8 text-center text-sm">
-                      No roles have been created yet.
+                      {t.accessControl.noRoles}
                     </p>
                   )}
                   <LoadMoreTrigger
@@ -381,17 +396,17 @@ export default function AccessControlPage() {
               <CardHeader className="gap-1 border-b py-4">
                 <CardTitle>
                   {isCreatingRole
-                    ? 'Create a role'
+                    ? t.accessControl.createRole
                     : selectedRole
-                      ? formatRoleName(selectedRole.name)
-                      : 'Role details'}
+                      ? formatRoleName(selectedRole.name, t.accessControl)
+                      : t.accessControl.roleDetails}
                 </CardTitle>
                 <CardDescription>
                   {isCreatingRole
-                    ? 'Name the role and choose which permissions it grants.'
+                    ? t.accessControl.createRoleDescription
                     : selectedRole
-                      ? 'Review this role and update its assigned permissions.'
-                      : 'Choose a role from the list to view or edit its settings.'}
+                      ? t.accessControl.editRoleDescription
+                      : t.accessControl.selectRoleDescription}
                 </CardDescription>
               </CardHeader>
               <CardContent className="p-5">
@@ -429,7 +444,7 @@ export default function AccessControlPage() {
                           type: 'role',
                           id: selectedRole.id,
                           userCount: selectedRole._count.users,
-                          label: formatRoleName(selectedRole.name),
+                          label: formatRoleName(selectedRole.name, t.accessControl),
                         });
                       }
                     }}
@@ -470,10 +485,9 @@ export default function AccessControlPage() {
             <Card className="gap-0 py-0">
               <CardHeader className="flex flex-col gap-4 border-b py-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <CardTitle>Users and roles</CardTitle>
+                  <CardTitle>{t.accessControl.usersAndRoles}</CardTitle>
                   <CardDescription className="mt-1">
-                    Assign access profiles to users. Only roles you are allowed to grant can be
-                    assigned.
+                    {t.accessControl.usersAndRolesDescription}
                   </CardDescription>
                 </div>
                 <form
@@ -487,8 +501,8 @@ export default function AccessControlPage() {
                   <Input
                     className="pl-9"
                     value={userSearchInput}
-                    aria-label="Search users"
-                    placeholder="Search name or email"
+                    aria-label={t.accessControl.searchUsers}
+                    placeholder={t.accessControl.searchUsersPlaceholder}
                     onChange={(event) => setUserSearchInput(event.target.value)}
                   />
                 </form>
@@ -496,7 +510,7 @@ export default function AccessControlPage() {
               <CardContent className="p-4">
                 {usersQuery.error && (
                   <p role="alert" className="text-destructive mb-3 text-sm">
-                    {errorMessage(usersQuery.error)}
+                    {errorMessage(usersQuery.error, t.accessControl.somethingWentWrong)}
                   </p>
                 )}
                 <div className="space-y-3">
@@ -522,7 +536,7 @@ export default function AccessControlPage() {
                     <div className="text-muted-foreground flex flex-col items-center gap-2 py-12 text-center">
                       <UsersRound className="size-8 opacity-50" />
                       <p className="text-sm">
-                        {userSearch ? 'No users match your search.' : 'No users found.'}
+                        {userSearch ? t.accessControl.noMatchingUsers : t.accessControl.noUsers}
                       </p>
                     </div>
                   )}
@@ -546,18 +560,27 @@ export default function AccessControlPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Delete {deleteTarget?.type === 'role' ? 'role' : 'permission'}?
+              {deleteTarget?.type === 'role'
+                ? t.accessControl.deleteRoleTitle
+                : t.accessControl.deletePermissionTitle}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {deleteTarget?.type === 'role'
-                ? `Delete role "${deleteTarget.label}" and revoke it from ${deleteTarget.userCount} users?`
+                ? t.accessControl.deleteRoleDescription
+                    .replace('{label}', deleteTarget.label)
+                    .replace('{count}', String(deleteTarget.userCount))
                 : deleteTarget?.type === 'permission'
-                  ? `Delete ${deleteTarget.label} from the catalog and any roles using it?`
+                  ? t.accessControl.deletePermissionDescription.replace(
+                      '{label}',
+                      deleteTarget.label,
+                    )
                   : ''}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeletePending}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={isDeletePending}>
+              {t.accessControl.cancel}
+            </AlertDialogCancel>
             <AlertDialogAction
               disabled={!deleteTarget || isDeletePending}
               className="bg-destructive hover:bg-destructive/90 text-white"
@@ -569,7 +592,7 @@ export default function AccessControlPage() {
                 }
               }}
             >
-              {isDeletePending ? 'Deleting...' : 'Delete'}
+              {isDeletePending ? t.accessControl.deleting : t.accessControl.delete}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -578,11 +601,11 @@ export default function AccessControlPage() {
   );
 }
 
-function formatRoleName(name: string) {
+function formatRoleName(name: string, messages: Messages['accessControl']) {
   const builtInNames: Record<string, string> = {
-    'system-admin': 'System administrator',
-    admin: 'Administrator',
-    user: 'User',
+    'system-admin': messages.roleSystemAdmin,
+    admin: messages.roleAdmin,
+    user: messages.roleUser,
   };
   return builtInNames[name] ?? name;
 }
@@ -596,6 +619,7 @@ function LoadMoreTrigger({
   isFetchingNextPage: boolean;
   onLoadMore: () => void;
 }) {
+  const { t } = useI18n();
   const triggerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -621,7 +645,7 @@ function LoadMoreTrigger({
       className="text-muted-foreground py-3 text-center text-sm"
       aria-live="polite"
     >
-      {isFetchingNextPage ? 'Loading more…' : 'Scroll to load more'}
+      {isFetchingNextPage ? t.accessControl.loadingMore : t.accessControl.scrollToLoadMore}
     </div>
   );
 }
@@ -685,10 +709,10 @@ function PermissionsPanel({
     action: string;
     description: string;
   }) => void;
-  onCreate: (permission: z.infer<typeof permissionSchema>) => void;
+  onCreate: (permission: PermissionFormValues) => void;
   onUpdate: (
     permission: { id: string; resource: string; action: string; description: string | null },
-    values: z.infer<typeof permissionSchema>,
+    values: PermissionFormValues,
   ) => void;
   onDelete: (permission: {
     id: string;
@@ -697,7 +721,9 @@ function PermissionsPanel({
     description: string | null;
   }) => void;
 }) {
-  const createForm = useForm<z.infer<typeof permissionSchema>>({
+  const { t } = useI18n();
+  const permissionSchema = createPermissionSchema(t.accessControl);
+  const createForm = useForm<PermissionFormValues>({
     resolver: zodResolver(permissionSchema),
     values: newPermission,
   });
@@ -713,10 +739,8 @@ function PermissionsPanel({
     <div className="space-y-5">
       <Card className="gap-0 py-0">
         <CardHeader className="border-b py-4">
-          <CardTitle>Permission catalog</CardTitle>
-          <CardDescription>
-            A permission combines a resource and an action. Roles collect these permissions.
-          </CardDescription>
+          <CardTitle>{t.accessControl.permissionCatalog}</CardTitle>
+          <CardDescription>{t.accessControl.permissionCatalogDescription}</CardDescription>
         </CardHeader>
         <CardContent className="p-4">
           <div className="flex flex-wrap gap-2">
@@ -725,7 +749,7 @@ function PermissionsPanel({
                 <button
                   type="button"
                   className="focus-visible:ring-ring/50 cursor-pointer focus-visible:ring-[3px] focus-visible:outline-none"
-                  aria-label={`Go to ${resource} permissions`}
+                  aria-label={t.accessControl.goToPermissions.replace('{resource}', resource)}
                   onClick={() =>
                     document
                       .getElementById(permissionResourceId(resource))
@@ -744,10 +768,8 @@ function PermissionsPanel({
       {canManage && (
         <Card className="gap-0 py-0">
           <CardHeader className="border-b py-4">
-            <CardTitle className="text-base">Add a permission</CardTitle>
-            <CardDescription>
-              Use lowercase letters, numbers, hyphens, or underscores.
-            </CardDescription>
+            <CardTitle className="text-base">{t.accessControl.addPermissionTitle}</CardTitle>
+            <CardDescription>{t.accessControl.addPermissionDescription}</CardDescription>
           </CardHeader>
           <CardContent className="p-4">
             <Form {...createForm}>
@@ -761,13 +783,13 @@ function PermissionsPanel({
                   name="resource"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="sr-only">Permission resource</FormLabel>
+                      <FormLabel className="sr-only">{t.accessControl.resourceAriaLabel}</FormLabel>
                       <FormControl>
                         <Input
                           {...field}
                           maxLength={50}
-                          aria-label="Permission resource"
-                          placeholder="Resource (e.g. users)"
+                          aria-label={t.accessControl.resourceAriaLabel}
+                          placeholder={t.accessControl.resourcePlaceholder}
                           onChange={(event) => {
                             field.onChange(event);
                             onNewPermissionChange({
@@ -786,13 +808,13 @@ function PermissionsPanel({
                   name="action"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="sr-only">Permission action</FormLabel>
+                      <FormLabel className="sr-only">{t.accessControl.actionAriaLabel}</FormLabel>
                       <FormControl>
                         <Input
                           {...field}
                           maxLength={50}
-                          aria-label="Permission action"
-                          placeholder="Action (e.g. read)"
+                          aria-label={t.accessControl.actionAriaLabel}
+                          placeholder={t.accessControl.actionPlaceholder}
                           onChange={(event) => {
                             field.onChange(event);
                             onNewPermissionChange({
@@ -811,13 +833,15 @@ function PermissionsPanel({
                   name="description"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="sr-only">Permission description</FormLabel>
+                      <FormLabel className="sr-only">
+                        {t.accessControl.descriptionAriaLabel}
+                      </FormLabel>
                       <FormControl>
                         <Input
                           {...field}
                           maxLength={200}
-                          aria-label="Permission description"
-                          placeholder="What does this permission allow?"
+                          aria-label={t.accessControl.descriptionAriaLabel}
+                          placeholder={t.accessControl.descriptionPlaceholder}
                           onChange={(event) => {
                             field.onChange(event);
                             onNewPermissionChange({
@@ -833,7 +857,7 @@ function PermissionsPanel({
                 />
                 <Button type="submit" disabled={isSaving}>
                   <Plus />
-                  Add permission
+                  {t.accessControl.addPermission}
                 </Button>
               </form>
             </Form>
@@ -852,7 +876,9 @@ function PermissionsPanel({
               <CardTitle className="font-mono text-base">{resource}</CardTitle>
               <CardDescription className="mt-1">
                 {resourcePermissions.length}{' '}
-                {resourcePermissions.length === 1 ? 'permission' : 'permissions'}
+                {resourcePermissions.length === 1
+                  ? t.accessControl.permissionSingular
+                  : t.accessControl.permissionPlural}
               </CardDescription>
             </div>
           </CardHeader>
@@ -875,7 +901,7 @@ function PermissionsPanel({
       {!catalog.length && (
         <Card>
           <CardContent className="text-muted-foreground py-12 text-center text-sm">
-            No permissions are available.
+            {t.accessControl.noPermissionsAvailable}
           </CardContent>
         </Card>
       )}
@@ -902,12 +928,14 @@ function PermissionRow({
   isDeleting: boolean;
   onUpdate: (
     permission: { id: string; resource: string; action: string; description: string | null },
-    values: z.infer<typeof permissionSchema>,
+    values: PermissionFormValues,
   ) => void;
   onDelete: () => void;
 }) {
+  const { t } = useI18n();
+  const permissionSchema = createPermissionSchema(t.accessControl);
   const isReservedSystemPermission = permission.resource === '*' && permission.action === '*';
-  const form = useForm<z.infer<typeof permissionSchema>>({
+  const form = useForm<PermissionFormValues>({
     resolver: zodResolver(permissionSchema),
     defaultValues: {
       resource: permission.resource,
@@ -928,12 +956,14 @@ function PermissionRow({
           name="resource"
           render={({ field }) => (
             <FormItem>
-              <FormLabel className="text-muted-foreground text-xs">Resource</FormLabel>
+              <FormLabel className="text-muted-foreground text-xs">
+                {t.accessControl.resourceLabel}
+              </FormLabel>
               <FormControl>
                 <Input
                   {...field}
                   maxLength={50}
-                  aria-label="Permission resource"
+                  aria-label={t.accessControl.resourceAriaLabel}
                   disabled={!canManage || isReservedSystemPermission}
                   className="font-mono"
                 />
@@ -947,12 +977,14 @@ function PermissionRow({
           name="action"
           render={({ field }) => (
             <FormItem>
-              <FormLabel className="text-muted-foreground text-xs">Action</FormLabel>
+              <FormLabel className="text-muted-foreground text-xs">
+                {t.accessControl.actionLabel}
+              </FormLabel>
               <FormControl>
                 <Input
                   {...field}
                   maxLength={50}
-                  aria-label="Permission action"
+                  aria-label={t.accessControl.actionAriaLabel}
                   disabled={!canManage || isReservedSystemPermission}
                   className="font-mono"
                 />
@@ -966,14 +998,16 @@ function PermissionRow({
           name="description"
           render={({ field }) => (
             <FormItem>
-              <FormLabel className="text-muted-foreground text-xs">Description</FormLabel>
+              <FormLabel className="text-muted-foreground text-xs">
+                {t.accessControl.descriptionLabel}
+              </FormLabel>
               <FormControl>
                 <Input
                   {...field}
                   maxLength={200}
-                  aria-label="Permission description"
+                  aria-label={t.accessControl.descriptionAriaLabel}
                   disabled={!canManage || isReservedSystemPermission}
-                  placeholder="No description"
+                  placeholder={t.accessControl.noDescription}
                 />
               </FormControl>
               <FormMessage />
@@ -982,7 +1016,7 @@ function PermissionRow({
         />
         {isReservedSystemPermission ? (
           <Badge variant="outline" className="self-end">
-            System only
+            {t.accessControl.systemOnly}
           </Badge>
         ) : (
           canManage && (
@@ -991,7 +1025,7 @@ function PermissionRow({
                 type="submit"
                 size="icon"
                 variant="outline"
-                aria-label="Save permission"
+                aria-label={t.accessControl.savePermission}
                 disabled={isSaving}
               >
                 <Save />
@@ -1000,7 +1034,7 @@ function PermissionRow({
                 type="button"
                 size="icon"
                 variant="outline"
-                aria-label="Delete permission"
+                aria-label={t.accessControl.deletePermission}
                 disabled={isDeleting}
                 className="text-destructive hover:text-destructive"
                 onClick={onDelete}
@@ -1042,7 +1076,9 @@ function RoleEditor({
   onSave: (data: { name: string; description: string; permissionIds: string[] }) => void;
   onDelete: () => void;
 }) {
-  const form = useForm<z.infer<typeof roleSchema>>({
+  const { t } = useI18n();
+  const roleSchema = createRoleSchema(t.accessControl);
+  const form = useForm<RoleFormValues>({
     resolver: zodResolver(roleSchema),
     defaultValues: {
       name: role?.name ?? '',
@@ -1074,8 +1110,8 @@ function RoleEditor({
             <LockKeyhole className="mt-0.5 size-4 shrink-0" />
             <p>
               {role.name === 'system-admin'
-                ? 'The system-admin role is protected and cannot be changed.'
-                : 'Only a system administrator can edit system roles.'}
+                ? t.accessControl.systemAdminProtected
+                : t.accessControl.systemRolesProtected}
             </p>
           </div>
         )}
@@ -1085,13 +1121,13 @@ function RoleEditor({
             name="name"
             render={({ field }) => (
               <FormItem>
-                <FormLabel className="text-sm font-medium">Role name</FormLabel>
+                <FormLabel className="text-sm font-medium">{t.accessControl.roleName}</FormLabel>
                 <FormControl>
                   <Input
                     {...field}
                     maxLength={50}
                     disabled={!canSave || !mayEdit}
-                    placeholder="e.g. content-manager"
+                    placeholder={t.accessControl.roleNamePlaceholder}
                   />
                 </FormControl>
                 <FormMessage />
@@ -1103,13 +1139,15 @@ function RoleEditor({
             name="description"
             render={({ field }) => (
               <FormItem>
-                <FormLabel className="text-sm font-medium">Description</FormLabel>
+                <FormLabel className="text-sm font-medium">
+                  {t.accessControl.descriptionLabel}
+                </FormLabel>
                 <FormControl>
                   <Input
                     {...field}
                     maxLength={200}
                     disabled={!canSave || !mayEdit}
-                    placeholder="Describe what this role is for"
+                    placeholder={t.accessControl.roleDescriptionPlaceholder}
                   />
                 </FormControl>
                 <FormMessage />
@@ -1121,12 +1159,14 @@ function RoleEditor({
         <fieldset disabled={!canSave || !mayEdit} className="space-y-3">
           <div className="flex items-end justify-between gap-3">
             <div>
-              <legend className="font-medium">Permissions</legend>
+              <legend className="font-medium">{t.accessControl.permissionsLegend}</legend>
               <p className="text-muted-foreground mt-1 text-sm">
-                Choose the actions members of this role can perform.
+                {t.accessControl.permissionsHint}
               </p>
             </div>
-            <Badge variant="secondary">{permissionIds.length} selected</Badge>
+            <Badge variant="secondary">
+              {t.accessControl.selectedCount.replace('{count}', String(permissionIds.length))}
+            </Badge>
           </div>
           <div className="space-y-3">
             {Object.entries(permissionsByResource).map(([resource, resourcePermissions]) => {
@@ -1160,7 +1200,7 @@ function RoleEditor({
                           })
                         }
                       >
-                        {allSelected ? 'Clear all' : 'Select all'}
+                        {allSelected ? t.accessControl.clearAll : t.accessControl.selectAll}
                       </button>
                     )}
                   </header>
@@ -1198,7 +1238,7 @@ function RoleEditor({
                           )}
                           {permission.resource === '*' && permission.action === '*' && (
                             <span className="text-muted-foreground mt-0.5 block text-xs">
-                              Reserved for the system-admin role.
+                              {t.accessControl.reservedSystemAdmin}
                             </span>
                           )}
                         </span>
@@ -1215,7 +1255,7 @@ function RoleEditor({
             />
             {!catalog.length && (
               <p className="text-muted-foreground rounded-lg border border-dashed py-8 text-center text-sm">
-                No permissions are available to assign.
+                {t.accessControl.noAssignablePermissions}
               </p>
             )}
           </div>
@@ -1224,20 +1264,20 @@ function RoleEditor({
         <div className="flex flex-wrap justify-between gap-2 border-t pt-4">
           <span className="text-muted-foreground self-center text-xs">
             {role
-              ? `${role._count.users} users currently have this role.`
-              : 'Changes take effect immediately.'}
+              ? t.accessControl.usersWithRole.replace('{count}', String(role._count.users))
+              : t.accessControl.changesImmediate}
           </span>
           <div className="flex gap-2">
             {role && canDelete && (
               <Button type="button" variant="destructive" disabled={isDeleting} onClick={onDelete}>
                 <Trash2 />
-                Delete role
+                {t.accessControl.deleteRole}
               </Button>
             )}
             {canSave && mayEdit && (
               <Button type="submit" disabled={isSaving}>
                 <Save />
-                {isSaving ? 'Saving…' : 'Save role'}
+                {isSaving ? t.accessControl.saving : t.accessControl.saveRole}
               </Button>
             )}
           </div>
@@ -1260,6 +1300,7 @@ function UserRoleAssignment({
   isSaving: boolean;
   onSave: (roleIds: string[]) => void;
 }) {
+  const { t } = useI18n();
   const [roleIds, setRoleIds] = useState(user.roles.map(({ role }) => role.id));
   const isProtectedSystemAdmin =
     hideSystemAdminRole && user.roles.some(({ role }) => role.name === 'system-admin');
@@ -1282,7 +1323,9 @@ function UserRoleAssignment({
           )}
         </div>
         <fieldset disabled={isProtectedSystemAdmin} className="grid gap-2 sm:grid-cols-2">
-          <legend className="sr-only">Roles for {user.email}</legend>
+          <legend className="sr-only">
+            {t.accessControl.rolesForUser.replace('{email}', user.email)}
+          </legend>
           {availableRoles.map((role) => (
             <label
               key={role.id}
@@ -1304,16 +1347,18 @@ function UserRoleAssignment({
               />
               <span className="min-w-0 flex-1">
                 <span className="flex w-full items-center gap-1.5 font-medium">
-                  {formatRoleName(role.name)}
+                  {formatRoleName(role.name, t.accessControl)}
                   {role.isSystem && (
                     <Badge className="ml-auto shrink-0" variant="outline">
-                      System
+                      {t.accessControl.systemBadge}
                     </Badge>
                   )}
                 </span>
                 <span className="text-muted-foreground mt-0.5 block text-xs">
                   {role.permissions.length}{' '}
-                  {role.permissions.length === 1 ? 'permission' : 'permissions'}
+                  {role.permissions.length === 1
+                    ? t.accessControl.permissionSingular
+                    : t.accessControl.permissionPlural}
                 </span>
               </span>
             </label>
@@ -1325,11 +1370,11 @@ function UserRoleAssignment({
           onClick={() => onSave(roleIds)}
         >
           <Save />
-          Save
+          {t.accessControl.save}
         </Button>
         {isProtectedSystemAdmin && (
           <p className="text-muted-foreground text-sm lg:col-start-2">
-            Only a system admin can change this account&apos;s roles.
+            {t.accessControl.onlySystemAdminChangeRoles}
           </p>
         )}
       </CardContent>

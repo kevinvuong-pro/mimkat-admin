@@ -1,42 +1,51 @@
 'use client';
 
 import { z } from 'zod';
+import Link from 'next/link';
 import { toast } from 'sonner';
 import { useForm } from 'react-hook-form';
+import { useState, useEffect } from 'react';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { useMutation } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 
 import {
   Form,
+  FormItem,
   FormField,
   FormLabel,
-  FormItem,
   FormControl,
   FormMessage,
 } from '@/components/ui/form';
-import { register } from '@/services/auth';
-import { useRouter } from 'next/navigation';
+import { useI18n } from '@/context/i18n';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { useMutation } from '@tanstack/react-query';
-
-const FormSchema = z
-  .object({
-    email: z.string().email({ message: 'Please enter a valid email address.' }),
-    password: z.string().min(8, { message: 'Password must be at least 8 characters.' }),
-    confirmPassword: z
-      .string()
-      .min(8, { message: 'Confirm Password must be at least 8 characters.' }),
-  })
-  .refine((data) => data.password === data.confirmPassword, {
-    message: 'Passwords do not match.',
-    path: ['confirmPassword'],
-  });
+import { register, resendVerification } from '@/services/auth';
 
 export function RegisterForm() {
-  const router = useRouter();
-  const { mutate, isPending } = useMutation({
+  const { t } = useI18n();
+  const { mutate: registerMutate, isPending: isRegisterPending } = useMutation({
     mutationFn: register,
   });
+
+  const { mutate: resendVerificationMutate, isPending: isResendVerificationPending } = useMutation({
+    mutationFn: resendVerification,
+  });
+
+  const [countdown, setCountdown] = useState(0);
+  const [showPassword, setShowPassword] = useState(false);
+  const [registeredEmail, setRegisteredEmail] = useState('');
+
+  const FormSchema = z
+    .object({
+      email: z.string().min(1, t.register.emailRequired).email(t.register.emailInvalid),
+      password: z.string().min(8, t.register.passwordMinLength),
+      confirmPassword: z.string().min(1, t.register.confirmPasswordRequired),
+    })
+    .refine((data) => data.password === data.confirmPassword, {
+      message: t.register.passwordsDoNotMatch,
+      path: ['confirmPassword'],
+    });
 
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
@@ -47,29 +56,48 @@ export function RegisterForm() {
     },
   });
 
+  const formatTime = (seconds: number) => {
+    const secs = seconds % 60;
+    const mins = Math.floor(seconds / 60);
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
+
   const onSubmit = async (data: z.infer<typeof FormSchema>) => {
-    if (data.password !== data.confirmPassword) {
-      toast.error('Passwords do not match.');
-      return;
-    }
-    mutate(
+    registerMutate(
       { email: data.email, password: data.password },
       {
         onSuccess: () => {
           form.reset();
 
-          toast.success('Registration successful! Please check your email to verify your account.');
+          setCountdown(300);
+          setRegisteredEmail(data.email);
 
-          setTimeout(() => {
-            router.push('/login');
-          }, 700);
+          toast.success(t.register.successMessage);
         },
-        onError: (error: any) => {
-          toast.error(error.message || 'Registration failed. Please try again.');
-        },
+        onError: (err) => toast.error(err.message),
       },
     );
   };
+
+  const handleResendVerification = async () => {
+    resendVerificationMutate(
+      { email: registeredEmail },
+      {
+        onSuccess: () => {
+          setCountdown(300);
+          toast.success(t.register.resendSuccess);
+        },
+        onError: (err) => toast.error(err.message),
+      },
+    );
+  };
+
+  useEffect(() => {
+    if (countdown > 0) {
+      const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [countdown]);
 
   return (
     <Form {...form}>
@@ -79,15 +107,17 @@ export function RegisterForm() {
           name="email"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Email Address</FormLabel>
+              <FormLabel>{t.register.email}</FormLabel>
               <FormControl>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="you@example.com"
-                  autoComplete="email"
-                  {...field}
-                />
+                <div className="relative">
+                  <Input
+                    id="email"
+                    type="email"
+                    placeholder={t.register.email}
+                    autoComplete="email"
+                    {...field}
+                  />
+                </div>
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -98,15 +128,24 @@ export function RegisterForm() {
           name="password"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Password</FormLabel>
+              <FormLabel>{t.register.password}</FormLabel>
               <FormControl>
-                <Input
-                  id="password"
-                  type="password"
-                  placeholder="••••••••"
-                  autoComplete="new-password"
-                  {...field}
-                />
+                <div className="relative">
+                  <Input
+                    id="password"
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder={t.register.password}
+                    autoComplete="new-password"
+                    {...field}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2 transition-colors"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -117,23 +156,64 @@ export function RegisterForm() {
           name="confirmPassword"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Confirm Password</FormLabel>
+              <FormLabel>{t.register.confirmPassword}</FormLabel>
               <FormControl>
-                <Input
-                  id="confirmPassword"
-                  type="password"
-                  placeholder="••••••••"
-                  autoComplete="new-password"
-                  {...field}
-                />
+                <div className="relative">
+                  <Input
+                    id="confirmPassword"
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder={t.register.confirmPassword}
+                    autoComplete="new-password"
+                    {...field}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2 transition-colors"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               </FormControl>
               <FormMessage />
             </FormItem>
           )}
         />
-        <Button className="w-full" type="submit" disabled={isPending}>
-          Register
+        <Button className="w-full" type="submit" disabled={isRegisterPending}>
+          {isRegisterPending ? <Loader2 className="h-4 w-4 animate-spin" /> : t.register.submit}
         </Button>
+
+        {Boolean(registeredEmail) && (
+          <div className="space-y-2">
+            <p className="text-muted-foreground text-center text-sm">
+              {t.register.didNotReceiveEmail}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              onClick={handleResendVerification}
+              disabled={countdown > 0 || isResendVerificationPending}
+            >
+              {isResendVerificationPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : countdown > 0 ? (
+                `${t.register.resendVerification} (${formatTime(countdown)})`
+              ) : (
+                t.register.resendVerification
+              )}
+            </Button>
+          </div>
+        )}
+
+        <div className="border-t pt-4 text-center">
+          <p className="text-muted-foreground text-sm">
+            {t.register.alreadyHaveAccount}{' '}
+            <Link href="/login" className="text-primary font-medium hover:underline">
+              {t.register.login}
+            </Link>
+          </p>
+        </div>
       </form>
     </Form>
   );

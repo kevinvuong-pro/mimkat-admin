@@ -1,11 +1,12 @@
 import Link from 'next/link';
 import { ReactNode } from 'react';
 import { cookies } from 'next/headers';
-import { User, Monitor } from 'lucide-react';
+import { Monitor } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ChatSocketProvider } from '@/hooks/use-chat-socket';
+import { MobileProfileLink } from '@/components/mobile-profile-link';
 import { ChatCallProvider } from '@/components/chat/chat-call-provider';
 import { ChatRealtimeListener } from '@/components/chat-realtime-listener';
 import { LayoutControls } from './(dashboard)/_components/sidebar/layout-controls';
@@ -53,11 +54,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
                           <Monitor />
                         </Link>
                       </Button>
-                      <Button asChild size="icon-sm" variant="ghost">
-                        <Link prefetch={false} href="/profile" aria-label="Profile">
-                          <User />
-                        </Link>
-                      </Button>
+                      <MobileProfileLink />
                     </div>
                     <div className="flex items-center gap-2">
                       <LayoutControls />

@@ -7,6 +7,10 @@ import {
   UpdateProfileResponse,
   ChangePasswordRequest,
   ChangePasswordResponse,
+  LogoutAllDevicesRequest,
+  LogoutAllDevicesResponse,
+  GetProfileByIdentifierRequest,
+  GetProfileByIdentifierResponse,
 } from '@/types';
 import { apiClient } from '@/lib/api/api-client';
 import { handleApiError } from '@/lib/api/error-handler';
@@ -68,4 +72,37 @@ const changePassword = async (data: ChangePasswordRequest) => {
   }
 };
 
-export { getMe, logoutDevice, uploadAvatar, updateProfile, changePassword };
+const logoutAllDevices = async (_data?: LogoutAllDevicesRequest) => {
+  try {
+    const endpoint = '/users/sessions';
+
+    const response: LogoutAllDevicesResponse = await apiClient.delete(endpoint);
+    clearTokens();
+
+    return response.data;
+  } catch (error) {
+    throw handleApiError(error);
+  }
+};
+
+const getProfileByIdentifier = async (data: GetProfileByIdentifierRequest) => {
+  try {
+    const endpoint = `/users/${data.identifier}`;
+
+    const response: GetProfileByIdentifierResponse = await apiClient.get(endpoint);
+
+    return response.data;
+  } catch (error) {
+    throw handleApiError(error);
+  }
+};
+
+export {
+  getMe,
+  logoutDevice,
+  uploadAvatar,
+  updateProfile,
+  changePassword,
+  logoutAllDevices,
+  getProfileByIdentifier,
+};

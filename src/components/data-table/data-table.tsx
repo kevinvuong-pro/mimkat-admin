@@ -22,6 +22,7 @@ import {
   TableHead,
   TableHeader,
 } from '@/components/ui/table';
+import { useI18n } from '@/context/i18n';
 import { DraggableRow } from './draggable-row';
 
 interface DataTableProps<TData, TValue> {
@@ -36,17 +37,19 @@ function renderTableBody<TData, TValue>({
   columns,
   dndEnabled,
   dataIds,
+  noResultsText,
 }: {
   table: TanStackTable<TData>;
   columns: ColumnDef<TData, TValue>[];
   dndEnabled: boolean;
   dataIds: UniqueIdentifier[];
+  noResultsText: string;
 }) {
   if (!table.getRowModel().rows.length) {
     return (
       <TableRow>
         <TableCell colSpan={columns.length} className="h-24 text-center">
-          No results.
+          {noResultsText}
         </TableCell>
       </TableRow>
     );
@@ -77,6 +80,7 @@ export function DataTable<TData, TValue>({
   dndEnabled = false,
   onReorder,
 }: DataTableProps<TData, TValue>) {
+  const { t } = useI18n();
   const dataIds: UniqueIdentifier[] = table
     .getRowModel()
     .rows.map((row) => Number(row.id) as UniqueIdentifier);
@@ -117,7 +121,7 @@ export function DataTable<TData, TValue>({
         ))}
       </TableHeader>
       <TableBody className="**:data-[slot=table-cell]:first:w-8">
-        {renderTableBody({ table, columns, dndEnabled, dataIds })}
+        {renderTableBody({ table, columns, dndEnabled, dataIds, noResultsText: t.table.noResults })}
       </TableBody>
     </Table>
   );

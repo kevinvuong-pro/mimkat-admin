@@ -21,10 +21,12 @@ import {
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import { logout } from '@/services/auth';
+import { useI18n } from '@/context/i18n';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 
 export function NavUser() {
+  const { t } = useI18n();
   const router = useRouter();
   const { isMobile } = useSidebar();
   const currentUser = useCurrentUserStore((s) => s.currentUser);
@@ -66,7 +68,7 @@ export function NavUser() {
           >
             <DropdownMenuItem asChild className="cursor-pointer p-0 font-normal">
               <Link
-                href="/profile"
+                href={`/${currentUser?.username || currentUser?.id}`}
                 className="hover:bg-accent focus:bg-accent flex items-center gap-2 px-1 py-1.5 text-left text-sm outline-none"
               >
                 <Avatar className="h-8 w-8 rounded-lg">
@@ -89,14 +91,14 @@ export function NavUser() {
               <DropdownMenuItem asChild>
                 <Link href="/sessions" className="cursor-pointer">
                   <Monitor />
-                  Sessions
+                  {t.home.sessions}
                 </Link>
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => mutate()}>
               <LogOut />
-              Log out
+              {t.home.logout}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

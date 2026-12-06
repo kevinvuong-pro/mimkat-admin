@@ -2,9 +2,11 @@ import { GripVertical } from 'lucide-react';
 import { useSortable } from '@dnd-kit/sortable';
 import type { ColumnDef } from '@tanstack/react-table';
 
+import { useI18n } from '@/context/i18n';
 import { Button } from '@/components/ui/button';
 
 function DragHandle({ id }: { id: number }) {
+  const { t } = useI18n();
   const { attributes, listeners } = useSortable({
     id,
   });
@@ -18,7 +20,7 @@ function DragHandle({ id }: { id: number }) {
       className="text-muted-foreground size-7 hover:bg-transparent"
     >
       <GripVertical className="text-muted-foreground size-3" />
-      <span className="sr-only">Drag to reorder</span>
+      <span className="sr-only">{t.table.dragToReorder}</span>
     </Button>
   );
 }

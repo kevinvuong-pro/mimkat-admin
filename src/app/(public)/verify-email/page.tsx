@@ -6,10 +6,12 @@ import { Suspense, useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Mail, Loader2, XCircle, CheckCircle2 } from 'lucide-react';
 
+import { useI18n } from '@/context/i18n';
 import { verifyEmail } from '@/services/auth';
 import { Button } from '@/components/ui/button';
 
 function VerifyEmailContent() {
+  const { t } = useI18n();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [countdown, setCountdown] = useState(10);
@@ -51,10 +53,8 @@ function VerifyEmailContent() {
               <div className="flex justify-center">
                 <Loader2 className="h-16 w-16 animate-spin text-blue-500" />
               </div>
-              <h2 className="text-2xl font-bold tracking-tight">Verifying Email...</h2>
-              <p className="text-muted-foreground text-sm">
-                Please wait while we verify your email address.
-              </p>
+              <h2 className="text-2xl font-bold tracking-tight">{t.verifyEmail.loading}</h2>
+              <p className="text-muted-foreground text-sm">{t.verifyEmail.verifying}</p>
             </div>
           ) : error ? (
             <div className="space-y-4 text-center">
@@ -62,12 +62,12 @@ function VerifyEmailContent() {
                 <XCircle className="h-16 w-16 text-red-500" />
               </div>
               <h2 className="text-2xl font-bold tracking-tight text-red-600 dark:text-red-400">
-                Email Verification Failed
+                {t.verifyEmail.error}
               </h2>
               <p className="text-muted-foreground text-sm">{error.message}</p>
               <div className="space-y-3 pt-4">
                 <Button asChild className="w-full">
-                  <Link href="/login">Back to Login</Link>
+                  <Link href="/login">{t.verifyEmail.backToLogin}</Link>
                 </Button>
               </div>
             </div>
@@ -77,17 +77,17 @@ function VerifyEmailContent() {
                 <CheckCircle2 className="h-16 w-16 text-green-500" />
               </div>
               <h2 className="text-2xl font-bold tracking-tight text-green-600 dark:text-green-400">
-                Verifying Email...
+                {t.verifyEmail.success}
               </h2>
-              <p className="text-muted-foreground text-sm">
-                Please wait while we verify your email address.
-              </p>
+              <p className="text-muted-foreground text-sm">{t.verifyEmail.successMessage}</p>
               <div className="rounded-lg bg-slate-100 p-4 dark:bg-slate-700">
-                <p className="text-sm font-medium">Redirecting in {countdown} seconds...</p>
+                <p className="text-sm font-medium">
+                  {t.verifyEmail.redirectingIn.replace('{countdown}', countdown.toString())}
+                </p>
               </div>
               <div className="space-y-3 pt-4">
                 <Button asChild className="w-full">
-                  <Link href="/login">Login Now</Link>
+                  <Link href="/login">{t.verifyEmail.loginNow}</Link>
                 </Button>
               </div>
             </div>
@@ -96,10 +96,8 @@ function VerifyEmailContent() {
               <div className="flex justify-center">
                 <Mail className="h-16 w-16 text-blue-500" />
               </div>
-              <h2 className="text-2xl font-bold tracking-tight">Verify Your Email</h2>
-              <p className="text-muted-foreground text-sm">
-                Please check your email for a verification link.
-              </p>
+              <h2 className="text-2xl font-bold tracking-tight">{t.verifyEmail.title}</h2>
+              <p className="text-muted-foreground text-sm">{t.verifyEmail.checkEmailLink}</p>
             </div>
           )}
         </div>

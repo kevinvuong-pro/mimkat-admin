@@ -25,6 +25,7 @@ interface ChatConversation {
   id: string;
   createdAt: string;
   updatedAt: string;
+  unreadCount: number;
   title: null | string;
   messages?: ChatMessage[];
   type: 'GROUP' | 'DIRECT';

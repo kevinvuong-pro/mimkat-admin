@@ -119,21 +119,15 @@ export function LayoutControls() {
       <PopoverContent align="end">
         <div className="flex flex-col gap-5">
           <div className="space-y-1.5">
-            <h4 className="text-sm leading-none font-medium">Preferences</h4>
-            <p className="text-muted-foreground text-xs">
-              Customize your dashboard layout preferences.
-            </p>
-            {/* <p className="text-muted-foreground text-xs font-medium">
-              *Preferences use cookies by default. You can switch between cookies, localStorage, or
-              no storage in code.
-            </p> */}
+            <h4 className="text-sm leading-none font-medium">{t.preferences.title}</h4>
+            <p className="text-muted-foreground text-xs">{t.preferences.description}</p>
           </div>
           <div className="space-y-3 **:data-[slot=toggle-group]:w-full **:data-[slot=toggle-group-item]:flex-1 **:data-[slot=toggle-group-item]:text-xs">
             <div className="space-y-1">
-              <Label className="text-xs font-medium">Theme Preset</Label>
+              <Label className="text-xs font-medium">{t.preferences.themePreset}</Label>
               <Select value={themePreset} onValueChange={onThemePresetChange}>
                 <SelectTrigger size="sm" className="w-full text-xs">
-                  <SelectValue placeholder="Preset" />
+                  <SelectValue placeholder={t.preferences.presetPlaceholder} />
                 </SelectTrigger>
                 <SelectContent>
                   {THEME_PRESET_OPTIONS.map((preset) => (
@@ -155,10 +149,10 @@ export function LayoutControls() {
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-medium">Fonts</Label>
+              <Label className="text-xs font-medium">{t.preferences.fonts}</Label>
               <Select value={font} onValueChange={onFontChange}>
                 <SelectTrigger size="sm" className="w-full text-xs">
-                  <SelectValue placeholder="Select font" />
+                  <SelectValue placeholder={t.preferences.selectFont} />
                 </SelectTrigger>
                 <SelectContent>
                   {fontOptions.map((font) => (
@@ -171,7 +165,7 @@ export function LayoutControls() {
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-medium">Theme Mode</Label>
+              <Label className="text-xs font-medium">{t.preferences.themeMode}</Label>
               <ToggleGroup
                 size="sm"
                 variant="outline"
@@ -179,20 +173,20 @@ export function LayoutControls() {
                 value={themeMode}
                 onValueChange={onThemeModeChange}
               >
-                <ToggleGroupItem value="light" aria-label="Toggle light">
-                  Light
+                <ToggleGroupItem value="light" aria-label={t.home.light}>
+                  {t.home.light}
                 </ToggleGroupItem>
-                <ToggleGroupItem value="dark" aria-label="Toggle dark">
-                  Dark
+                <ToggleGroupItem value="dark" aria-label={t.home.dark}>
+                  {t.home.dark}
                 </ToggleGroupItem>
-                <ToggleGroupItem value="system" aria-label="Toggle system">
-                  System
+                <ToggleGroupItem value="system" aria-label={t.home.system}>
+                  {t.home.system}
                 </ToggleGroupItem>
               </ToggleGroup>
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-medium">Page Layout</Label>
+              <Label className="text-xs font-medium">{t.preferences.pageLayout}</Label>
               <ToggleGroup
                 size="sm"
                 variant="outline"
@@ -200,17 +194,17 @@ export function LayoutControls() {
                 value={contentLayout}
                 onValueChange={onContentLayoutChange}
               >
-                <ToggleGroupItem value="centered" aria-label="Toggle centered">
-                  Centered
+                <ToggleGroupItem value="centered" aria-label={t.preferences.centered}>
+                  {t.preferences.centered}
                 </ToggleGroupItem>
-                <ToggleGroupItem value="full-width" aria-label="Toggle full-width">
-                  Full Width
+                <ToggleGroupItem value="full-width" aria-label={t.preferences.fullWidth}>
+                  {t.preferences.fullWidth}
                 </ToggleGroupItem>
               </ToggleGroup>
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-medium">Navbar Behavior</Label>
+              <Label className="text-xs font-medium">{t.preferences.navbarBehavior}</Label>
               <ToggleGroup
                 size="sm"
                 variant="outline"
@@ -218,17 +212,17 @@ export function LayoutControls() {
                 value={navbarStyle}
                 onValueChange={onNavbarStyleChange}
               >
-                <ToggleGroupItem value="sticky" aria-label="Toggle sticky">
-                  Sticky
+                <ToggleGroupItem value="sticky" aria-label={t.preferences.sticky}>
+                  {t.preferences.sticky}
                 </ToggleGroupItem>
-                <ToggleGroupItem value="scroll" aria-label="Toggle scroll">
-                  Scroll
+                <ToggleGroupItem value="scroll" aria-label={t.preferences.scroll}>
+                  {t.preferences.scroll}
                 </ToggleGroupItem>
               </ToggleGroup>
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-medium">Sidebar Style</Label>
+              <Label className="text-xs font-medium">{t.preferences.sidebarStyle}</Label>
               <ToggleGroup
                 size="sm"
                 variant="outline"
@@ -236,20 +230,20 @@ export function LayoutControls() {
                 value={variant}
                 onValueChange={onSidebarStyleChange}
               >
-                <ToggleGroupItem value="inset" aria-label="Toggle inset">
-                  Inset
+                <ToggleGroupItem value="inset" aria-label={t.preferences.inset}>
+                  {t.preferences.inset}
                 </ToggleGroupItem>
-                <ToggleGroupItem value="sidebar" aria-label="Toggle sidebar">
-                  Sidebar
+                <ToggleGroupItem value="sidebar" aria-label={t.preferences.sidebar}>
+                  {t.preferences.sidebar}
                 </ToggleGroupItem>
-                <ToggleGroupItem value="floating" aria-label="Toggle floating">
-                  Floating
+                <ToggleGroupItem value="floating" aria-label={t.preferences.floating}>
+                  {t.preferences.floating}
                 </ToggleGroupItem>
               </ToggleGroup>
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-medium">Sidebar Collapse Mode</Label>
+              <Label className="text-xs font-medium">{t.preferences.sidebarCollapseMode}</Label>
               <ToggleGroup
                 size="sm"
                 variant="outline"
@@ -257,11 +251,11 @@ export function LayoutControls() {
                 value={collapsible}
                 onValueChange={onSidebarCollapseModeChange}
               >
-                <ToggleGroupItem value="icon" aria-label="Toggle icon">
-                  Icon
+                <ToggleGroupItem value="icon" aria-label={t.preferences.icon}>
+                  {t.preferences.icon}
                 </ToggleGroupItem>
-                <ToggleGroupItem value="offcanvas" aria-label="Toggle offcanvas">
-                  OffCanvas
+                <ToggleGroupItem value="offcanvas" aria-label={t.preferences.offcanvas}>
+                  {t.preferences.offcanvas}
                 </ToggleGroupItem>
               </ToggleGroup>
             </div>
@@ -279,10 +273,10 @@ export function LayoutControls() {
                   setLocale(value as 'en' | 'vi');
                 }}
               >
-                <ToggleGroupItem value="en" aria-label="Toggle English">
+                <ToggleGroupItem value="en" aria-label={t.home.english}>
                   {t.home.english}
                 </ToggleGroupItem>
-                <ToggleGroupItem value="vi" aria-label="Toggle Vietnamese">
+                <ToggleGroupItem value="vi" aria-label={t.home.vietnamese}>
                   {t.home.vietnamese}
                 </ToggleGroupItem>
               </ToggleGroup>
@@ -295,7 +289,7 @@ export function LayoutControls() {
               className="w-full"
               onClick={handleRestore}
             >
-              Restore Defaults
+              {t.preferences.restoreDefaults}
             </Button>
           </div>
         </div>
