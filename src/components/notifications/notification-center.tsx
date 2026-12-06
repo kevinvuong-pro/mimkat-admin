@@ -14,6 +14,11 @@ import {
   markNotificationRead,
   getUnreadNotificationCount,
 } from '@/services/notifications';
+import {
+  getSyncedPushToken,
+  setSyncedPushToken,
+  clearSyncedPushToken,
+} from '@/lib/auth/auth-token-storage';
 import { useI18n } from '@/context/i18n';
 import { listUsers } from '@/services/rbac';
 import { Input } from '@/components/ui/input';
@@ -30,6 +35,34 @@ import { useCurrentUserStore } from '@/stores/current-user/current-user-provider
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
 const PUSH_DISABLED_KEY = 'mimkat-admin-push-disabled';
+
+let inFlightPushSync: { token: string; promise: Promise<unknown> } | null = null;
+
+const syncPushToken = async (token: string) => {
+  if (getSyncedPushToken() === token) return;
+
+  if (inFlightPushSync?.token === token) {
+    await inFlightPushSync.promise;
+    return;
+  }
+
+  const promise = registerFcmToken({
+    token,
+    platform: 'WEB',
+    deviceType: 'web',
+    deviceName: navigator.userAgent.slice(0, 100),
+    userAgent: navigator.userAgent.slice(0, 1024),
+  }).then(() => {
+    setSyncedPushToken(token);
+  });
+
+  inFlightPushSync = { token, promise };
+  try {
+    await promise;
+  } finally {
+    if (inFlightPushSync?.promise === promise) inFlightPushSync = null;
+  }
+};
 
 export function NotificationCenter() {
   const router = useRouter();
@@ -110,13 +143,7 @@ export function NotificationCenter() {
     getExistingPushToken()
       .then(async (token) => {
         if (!token) return;
-        await registerFcmToken({
-          token,
-          platform: 'WEB',
-          deviceType: 'web',
-          deviceName: navigator.userAgent.slice(0, 100),
-          userAgent: navigator.userAgent.slice(0, 1024),
-        });
+        await syncPushToken(token);
         window.localStorage.removeItem(PUSH_DISABLED_KEY);
         if (active) setPushEnabled(true);
       })
@@ -144,6 +171,7 @@ export function NotificationCenter() {
         deviceName: navigator.userAgent.slice(0, 100),
         userAgent: navigator.userAgent.slice(0, 1024),
       });
+      setSyncedPushToken(token);
       window.localStorage.removeItem(PUSH_DISABLED_KEY);
       setPermission(Notification.permission);
       setPushEnabled(true);
@@ -161,6 +189,7 @@ export function NotificationCenter() {
     try {
       const token = await getExistingPushToken();
       if (token) await revokeFcmToken({ token });
+      clearSyncedPushToken();
       window.localStorage.setItem(PUSH_DISABLED_KEY, 'true');
       setPushEnabled(false);
       if (token) await removePushToken();

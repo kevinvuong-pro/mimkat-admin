@@ -1,5 +1,4 @@
 import type {
-  ChatListRequest,
   IceServersResponse,
   UnreadSummaryResponse,
   ChatSearchUsersRequest,
@@ -7,6 +6,7 @@ import type {
   ListChatMessagesRequest,
   SearchChatUsersResponse,
   SendChatMessageResponse,
+  ListConversationsRequest,
   ListChatMessagesResponse,
   ListConversationsResponse,
   MarkConversationReadRequest,
@@ -91,7 +91,7 @@ async function listChatMessages(data: ListChatMessagesRequest) {
   }
 }
 
-async function listConversations(data: ChatListRequest) {
+async function listConversations(data: ListConversationsRequest) {
   try {
     const endpoint = '/chat/conversations';
 

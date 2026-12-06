@@ -41,6 +41,11 @@ interface ChatListRequest {
   limit: number;
 }
 
+interface ListConversationsRequest extends ChatListRequest {
+  search?: string;
+  type?: 'GROUP' | 'DIRECT';
+}
+
 interface SendChatMessageRequest {
   content: string;
   conversationId: string;
@@ -135,6 +140,7 @@ export type {
 
   //Request
   ChatListRequest,
+  ListConversationsRequest,
   SendChatMessageRequest,
   ChatSearchUsersRequest,
   ListChatMessagesRequest,

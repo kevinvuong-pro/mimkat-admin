@@ -121,6 +121,7 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
       id: string;
       title: string | null;
       type: string;
+      createdById?: string | null;
       updatedAt: string | Date;
     }) => {
       void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
@@ -132,6 +133,7 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
         });
       });
       if (conversation.type === 'DIRECT') return;
+      if (conversation.createdById && conversation.createdById === currentUser?.id) return;
       toast('Cuộc hội thoại mới', {
         id: `chat-conversation-${conversation.id}`,
         className: 'chat-realtime-toast',
@@ -146,7 +148,7 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
         },
       });
     },
-    [router, queryClient, setUnreadSummary],
+    [router, queryClient, setUnreadSummary, currentUser?.id],
   );
 
   // Thông báo mới (sidebar badge)
