@@ -26,24 +26,24 @@ import { DraggableRow } from './draggable-row';
 import { useI18n } from '@/providers/i18n-provider';
 
 interface DataTableProps<TData, TValue> {
+  dndEnabled?: boolean;
   table: TanStackTable<TData>;
   columns: ColumnDef<TData, TValue>[];
-  dndEnabled?: boolean;
   onReorder?: (newData: TData[]) => void;
 }
 
 function renderTableBody<TData, TValue>({
   table,
   columns,
-  dndEnabled,
   dataIds,
+  dndEnabled,
   noResultsText,
 }: {
+  dndEnabled: boolean;
+  noResultsText: string;
+  dataIds: UniqueIdentifier[];
   table: TanStackTable<TData>;
   columns: ColumnDef<TData, TValue>[];
-  dndEnabled: boolean;
-  dataIds: UniqueIdentifier[];
-  noResultsText: string;
 }) {
   if (!table.getRowModel().rows.length) {
     return (
@@ -81,15 +81,17 @@ export function DataTable<TData, TValue>({
   onReorder,
 }: DataTableProps<TData, TValue>) {
   const { t } = useI18n();
-  const dataIds: UniqueIdentifier[] = table
-    .getRowModel()
-    .rows.map((row) => Number(row.id) as UniqueIdentifier);
   const sortableId = React.useId();
+
   const sensors = useSensors(
     useSensor(MouseSensor, {}),
     useSensor(TouchSensor, {}),
     useSensor(KeyboardSensor, {}),
   );
+
+  const dataIds: UniqueIdentifier[] = table
+    .getRowModel()
+    .rows.map((row) => Number(row.id) as UniqueIdentifier);
 
   function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event;

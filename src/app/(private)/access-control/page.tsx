@@ -101,7 +101,18 @@ type RoleFormValues = z.infer<ReturnType<typeof createRoleSchema>>;
 export default function AccessControlPage() {
   const { t } = useI18n();
   const queryClient = useQueryClient();
+
   const currentUser = useCurrentUserStore((state) => state.currentUser);
+
+  const [userSearch, setUserSearch] = useState('');
+  const [selectedRoleId, setSelectedRoleId] = useState('');
+  const [userSearchInput, setUserSearchInput] = useState('');
+  const [isCreatingRole, setIsCreatingRole] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<
+    | null
+    | { type: 'permission'; id: string; label: string }
+    | { type: 'role'; id: string; label: string; userCount: number }
+  >(null);
 
   const permissions = currentUser?.permissions ?? [];
   const isSystemAdmin = hasPermission(permissions, '*', '*');
@@ -113,16 +124,6 @@ export default function AccessControlPage() {
   const canAssignRoles = hasPermission(permissions, 'users', 'assign_roles');
   const canReadPermissions = hasPermission(permissions, 'permissions', 'read');
   const canManagePermissions = hasPermission(permissions, 'permissions', 'manage');
-
-  const [userSearch, setUserSearch] = useState('');
-  const [selectedRoleId, setSelectedRoleId] = useState('');
-  const [userSearchInput, setUserSearchInput] = useState('');
-  const [isCreatingRole, setIsCreatingRole] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<
-    | { type: 'role'; id: string; label: string; userCount: number }
-    | { type: 'permission'; id: string; label: string }
-    | null
-  >(null);
 
   const usersQuery = useInfiniteQuery({
     queryFn: ({ pageParam }) =>
@@ -292,26 +293,26 @@ export default function AccessControlPage() {
         >
           {canViewAssignments && (
             <SummaryCard
-              label={t.accessControl.users}
               tabValue="users"
               value={userTotal}
               icon={<UsersRound />}
+              label={t.accessControl.users}
               detail={t.accessControl.usersDetail}
             />
           )}
           <SummaryCard
-            label={t.accessControl.roles}
             tabValue="roles"
             value={roleTotal}
             icon={<ShieldCheck />}
+            label={t.accessControl.roles}
             detail={t.accessControl.rolesDetail}
           />
           {canReadPermissions && (
             <SummaryCard
               icon={<KeyRound />}
-              label={t.accessControl.permissions}
               tabValue="permissions"
               value={permissionTotal}
+              label={t.accessControl.permissions}
               detail={t.accessControl.permissionsDetail}
             />
           )}
@@ -346,16 +347,16 @@ export default function AccessControlPage() {
                     <button
                       type="button"
                       key={role.id}
+                      onClick={() => {
+                        setIsCreatingRole(false);
+                        setSelectedRoleId(role.id);
+                      }}
                       aria-pressed={selectedRoleId === role.id && !isCreatingRole}
                       className={`hover:bg-accent/60 w-full rounded-lg border p-3 text-left transition-colors ${
                         selectedRoleId === role.id && !isCreatingRole
                           ? 'border-primary/50 bg-accent'
                           : 'border-transparent'
                       }`}
-                      onClick={() => {
-                        setIsCreatingRole(false);
-                        setSelectedRoleId(role.id);
-                      }}
                     >
                       <span className="flex items-center justify-between gap-2">
                         <span className="font-medium">
@@ -418,6 +419,19 @@ export default function AccessControlPage() {
               <CardContent className="p-5">
                 {(isCreatingRole || selectedRole) && (
                   <RoleEditor
+                    catalog={catalog}
+                    isSaving={saveRoleMutation.isPending}
+                    isDeleting={deleteRoleMutation.isPending}
+                    hasNextPage={permissionsQuery.hasNextPage}
+                    role={isCreatingRole ? null : selectedRole!}
+                    onLoadMore={() => permissionsQuery.fetchNextPage()}
+                    onSave={(data) =>
+                      saveRoleMutation.mutate({
+                        ...data,
+                        id: isCreatingRole ? undefined : selectedRoleId,
+                      })
+                    }
+                    canDelete={canDeleteRoles && !selectedRole?.isSystem}
                     key={
                       isCreatingRole
                         ? 'new-role'
@@ -425,24 +439,11 @@ export default function AccessControlPage() {
                             .map(({ permission }) => permission.id)
                             .join(',')}`
                     }
-                    role={isCreatingRole ? null : selectedRole!}
-                    catalog={catalog}
+                    isFetchingNextPage={permissionsQuery.isFetchingNextPage}
                     canSave={isCreatingRole ? canCreateRoles : canUpdateRoles}
                     mayEdit={
                       !selectedRole?.isSystem ||
                       (isSystemAdmin && selectedRole?.name !== 'system-admin')
-                    }
-                    canDelete={canDeleteRoles && !selectedRole?.isSystem}
-                    isSaving={saveRoleMutation.isPending}
-                    isDeleting={deleteRoleMutation.isPending}
-                    hasNextPage={permissionsQuery.hasNextPage}
-                    isFetchingNextPage={permissionsQuery.isFetchingNextPage}
-                    onLoadMore={() => permissionsQuery.fetchNextPage()}
-                    onSave={(data) =>
-                      saveRoleMutation.mutate({
-                        ...data,
-                        id: isCreatingRole ? undefined : selectedRoleId,
-                      })
                     }
                     onDelete={() => {
                       if (selectedRole) {
@@ -468,11 +469,11 @@ export default function AccessControlPage() {
               canManage={canManagePermissions}
               onCreate={handleCreatePermission}
               onUpdate={handlePermissionUpdate}
+              hasNextPage={permissionsQuery.hasNextPage}
               isSaving={savePermissionMutation.isPending}
               isDeleting={deletePermissionMutation.isPending}
-              hasNextPage={permissionsQuery.hasNextPage}
-              isFetchingNextPage={permissionsQuery.isFetchingNextPage}
               onLoadMore={() => permissionsQuery.fetchNextPage()}
+              isFetchingNextPage={permissionsQuery.isFetchingNextPage}
               onDelete={(permission) => {
                 setDeleteTarget({
                   id: permission.id,
@@ -621,12 +622,12 @@ function LoadMoreTrigger({
   isFetchingNextPage,
 }: {
   hasNextPage: boolean;
-  isFetchingNextPage: boolean;
   onLoadMore: () => void;
+  isFetchingNextPage: boolean;
 }) {
   const { t } = useI18n();
-  const triggerRef = useRef<HTMLDivElement>(null);
   const onLoadMoreRef = useRef(onLoadMore);
+  const triggerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     onLoadMoreRef.current = onLoadMore;
@@ -728,6 +729,7 @@ function PermissionsPanel({
     resolver: zodResolver(createPermissionSchema(t.accessControl)),
     defaultValues: { resource: '', action: '', description: '' },
   });
+
   const groupedPermissions = catalog.reduce<Record<string, typeof catalog>>(
     (groups, permission) => {
       (groups[permission.resource] ??= []).push(permission);
@@ -899,34 +901,34 @@ function PermissionsPanel({
 }
 
 function PermissionRow({
-  permission,
-  canManage,
   isSaving,
-  isDeleting,
   onUpdate,
   onDelete,
+  canManage,
+  permission,
+  isDeleting,
 }: {
-  permission: { id: string; resource: string; action: string; description: string | null };
-  canManage: boolean;
   isSaving: boolean;
+  canManage: boolean;
   isDeleting: boolean;
+  onDelete: () => void;
+  permission: { id: string; resource: string; action: string; description: string | null };
   onUpdate: (
     permission: { id: string; resource: string; action: string; description: string | null },
     values: PermissionFormValues,
   ) => void;
-  onDelete: () => void;
 }) {
   const { t } = useI18n();
-  const permissionSchema = createPermissionSchema(t.accessControl);
-  const isReservedSystemPermission = permission.resource === '*' && permission.action === '*';
+
   const form = useForm<PermissionFormValues>({
-    resolver: zodResolver(permissionSchema),
+    resolver: zodResolver(createPermissionSchema(t.accessControl)),
     defaultValues: {
-      resource: permission.resource,
       action: permission.action,
+      resource: permission.resource,
       description: permission.description ?? '',
     },
   });
+  const isReservedSystemPermission = permission.resource === '*' && permission.action === '*';
 
   return (
     <Form {...form}>
@@ -1072,6 +1074,7 @@ function RoleEditor({
   const [permissionIds, setPermissionIds] = useState(
     role?.permissions.map(({ permission }) => permission.id) ?? [],
   );
+
   const permissionsByResource = catalog.reduce<Record<string, typeof catalog>>(
     (groups, permission) => {
       (groups[permission.resource] ??= []).push(permission);
@@ -1288,15 +1291,15 @@ function UserRoleAssignment({
 
   const [roleIds, setRoleIds] = useState(user.roles.map(({ role }) => role.id));
 
+  const currentRoleIds = user.roles.map(({ role }) => role.id).sort();
+  const hasChanges =
+    roleIds.length !== currentRoleIds.length ||
+    [...roleIds].sort().some((roleId, index) => roleId !== currentRoleIds[index]);
   const isProtectedSystemAdmin =
     hideSystemAdminRole && user.roles.some(({ role }) => role.name === 'system-admin');
   const availableRoles = roles.filter(
     (role) => !hideSystemAdminRole || role.name !== 'system-admin',
   );
-  const currentRoleIds = user.roles.map(({ role }) => role.id).sort();
-  const hasChanges =
-    roleIds.length !== currentRoleIds.length ||
-    [...roleIds].sort().some((roleId, index) => roleId !== currentRoleIds[index]);
 
   return (
     <Card className="gap-0 py-0">

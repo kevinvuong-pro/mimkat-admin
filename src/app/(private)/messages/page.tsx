@@ -9,6 +9,7 @@ import { useCurrentUserStore } from '@/stores/current-user/current-user-provider
 export default function MessagePage() {
   const { t } = useI18n();
   const searchParams = useSearchParams();
+
   const currentUser = useCurrentUserStore((state) => state.currentUser);
 
   if (!currentUser) return null;

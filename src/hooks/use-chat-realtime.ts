@@ -22,29 +22,29 @@ export interface ChatRealtimeOptions {
 
 export function useChatRealtime(options: ChatRealtimeOptions = {}) {
   const router = useRouter();
-  const { socket } = useChatSocket();
   const queryClient = useQueryClient();
-  const currentUser = useCurrentUserStore((state) => state.currentUser);
 
-  const currentUserId = currentUser?.id;
-
+  const { socket } = useChatSocket();
   const setNotificationUnreadCount = useChatUnreadStore(
     (state) => state.setNotificationUnreadCount,
   );
   const incrementNotificationUnread = useChatUnreadStore(
     (state) => state.incrementNotificationUnread,
   );
+  const currentUser = useCurrentUserStore((state) => state.currentUser);
   const setUnreadSummary = useChatUnreadStore((state) => state.setUnreadSummary);
+  const activeConversationId = useChatUnreadStore((state) => state.activeConversationId);
   const setConversationUnread = useChatUnreadStore((state) => state.setConversationUnread);
   const markConversationReadStore = useChatUnreadStore((state) => state.markConversationRead);
-  const activeConversationId = useChatUnreadStore((state) => state.activeConversationId);
 
   const optionsRef = useRef(options);
-  const activeConversationIdRef = useRef(activeConversationId);
   const lastUnreadSyncAtRef = useRef(0);
   const permissions = currentUser?.permissions ?? [];
+  const activeConversationIdRef = useRef(activeConversationId);
   const canReadChat = hasPermission(permissions, 'chat', 'read');
   const canReadNotifications = hasPermission(permissions, 'notifications', 'read');
+
+  const currentUserId = currentUser?.id;
 
   useEffect(() => {
     optionsRef.current = options;

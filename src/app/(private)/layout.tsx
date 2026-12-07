@@ -19,6 +19,7 @@ import { SessionLocationCapture } from '@/components/session-location/session-lo
 
 export default async function Layout({ children }: Readonly<{ children: ReactNode }>) {
   const cookieStore = await cookies();
+
   const defaultOpen = cookieStore.get('sidebar_state')?.value !== 'false';
 
   return (

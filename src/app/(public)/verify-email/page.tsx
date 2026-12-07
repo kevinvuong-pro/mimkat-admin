@@ -14,6 +14,7 @@ function VerifyEmailContent() {
   const { t } = useI18n();
   const router = useRouter();
   const searchParams = useSearchParams();
+
   const [countdown, setCountdown] = useState(10);
 
   const { error, isLoading, isSuccess } = useQuery({

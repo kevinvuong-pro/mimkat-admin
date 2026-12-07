@@ -24,6 +24,11 @@ import { register, resendVerification } from '@/services/auth';
 
 export function RegisterForm() {
   const { t } = useI18n();
+
+  const [countdown, setCountdown] = useState(0);
+  const [showPassword, setShowPassword] = useState(false);
+  const [registeredEmail, setRegisteredEmail] = useState('');
+
   const { mutate: registerMutate, isPending: isRegisterPending } = useMutation({
     mutationFn: register,
   });
@@ -31,10 +36,6 @@ export function RegisterForm() {
   const { mutate: resendVerificationMutate, isPending: isResendVerificationPending } = useMutation({
     mutationFn: resendVerification,
   });
-
-  const [countdown, setCountdown] = useState(0);
-  const [showPassword, setShowPassword] = useState(false);
-  const [registeredEmail, setRegisteredEmail] = useState('');
 
   const FormSchema = z
     .object({
@@ -95,6 +96,7 @@ export function RegisterForm() {
   useEffect(() => {
     if (countdown > 0) {
       const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
+
       return () => clearTimeout(timer);
     }
   }, [countdown]);

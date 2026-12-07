@@ -26,8 +26,10 @@ import { useI18n } from '@/providers/i18n-provider';
 export function LoginForm() {
   const { t } = useI18n();
   const searchParams = useSearchParams();
-  const { mutate, isPending } = useMutation({ mutationFn: login });
+
   const [showPassword, setShowPassword] = useState(false);
+
+  const { mutate, isPending } = useMutation({ mutationFn: login });
 
   const FormSchema = z.object({
     email: z.string().email(t.login.invalidEmail),

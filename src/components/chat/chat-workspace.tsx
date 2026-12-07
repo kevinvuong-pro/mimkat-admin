@@ -84,7 +84,9 @@ function addMessage(
   message: ChatMessage,
 ): boolean {
   const queryKey = ['chat', 'messages', conversationId];
+
   if (!queryClient.getQueryData(queryKey)) return false;
+
   queryClient.setQueryData(
     queryKey,
     (
@@ -115,8 +117,8 @@ function ChatMessageComposer({
   placeholder,
   onSend,
 }: {
-  isPending: boolean;
   sendLabel: string;
+  isPending: boolean;
   placeholder: string;
   onSend: (content: string) => Promise<boolean>;
 }) {
@@ -161,11 +163,12 @@ export function ChatWorkspace({
   const { t } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
+  const queryClient = useQueryClient();
   const searchParams = useSearchParams();
+
   const { socket, connected, connectionFailed } = useChatSocket();
   const { callActive, callConversationId, startCall } = useChatCall();
 
-  const queryClient = useQueryClient();
   const listRef = useRef<HTMLDivElement>(null);
   const membersRef = useRef<HTMLDivElement>(null);
   const contactsRef = useRef<HTMLDivElement>(null);
@@ -363,6 +366,24 @@ export function ChatWorkspace({
     return peer ? displayUser(peer) : text.privateChat;
   };
 
+  const {
+    isLoading: loadingMessages,
+    hasNextPage: hasMoreMessages,
+    fetchNextPage: fetchMoreMessages,
+    isFetchingNextPage: fetchingMoreMessages,
+  } = messagesQuery;
+  const {
+    hasNextPage: hasMoreContacts,
+    fetchNextPage: fetchMoreContacts,
+    isFetchingNextPage: fetchingMoreContacts,
+  } = contactsQuery;
+  const {
+    isLoading: loadingConversations,
+    hasNextPage: hasMoreConversations,
+    fetchNextPage: fetchMoreConversations,
+    isFetchingNextPage: fetchingMoreConversations,
+  } = conversationsQuery;
+
   const sendMessageMutation = useMutation({ mutationFn: sendChatMessage });
   const addMembersMutation = useMutation({ mutationFn: addConversationMembers });
   const createGroupMutation = useMutation({ mutationFn: createGroupConversation });
@@ -370,23 +391,7 @@ export function ChatWorkspace({
   const deleteGroupMutation = useMutation({ mutationFn: deleteGroupConversation });
   const createDirectMutation = useMutation({ mutationFn: createDirectConversation });
   const removeMemberMutation = useMutation({ mutationFn: removeConversationMember });
-  const {
-    isLoading: loadingConversations,
-    hasNextPage: hasMoreConversations,
-    fetchNextPage: fetchMoreConversations,
-    isFetchingNextPage: fetchingMoreConversations,
-  } = conversationsQuery;
-  const {
-    hasNextPage: hasMoreContacts,
-    fetchNextPage: fetchMoreContacts,
-    isFetchingNextPage: fetchingMoreContacts,
-  } = contactsQuery;
-  const {
-    isLoading: loadingMessages,
-    hasNextPage: hasMoreMessages,
-    fetchNextPage: fetchMoreMessages,
-    isFetchingNextPage: fetchingMoreMessages,
-  } = messagesQuery;
+
   const selectConversation = useCallback(
     (conversation: ChatConversation) => {
       setSelectedConversation(conversation);

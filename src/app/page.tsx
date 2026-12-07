@@ -10,6 +10,7 @@ import { PwaInstallManager } from '@/components/pwa/pwa-install-manager';
 
 export default function Home() {
   const { t } = useI18n();
+
   const [hasToken, setHasToken] = useState(false);
 
   useEffect(() => {

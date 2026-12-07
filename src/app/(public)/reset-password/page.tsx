@@ -27,20 +27,20 @@ function ResetPasswordContent() {
   const { t } = useI18n();
   const router = useRouter();
   const searchParams = useSearchParams();
+
+  const [showPassword, setShowPassword] = useState({
+    new: false,
+    confirm: false,
+  });
   const [isResetSuccess, setIsResetSuccess] = useState(false);
+
+  const { mutate, isPending } = useMutation({ mutationFn: resetPassword });
 
   useEffect(() => {
     if (!isResetSuccess) return;
     const timer = setTimeout(() => router.replace('/login'), 3000);
     return () => clearTimeout(timer);
   }, [isResetSuccess, router]);
-
-  const [showPassword, setShowPassword] = useState({
-    new: false,
-    confirm: false,
-  });
-
-  const { mutate, isPending } = useMutation({ mutationFn: resetPassword });
 
   const formSchema = z
     .object({

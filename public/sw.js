@@ -40,9 +40,9 @@ self.addEventListener('push', (event) => {
   const isIncomingCall = data.type === 'chat_call';
   const title = notification.title || data.title || 'Mimkat Admin';
   const options = {
-    body: notification.body || data.body || '',
     icon: '/images/icon-192.png',
     badge: '/images/icon-192.png',
+    body: notification.body || data.body || '',
     data: {
       url: data.url || '/',
       type: data.type || 'notification',

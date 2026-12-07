@@ -58,10 +58,10 @@ const syncPushTokenForUser = async (userId: string, token: string): Promise<void
 };
 
 export {
+  setSyncedPushToken,
   buildSyncedPushKey,
+  syncPushTokenForUser,
   clearSyncedPushToken,
   isPushDisabledForUser,
   setPushDisabledForUser,
-  setSyncedPushToken,
-  syncPushTokenForUser,
 };

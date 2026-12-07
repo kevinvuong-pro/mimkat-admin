@@ -42,6 +42,11 @@ export function NotificationCenter() {
   const { t, locale } = useI18n();
   const queryClient = useQueryClient();
 
+  const setNotificationUnreadCount = useChatUnreadStore(
+    (state) => state.setNotificationUnreadCount,
+  );
+  const currentUser = useCurrentUserStore((state) => state.currentUser);
+
   const [url, setUrl] = useState('');
   const [page, setPage] = useState(1);
   const [body, setBody] = useState('');
@@ -56,38 +61,25 @@ export function NotificationCenter() {
     typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'default',
   );
 
-  const setNotificationUnreadCount = useChatUnreadStore(
-    (state) => state.setNotificationUnreadCount,
-  );
-
-  const refreshNotificationUnreadCount = useCallback(async () => {
-    try {
-      const result = await getUnreadNotificationCount();
-      setNotificationUnreadCount(result?.unreadCount ?? 0);
-    } catch {
-      // swallow lỗi mạng, badge sẽ được khôi phục sau lần kết nối lại
-    }
-  }, [setNotificationUnreadCount]);
-
-  const currentUser = useCurrentUserStore((state) => state.currentUser);
   const currentUserId = currentUser?.id;
   const permissions = currentUser?.permissions ?? [];
+
+  const configured = isPushConfigured();
+  const canReadUsers = hasPermission(permissions, 'users', 'read');
+  const canSend = hasPermission(permissions, 'notifications', 'create');
   const canReadNotifications = hasPermission(permissions, 'notifications', 'read');
   const canManageDevices = hasPermission(permissions, 'notifications', 'manage_devices');
-  const canSend = hasPermission(permissions, 'notifications', 'create');
-  const canReadUsers = hasPermission(permissions, 'users', 'read');
-  const configured = isPushConfigured();
 
   const notificationsQuery = useQuery({
     enabled: canReadNotifications,
     queryKey: ['notifications', page],
     queryFn: () => listNotifications({ page, limit: 10 }),
   });
+
   const recipientsSearchMutation = useMutation({
     mutationFn: (searchTerm: string) =>
       listUsers({ page: 1, limit: 100, search: searchTerm, isActive: true }),
   });
-  const searchRecipients = recipientsSearchMutation.mutate;
 
   const markReadMutation = useMutation({
     mutationFn: markNotificationRead,
@@ -97,6 +89,7 @@ export function NotificationCenter() {
       await refreshNotificationUnreadCount();
     },
   });
+
   const sendMutation = useMutation({
     mutationFn: createNotification,
     onError: (error) => toast.error(error.message),
@@ -111,6 +104,17 @@ export function NotificationCenter() {
       await queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },
   });
+
+  const refreshNotificationUnreadCount = useCallback(async () => {
+    try {
+      const result = await getUnreadNotificationCount();
+      setNotificationUnreadCount(result?.unreadCount ?? 0);
+    } catch {
+      // swallow lỗi mạng, badge sẽ được khôi phục sau lần kết nối lại
+    }
+  }, [setNotificationUnreadCount]);
+
+  const searchRecipients = recipientsSearchMutation.mutate;
 
   useEffect(() => {
     if (!currentUserId || !canManageDevices) return;

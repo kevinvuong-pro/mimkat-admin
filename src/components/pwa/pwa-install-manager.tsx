@@ -21,6 +21,7 @@ type ManagerState = 'ios' | 'hidden' | 'browser' | 'install' | 'installed';
 
 export function PwaInstallManager() {
   const { t } = useI18n();
+
   const [state, setState] = useState<ManagerState>('hidden');
   const [showInstructions, setShowInstructions] = useState(false);
   const [prompt, setPrompt] = useState<BeforeInstallPromptEvent | null>(null);

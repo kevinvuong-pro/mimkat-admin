@@ -88,9 +88,11 @@ export default function ProfilePage() {
   const queryClient = useQueryClient();
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const { identifier } = useParams<{ identifier: string }>();
+
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
-  const currentUser = useCurrentUserStore((state) => state.currentUser);
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
+
+  const currentUser = useCurrentUserStore((state) => state.currentUser);
 
   const accessLabel = hasPermission(currentUser?.permissions ?? [], '*', '*')
     ? t.profile.systemAdmin
@@ -432,8 +434,8 @@ export default function ProfilePage() {
                             )}
                           />
                           <FormField
-                            control={passwordForm.control}
                             name="confirmPassword"
+                            control={passwordForm.control}
                             render={({ field }) => (
                               <FormItem>
                                 <FormLabel>{t.profile.confirmNewPassword}</FormLabel>

@@ -96,8 +96,8 @@ const removePushToken = async () => {
 };
 
 export {
-  isConfigured as isPushConfigured,
+  removePushToken,
   requestPushToken,
   getExistingPushToken,
-  removePushToken,
+  isConfigured as isPushConfigured,
 };

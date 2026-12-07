@@ -8,6 +8,7 @@ export function DraggableRow<TData>({ row }: { row: Row<TData> }) {
   const { transform, transition, setNodeRef, isDragging } = useSortable({
     id: (row.original as { id: number }).id,
   });
+
   return (
     <TableRow
       data-state={row.getIsSelected() && 'selected'}

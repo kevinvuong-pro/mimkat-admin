@@ -46,6 +46,7 @@ const getDeviceIcon = (deviceType: string) => {
 function SessionActions({ session }: { session: Session }) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
+
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
   const { mutate, isPending } = useMutation({
@@ -111,26 +112,26 @@ export function getSessionsColumns(t: Messages, locale: Locale): ColumnDef<Sessi
     {
       enableHiding: false,
       enableSorting: false,
-      meta: { title: t.sessions.device },
       accessorKey: 'deviceName',
-      header: ({ column }) => <DataTableColumnHeader column={column} title={t.sessions.device} />,
+      meta: { title: t.sessions.device },
       cell: ({ row }) => (
         <div className="flex items-center gap-2">
           {getDeviceIcon(row.original.deviceType)}
           <span className="font-medium">{row.original.deviceName}</span>
         </div>
       ),
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t.sessions.device} />,
     },
     {
       enableSorting: false,
-      meta: { title: t.sessions.type },
       accessorKey: 'deviceType',
-      header: ({ column }) => <DataTableColumnHeader column={column} title={t.sessions.type} />,
+      meta: { title: t.sessions.type },
       cell: ({ row }) => (
         <Badge variant="secondary" className="capitalize">
           {row.original.deviceType}
         </Badge>
       ),
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t.sessions.type} />,
     },
     {
       enableSorting: false,
@@ -158,16 +159,16 @@ export function getSessionsColumns(t: Messages, locale: Locale): ColumnDef<Sessi
       ),
     },
     {
+      enableSorting: false,
       accessorKey: 'isCurrent',
       meta: { title: t.sessions.status },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={t.sessions.status} />,
       cell: ({ row }) =>
         row.original.isCurrent ? (
           <Badge variant="default">{t.sessions.current}</Badge>
         ) : (
           <Badge variant="outline">{t.sessions.active}</Badge>
         ),
-      enableSorting: false,
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t.sessions.status} />,
     },
     {
       id: 'actions',

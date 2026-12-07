@@ -36,7 +36,6 @@ import { ThemeMode, ThemePreset, THEME_PRESET_OPTIONS } from '@/lib/preferences/
 
 export function LayoutControls() {
   const { t, locale, setLocale } = useI18n();
-
   const font = usePreferencesStore((s) => s.font);
   const setFont = usePreferencesStore((s) => s.setFont);
   const themeMode = usePreferencesStore((s) => s.themeMode);

@@ -20,8 +20,8 @@ let isRefreshing = false;
 const refreshQueue = new RefreshQueue();
 
 const apiClient = axios.create({
-  baseURL: API_URL,
   timeout: 30_000,
+  baseURL: API_URL,
   headers: { 'Content-Type': 'application/json' },
 });
 apiClient.interceptors.request.use(async (config) => {

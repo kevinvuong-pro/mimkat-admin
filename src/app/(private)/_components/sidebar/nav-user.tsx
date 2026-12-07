@@ -26,11 +26,13 @@ import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 
 export function NavUser() {
-  const { t } = useI18n();
   const router = useRouter();
   const queryClient = useQueryClient();
+
+  const { t } = useI18n();
   const { isMobile, setOpenMobile } = useSidebar();
   const currentUser = useCurrentUserStore((s) => s.currentUser);
+
   const profileIdentifier = currentUser?.username || currentUser?.id;
   const profileHref = profileIdentifier ? `/${profileIdentifier}` : '/home';
 

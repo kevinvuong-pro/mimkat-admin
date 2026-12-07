@@ -77,12 +77,12 @@ export default function SessionsPage() {
   const columns = useMemo(() => getSessionsColumns(t, locale), [t, locale]);
 
   const table = useDataTableInstance({
+    columns,
     pagination,
     manualPagination: true,
-    columns,
     getRowId: (row) => row.id,
-    data: sessionsData?.items ?? EMPTY_SESSIONS,
     onPaginationChange: setPagination,
+    data: sessionsData?.items ?? EMPTY_SESSIONS,
     pageCount: sessionsData?.meta.totalPages ?? 0,
   });
 

@@ -169,6 +169,7 @@ const displayPeer = (peer: CallSignal['sender']) => peer?.fullName || peer?.user
 
 export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   const { t } = useI18n();
+
   const { socket, connected } = useChatSocket();
   const currentPermissions = useCurrentUserStore((state) => state.currentUser?.permissions);
 

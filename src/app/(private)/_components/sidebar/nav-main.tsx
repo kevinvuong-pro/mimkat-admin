@@ -49,23 +49,23 @@ const NavItemExpanded = ({
 }: {
   item: NavMainItem;
   onNavigate: () => void;
-  isActive: (url: string, subItems?: NavMainItem['subItems']) => boolean;
   isSubmenuOpen: (subItems?: NavMainItem['subItems']) => boolean;
+  isActive: (url: string, subItems?: NavMainItem['subItems']) => boolean;
 }) => {
   return (
     <Collapsible
-      key={item.title}
       asChild
-      defaultOpen={isSubmenuOpen(item.subItems)}
+      key={item.title}
       className="group/collapsible"
+      defaultOpen={isSubmenuOpen(item.subItems)}
     >
       <SidebarMenuItem>
         <CollapsibleTrigger asChild>
           {item.subItems ? (
             <SidebarMenuButton
+              tooltip={item.title}
               disabled={item.comingSoon}
               isActive={isActive(item.url, item.subItems)}
-              tooltip={item.title}
             >
               {item.icon && <item.icon />}
               <span>{item.title}</span>
@@ -75,13 +75,13 @@ const NavItemExpanded = ({
           ) : (
             <SidebarMenuButton
               asChild
-              aria-disabled={item.comingSoon}
-              isActive={isActive(item.url)}
               tooltip={item.title}
+              isActive={isActive(item.url)}
+              aria-disabled={item.comingSoon}
             >
               <Link
-                prefetch={false}
                 href={item.url}
+                prefetch={false}
                 onClick={onNavigate}
                 target={item.newTab ? '_blank' : undefined}
               >
@@ -99,9 +99,9 @@ const NavItemExpanded = ({
               {item.subItems.map((subItem) => (
                 <SidebarMenuSubItem key={subItem.title}>
                   <SidebarMenuSubButton
-                    aria-disabled={subItem.comingSoon}
-                    isActive={isActive(subItem.url)}
                     asChild
+                    isActive={isActive(subItem.url)}
+                    aria-disabled={subItem.comingSoon}
                   >
                     <Link
                       prefetch={false}
@@ -136,8 +136,8 @@ const NavItemCollapsed = ({
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <SidebarMenuButton
-            disabled={item.comingSoon}
             tooltip={item.title}
+            disabled={item.comingSoon}
             isActive={isActive(item.url, item.subItems)}
           >
             {item.icon && <item.icon />}
@@ -153,8 +153,8 @@ const NavItemCollapsed = ({
                 key={subItem.title}
                 asChild
                 className="focus-visible:ring-0"
-                aria-disabled={subItem.comingSoon}
                 isActive={isActive(subItem.url)}
+                aria-disabled={subItem.comingSoon}
               >
                 <Link
                   prefetch={false}
@@ -176,7 +176,9 @@ const NavItemCollapsed = ({
 
 export function NavMain({ items }: NavMainProps) {
   const path = usePathname();
+
   const { state, isMobile, setOpenMobile } = useSidebar();
+
   const handleNavigate = () => {
     if (isMobile) setOpenMobile(false);
   };
