@@ -254,6 +254,8 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   const [switchingCamera, setSwitchingCamera] = useState(false);
   const [remoteAudioMuted, setRemoteAudioMuted] = useState(false);
   const [remoteAudioBlocked, setRemoteAudioBlocked] = useState(false);
+  const [audioDebugInfo, setAudioDebugInfo] = useState('');
+  const lastPlayErrorRef = useRef('');
   const [hasMultipleCameras, setHasMultipleCameras] = useState(false);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [remoteVideoStream, setRemoteVideoStream] = useState<MediaStream | null>(null);
@@ -346,6 +348,8 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       setMicMuted(false);
       setRemoteAudioMuted(false);
       setRemoteAudioBlocked(false);
+      setAudioDebugInfo('');
+      lastPlayErrorRef.current = '';
       setHasMultipleCameras(false);
       setSwitchingCamera(false);
       setCameraFacingMode('user');
@@ -517,9 +521,12 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
     if (!playPromise) return;
     void playPromise
       .then(() => {
+        lastPlayErrorRef.current = '';
         setRemoteAudioBlocked(false);
       })
-      .catch(() => {
+      .catch((error: unknown) => {
+        lastPlayErrorRef.current =
+          error instanceof Error ? error.name || error.message : String(error);
         if (!remoteAudioMutedRef.current) {
           setRemoteAudioBlocked(true);
         }
@@ -664,6 +671,72 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
     document.addEventListener('visibilitychange', onVisibilityReturn);
     return () => document.removeEventListener('visibilitychange', onVisibilityReturn);
   }, [attemptRemotePlayback, callActive, recoverMicrophoneTrack]);
+  useEffect(() => {
+    if (!callActive) return;
+    let disposed = false;
+    const collectAudioDiagnostics = async () => {
+      const peer = peerRef.current;
+      const localAudio = localStreamRef.current?.getAudioTracks()[0];
+      const remoteAudio = remoteAudioStreamRef.current?.getAudioTracks()[0];
+      const audioEl = remoteAudioRef.current;
+
+      const micStatus = localAudio
+        ? `${localAudio.readyState}/m:${localAudio.muted ? 1 : 0}/e:${localAudio.enabled ? 1 : 0}`
+        : 'none';
+      const remStatus = remoteAudio
+        ? `${remoteAudio.readyState}/m:${remoteAudio.muted ? 1 : 0}`
+        : 'none';
+      const spkStatus = audioEl
+        ? `${audioEl.paused ? 'paused' : 'play'}/m:${audioEl.muted ? 1 : 0}/rs:${audioEl.readyState}${
+            lastPlayErrorRef.current ? `/err:${lastPlayErrorRef.current}` : ''
+          }`
+        : 'no-el';
+
+      let txBytes = 0;
+      let txPkts = 0;
+      let rxBytes = 0;
+      let rxPkts = 0;
+      let micLvl = '-';
+      let rxLvl = '-';
+
+      if (peer) {
+        try {
+          const stats = await peer.getStats();
+          stats.forEach((report) => {
+            const r = report as Record<string, unknown>;
+            const kind = r.kind ?? r.mediaType;
+            if (report.type === 'outbound-rtp' && kind === 'audio') {
+              txBytes += Number(r.bytesSent ?? 0);
+              txPkts += Number(r.packetsSent ?? 0);
+            } else if (report.type === 'inbound-rtp' && kind === 'audio') {
+              rxBytes += Number(r.bytesReceived ?? 0);
+              rxPkts += Number(r.packetsReceived ?? 0);
+              if (typeof r.audioLevel === 'number') rxLvl = r.audioLevel.toFixed(2);
+            } else if (report.type === 'media-source' && kind === 'audio') {
+              if (typeof r.audioLevel === 'number') micLvl = r.audioLevel.toFixed(2);
+            }
+          });
+        } catch {
+          // Ignore stats errors if peer closed mid-poll.
+        }
+      }
+
+      if (disposed) return;
+      const iceStatus = peer ? `${peer.iceConnectionState}/${peer.connectionState}` : 'no-peer';
+      setAudioDebugInfo(
+        `mic:${micStatus} lvl:${micLvl} | tx:${txBytes}B(${txPkts}) | rx:${rxBytes}B(${rxPkts}) lvl:${rxLvl} | rem:${remStatus} | spk:${spkStatus} | ice:${iceStatus}`,
+      );
+    };
+
+    void collectAudioDiagnostics();
+    const interval = window.setInterval(() => {
+      void collectAudioDiagnostics();
+    }, 1000);
+    return () => {
+      disposed = true;
+      window.clearInterval(interval);
+    };
+  }, [callActive]);
   useEffect(
     () => () => {
       callAttemptRef.current += 1;
@@ -983,6 +1056,11 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
                 <p className="text-muted-foreground flex items-center justify-center gap-2 text-sm">
                   <LoaderCircle className="size-4 animate-spin" />
                   {text.connectingCall}
+                </p>
+              )}
+              {audioDebugInfo && (
+                <p className="bg-muted text-muted-foreground rounded px-2 py-1 font-mono text-[11px] break-all">
+                  {audioDebugInfo}
                 </p>
               )}
               {showCallVideos && (
