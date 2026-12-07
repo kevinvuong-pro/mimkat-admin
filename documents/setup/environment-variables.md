@@ -8,7 +8,7 @@ Tạo file `.env` ở thư mục gốc của `mimkat-admin`. Các giá trị `NE
 NEXT_PUBLIC_API_URL="http://localhost:3000"
 ```
 
-Đặt thành URL gốc của API đang chạy, ví dụ `https://api.example.com` khi deploy. Không thêm đường dẫn endpoint như `/auth` hay dấu `/` ở cuối. Domain của admin cần được cho phép trong cấu hình CORS của API.
+Đặt thành URL gốc của API đang chạy, ví dụ `https://api.example.com` khi deploy. Không thêm đường dẫn endpoint như `/auth` hay dấu `/` ở cuối. Biến này được dùng cho REST API, kết nối Socket.IO và chuyển hướng đăng nhập Google OAuth. Domain của admin cần được cho phép trong cấu hình CORS của API.
 
 ## Firebase Web Push
 
@@ -36,4 +36,4 @@ NEXT_PUBLIC_FIREBASE_APP_ID="your-firebase-web-app-id"
 NEXT_PUBLIC_FIREBASE_VAPID_KEY="your-web-push-vapid-public-key"
 ```
 
-Đây là cấu hình web công khai, không phải secret. Không đặt Firebase Admin private key vào frontend. Push trên production cần HTTPS; `localhost` được hỗ trợ khi phát triển. Xem thêm [`.env.example`](../../.env.example).
+Đây là cấu hình web công khai, không phải secret. Không đặt Firebase Admin private key vào frontend. Các biến Firebase có thể để trống để tắt tính năng push notifications (`NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` là tuỳ chọn khi kiểm tra cấu hình). Push trên production cần HTTPS; `localhost` được hỗ trợ khi phát triển. Xem thêm [`.env.example`](../../.env.example) và [hướng dẫn self-host](../../self-host/README.md) (bổ sung `APP_HOST` và `TRAEFIK_CERTRESOLVER` cho triển khai Docker/Traefik).

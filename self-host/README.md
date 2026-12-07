@@ -1,7 +1,10 @@
 # Mimkat Admin self-hosting
 
 This deployment is separate from local development. It builds a standalone
-Next.js image and publishes the app through the shared Traefik `proxy` network.
+Next.js image serving on container port `3000` (with a built-in healthcheck on
+`http://127.0.0.1:3000`) and publishes the app through the shared Traefik
+`proxy` network via the `websecure` entrypoint. Run the commands below from the
+repository root:
 
 ```bash
 docker network create proxy

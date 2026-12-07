@@ -995,21 +995,19 @@ export function ChatWorkspace({
                     activeConversation?.id === conversation.id ? 'bg-muted' : ''
                   }`}
                 >
-                  {conversation.type === 'GROUP' ? (
-                    <div className="bg-muted mr-2 flex size-6 shrink-0 items-center justify-center rounded-full">
-                      <Users className="size-4" />
-                    </div>
-                  ) : (
-                    <Avatar className="mr-4 size-6 shrink-0">
-                      <AvatarImage
-                        src={peer?.avatar || '/images/default-avatar.png'}
-                        alt={peer ? displayUser(peer) : ''}
-                      />
-                      <AvatarFallback>
-                        {peer?.fullName?.[0] || peer?.username?.[0] || '?'}
-                      </AvatarFallback>
-                    </Avatar>
-                  )}
+                  <Avatar className="mr-4 size-6 shrink-0">
+                    <AvatarImage
+                      alt={peer ? displayUser(peer) : ''}
+                      src={
+                        conversation.type === 'GROUP'
+                          ? '/images/example-image.png'
+                          : peer?.avatar || '/images/default-avatar.png'
+                      }
+                    />
+                    <AvatarFallback>
+                      {peer?.fullName?.[0] || peer?.username?.[0] || '?'}
+                    </AvatarFallback>
+                  </Avatar>
 
                   <div className="relative flex min-w-0 flex-1 flex-col justify-center pr-8">
                     <span className="truncate font-medium">{label}</span>

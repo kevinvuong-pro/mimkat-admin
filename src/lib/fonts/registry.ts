@@ -77,7 +77,7 @@ const greatVibes = Great_Vibes({
   variable: '--font-great-vibes',
 });
 
-export const fontRegistry = {
+const fontRegistry = {
   inter: {
     label: 'Inter',
     font: inter,
@@ -128,7 +128,7 @@ export const fontRegistry = {
   },
 } as const;
 
-export type FontKey = keyof typeof fontRegistry;
+type FontKey = keyof typeof fontRegistry;
 
 export const fontVars = (Object.values(fontRegistry) as Array<(typeof fontRegistry)[FontKey]>)
   .map((f) => f.font.variable)

@@ -4,14 +4,18 @@ A modern admin dashboard built with Next.js 16, React 19, and TypeScript.
 
 ## Features
 
-- 🎨 Modern UI with Tailwind CSS and Radix UI components
+- 🎨 Modern UI with Tailwind CSS, Radix UI, and shadcn/ui components
 - 📊 Data tables with sorting, filtering, and pagination
-- 🌙 Dark mode support with theme presets
-- 📱 Responsive design for mobile and desktop
-- 🔐 Authentication with login/register pages
-- 📈 Dashboard with CRM capabilities
+- 🌙 Light, Dark, and System modes with 4 theme presets (Default, Brutalist, Soft Pop, Tangerine) and layout controls
+- 📱 Responsive design and PWA support (`manifest.webmanifest`, service worker, install prompt)
+- 🔐 Authentication (login, register, Google OAuth, email verification, forgot/reset password)
+- 🛡️ Role-Based Access Control (RBAC) management (`/access-control`)
+- 💬 Real-time chat and WebRTC voice/video calls (`/messages`)
+- 🔔 Notification center and browser/PWA push notifications (`/notifications`)
+- 🖥️ Active session management with location capture (`/sessions`)
+- 👤 User profile management, avatar upload, and password settings (`/[identifier]`)
+- 🌐 Internationalization (`en` / `vi` locales)
 - 🎯 Type-safe development with TypeScript
-- 🎨 Multiple theme presets (Brutalist, Soft Pop, Tangerine)
 
 ## Tech Stack
 
@@ -19,13 +23,14 @@ A modern admin dashboard built with Next.js 16, React 19, and TypeScript.
 - **UI Library:** React 19
 - **Language:** TypeScript
 - **Styling:** Tailwind CSS
-- **UI Components:** Radix UI, shadcn/ui
+- **UI Components:** Radix UI, shadcn/ui, Lucide React
 - **State Management:** Zustand
-- **Data Fetching:** TanStack Query
+- **Data Fetching:** TanStack Query, Axios
+- **Realtime & Push:** Socket.IO Client, Firebase Cloud Messaging
 - **Tables:** TanStack Table
 - **Forms:** React Hook Form + Zod
 - **Drag & Drop:** dnd-kit
-- **Charts:** Recharts
+- **Testing:** Vitest
 
 ## Getting Started
 
@@ -65,7 +70,7 @@ Set `NEXT_PUBLIC_API_URL` in `.env` to the URL where the API is running:
 NEXT_PUBLIC_API_URL=http://localhost:3000
 ```
 
-For browser and PWA push notifications, also configure the Firebase Web App and public VAPID values shown in `.env.example`. The API must have its Firebase service-account credential configured. A global `PushTokenSync` automatically syncs an existing granted browser FCM token on login (unless the user has opted out), and foreground pushes in `sw.js` forward the notification (including `url`) only to the focused/visible tab. The **Notifications** page includes the inbox, browser opt-in controls, and a recipient composer for users with the required RBAC permissions. Setup and API details are documented in the API repository at `documents/modules/push-notifications.md`.
+For browser and PWA push notifications, also configure the Firebase Web App and public VAPID values shown in `.env.example` (see [Environment Variables](documents/setup/environment-variables.md)). The API must have its Firebase service-account credential configured. A global `PushTokenSync` automatically syncs an existing granted browser FCM token on login for users with `notifications:manage_devices` permission (unless the user has opted out). Foreground pushes in `sw.js` forward the notification (including `url`) only to the focused/visible tab, and incoming call pushes (`type: "chat_call"`) notify active tabs or display a persistent incoming-call notification in the background. The **Notifications** page includes the inbox, browser opt-in controls, and a recipient composer for users with the required RBAC permissions. Setup and API details are documented in the API repository at `documents/modules/push-notifications.md`. For production Docker deployment, see [Self-Hosting](self-host/README.md).
 
 4. Run the development server:
 
@@ -81,9 +86,9 @@ pnpm dev
 
 ## Available Scripts
 
-- `npm run dev` - Start development server
+- `npm run dev` - Start development server (port `3001`)
 - `npm run build` - Build for production
-- `npm run start` - Start production server
+- `npm run start` - Start production server (default port `3000`)
 - `npm run lint` - Run ESLint
 - `npm run lint:fix` - Fix ESLint errors
 - `npm run format` - Format code with Prettier
@@ -94,17 +99,27 @@ pnpm dev
 
 ```
 src/
-├── app/                    # Next.js app router pages
-│   ├── (private)/         # Protected routes (dashboard, CRM)
-│   └── (public)/          # Public routes (login, register)
-├── components/            # Reusable components
-│   ├── ui/               # UI components (buttons, inputs, etc.)
-│   └── data-table/       # Data table components
-├── hooks/                # Custom React hooks
-├── lib/                  # Utility functions
-├── stores/               # State management (Zustand)
-├── services/             # API services
-└── styles/               # Global styles and theme presets
+├── app/                    # Next.js App Router pages
+│   ├── (private)/          # Protected routes (home, access-control, messages, notifications, sessions, [identifier])
+│   └── (public)/           # Public routes (login, register, auth/callback, forgot-password, reset-password, verify-email)
+├── components/             # Reusable components
+│   ├── chat/               # Chat workspace, Socket.IO & WebRTC call providers
+│   ├── data-table/         # Data table components
+│   ├── notifications/      # Notification center & push token sync
+│   ├── preferences/        # Theme & layout preference controls
+│   ├── profile/            # Profile dialogs & forms
+│   ├── pwa/                # PWA install prompt & utilities
+│   ├── session-location/   # Browser location sync for sessions
+│   └── ui/                 # shadcn/ui components
+├── hooks/                  # Custom React hooks
+├── i18n/                   # Locale dictionaries (en, vi)
+├── lib/                    # API client, formatting, preferences, PWA, Firebase, storage helpers
+├── providers/              # React Query & i18n providers
+├── scripts/                # Build/code-generation scripts (theme presets)
+├── services/               # API service modules
+├── stores/                 # State management (Zustand)
+├── styles/                 # Global styles and theme presets
+└── types/                  # TypeScript types & API contracts
 ```
 
 ## API errors and formatting

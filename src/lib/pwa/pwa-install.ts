@@ -231,7 +231,6 @@ export {
   isPwaInstalled,
   isMobileBrowser,
   openInstalledApp,
-  hasKnownInstalledPwa,
   hasInstalledRelatedPwa,
   type BeforeInstallPromptEvent,
 };
