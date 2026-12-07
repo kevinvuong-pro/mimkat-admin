@@ -34,9 +34,9 @@ export function NavUser() {
   const { isMobile, setOpenMobile } = useSidebar();
   const currentUser = useCurrentUserStore((s) => s.currentUser);
 
+  const avatarSrc = currentUser?.avatar || DEFAULT_AVATAR_URL;
   const profileIdentifier = currentUser?.username || currentUser?.id;
   const profileHref = profileIdentifier ? `/${profileIdentifier}` : '/home';
-  const avatarSrc = currentUser?.avatar || DEFAULT_AVATAR_URL;
   const userInitials = getUserInitials(currentUser?.fullName, currentUser?.email);
 
   const closeMobileSidebar = () => {

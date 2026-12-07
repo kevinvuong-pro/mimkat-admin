@@ -78,53 +78,53 @@ const greatVibes = Great_Vibes({
 });
 
 const fontRegistry = {
-  inter: {
-    label: 'Inter',
-    font: inter,
-  },
-  roboto: {
-    label: 'Roboto',
-    font: roboto,
-  },
-  poppins: {
-    label: 'Poppins',
-    font: poppins,
-  },
   geist: {
-    label: 'Geist',
     font: geist,
+    label: 'Geist',
   },
-  geistMono: {
-    label: 'Geist Mono',
-    font: geistMono,
-  },
-  jakarta: {
-    label: 'Plus Jakarta Sans',
-    font: jakarta,
+  inter: {
+    font: inter,
+    label: 'Inter',
   },
   nunito: {
-    label: 'Nunito',
     font: nunito,
+    label: 'Nunito',
   },
-  gabriela: {
-    label: 'Gabriela',
-    font: gabriela,
+  roboto: {
+    font: roboto,
+    label: 'Roboto',
+  },
+  poppins: {
+    font: poppins,
+    label: 'Poppins',
   },
   outfit: {
-    label: 'Outfit',
     font: outfit,
+    label: 'Outfit',
   },
   manrope: {
-    label: 'Manrope',
     font: manrope,
+    label: 'Manrope',
   },
   dmSans: {
-    label: 'DM Sans',
     font: dmSans,
+    label: 'DM Sans',
+  },
+  gabriela: {
+    font: gabriela,
+    label: 'Gabriela',
+  },
+  geistMono: {
+    font: geistMono,
+    label: 'Geist Mono',
   },
   greatVibes: {
-    label: 'Great Vibes',
     font: greatVibes,
+    label: 'Great Vibes',
+  },
+  jakarta: {
+    font: jakarta,
+    label: 'Plus Jakarta Sans',
   },
 } as const;
 

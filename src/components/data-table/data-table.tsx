@@ -54,6 +54,7 @@ function renderTableBody<TData, TValue>({
       </TableRow>
     );
   }
+
   if (dndEnabled) {
     return (
       <SortableContext items={dataIds} strategy={verticalListSortingStrategy}>
@@ -63,6 +64,7 @@ function renderTableBody<TData, TValue>({
       </SortableContext>
     );
   }
+
   return table.getRowModel().rows.map((row) => (
     <TableRow key={row.id} data-state={row.getIsSelected() && 'selected'}>
       {row.getVisibleCells().map((cell) => (
@@ -77,8 +79,8 @@ function renderTableBody<TData, TValue>({
 export function DataTable<TData, TValue>({
   table,
   columns,
-  dndEnabled = false,
   onReorder,
+  dndEnabled = false,
 }: DataTableProps<TData, TValue>) {
   const { t } = useI18n();
   const sortableId = React.useId();
@@ -131,11 +133,11 @@ export function DataTable<TData, TValue>({
   if (dndEnabled) {
     return (
       <DndContext
+        id={sortableId}
+        sensors={sensors}
+        onDragEnd={handleDragEnd}
         collisionDetection={closestCenter}
         modifiers={[restrictToVerticalAxis]}
-        onDragEnd={handleDragEnd}
-        sensors={sensors}
-        id={sortableId}
       >
         {tableContent}
       </DndContext>

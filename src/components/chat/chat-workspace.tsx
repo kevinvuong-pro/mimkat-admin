@@ -87,14 +87,15 @@ function addMessage(
 ): boolean {
   if (!queryClient.getQueryData(['chat', 'messages', conversationId])) return false;
   prependChatMessageToCache(queryClient, conversationId, message);
+
   return true;
 }
 
 function ChatMessageComposer({
+  onSend,
   isPending,
   sendLabel,
   placeholder,
-  onSend,
 }: {
   sendLabel: string;
   isPending: boolean;

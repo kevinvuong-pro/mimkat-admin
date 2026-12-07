@@ -95,8 +95,8 @@ const createRoleSchema = (messages: Messages['accessControl']) =>
     description: z.string().max(200, messages.descriptionMax),
   });
 
-type PermissionFormValues = z.infer<ReturnType<typeof createPermissionSchema>>;
 type RoleFormValues = z.infer<ReturnType<typeof createRoleSchema>>;
+type PermissionFormValues = z.infer<ReturnType<typeof createPermissionSchema>>;
 
 export default function AccessControlPage() {
   const { t } = useI18n();
@@ -935,6 +935,7 @@ function PermissionRow({
       description: permission.description ?? '',
     },
   });
+
   const isReservedSystemPermission = permission.resource === '*' && permission.action === '*';
 
   return (

@@ -11,14 +11,14 @@ export function DraggableRow<TData>({ row }: { row: Row<TData> }) {
 
   return (
     <TableRow
-      data-state={row.getIsSelected() && 'selected'}
-      data-dragging={isDragging}
       ref={setNodeRef}
-      className="relative z-0 data-[dragging=true]:z-10 data-[dragging=true]:opacity-80"
+      data-dragging={isDragging}
+      data-state={row.getIsSelected() && 'selected'}
       style={{
-        transform: CSS.Transform.toString(transform),
         transition: transition,
+        transform: CSS.Transform.toString(transform),
       }}
+      className="relative z-0 data-[dragging=true]:z-10 data-[dragging=true]:opacity-80"
     >
       {row.getVisibleCells().map((cell) => (
         <TableCell key={cell.id}>

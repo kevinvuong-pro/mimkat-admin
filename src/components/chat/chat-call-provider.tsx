@@ -132,6 +132,7 @@ const resolveFacingMode = (
   fallback: CameraFacingMode = 'user',
 ): CameraFacingMode => {
   const mode = track?.getSettings?.().facingMode;
+
   return mode === 'environment' || mode === 'user' ? mode : fallback;
 };
 
@@ -158,6 +159,7 @@ const requestCameraStream = async (
         });
       }
     }
+
     return navigator.mediaDevices.getUserMedia({
       audio: false,
       video: { facingMode: targetFacingMode },

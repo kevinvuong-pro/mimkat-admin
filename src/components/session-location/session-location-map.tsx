@@ -55,8 +55,8 @@ export function SessionLocationMap({ session }: { session: Session }) {
       <Button
         type="button"
         variant="link"
-        className="h-auto p-0 text-left"
         onClick={() => setIsOpen(true)}
+        className="h-auto p-0 text-left"
       >
         {location}
       </Button>
@@ -67,11 +67,11 @@ export function SessionLocationMap({ session }: { session: Session }) {
             <DialogDescription>{`${latitude}, ${longitude}`}</DialogDescription>
           </DialogHeader>
           <iframe
-            title={t.sessions.mapTitle.replace('{location}', location)}
             src={embedUrl}
-            className="h-[min(60vh,480px)] w-full rounded-md border"
             loading="lazy"
             referrerPolicy="no-referrer"
+            className="h-[min(60vh,480px)] w-full rounded-md border"
+            title={t.sessions.mapTitle.replace('{location}', location)}
           />
         </DialogContent>
       </Dialog>

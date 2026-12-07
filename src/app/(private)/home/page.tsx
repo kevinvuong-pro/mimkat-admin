@@ -5,9 +5,9 @@ import {
   User,
   Monitor,
   ArrowRight,
+  AlertCircle,
   ShieldCheck,
   CheckCircle2,
-  AlertCircle,
   MessageCircle,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -25,6 +25,7 @@ import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/com
 
 export default function HomePage() {
   const { t } = useI18n();
+
   const currentUser = useCurrentUserStore((state) => state.currentUser);
   const unreadConversationCount = useChatUnreadStore((state) => state.unreadConversationCount);
   const notificationUnreadCount = useChatUnreadStore((state) => state.notificationUnreadCount);
@@ -37,8 +38,8 @@ export default function HomePage() {
 
   const permissions = currentUser?.permissions ?? [];
   const canReadChat = hasPermission(permissions, 'chat', 'read');
-  const canReadNotifications = hasPermission(permissions, 'notifications', 'read');
   const canReadRoles = hasPermission(permissions, 'roles', 'read');
+  const canReadNotifications = hasPermission(permissions, 'notifications', 'read');
 
   const displayName =
     currentUser?.fullName || currentUser?.username || currentUser?.email || 'User';
@@ -61,8 +62,8 @@ export default function HomePage() {
     ...(canReadNotifications
       ? [
           {
-            href: '/notifications',
             icon: Bell,
+            href: '/notifications',
             title: t.sidebar.notifications,
             description: t.home.notificationsDesc,
             badge: notificationUnreadCount > 0 ? notificationUnreadCount : undefined,
@@ -72,22 +73,22 @@ export default function HomePage() {
     ...(canReadRoles
       ? [
           {
-            href: '/access-control',
             icon: ShieldCheck,
+            href: '/access-control',
             title: t.sidebar.accessControl,
             description: t.home.accessControlDesc,
           },
         ]
       : []),
     {
-      href: '/sessions',
       icon: Monitor,
+      href: '/sessions',
       title: t.home.sessions,
       description: t.home.sessionsDesc,
     },
     {
-      href: profileHref,
       icon: User,
+      href: profileHref,
       title: t.home.profile,
       description: t.home.profileDesc,
     },

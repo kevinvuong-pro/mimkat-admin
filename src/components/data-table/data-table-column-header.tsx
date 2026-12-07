@@ -19,10 +19,10 @@ interface DataTableColumnHeaderProps<TData, TValue> extends React.HTMLAttributes
 
 function getSortIcon(sort: 'asc' | 'desc' | false | undefined) {
   switch (sort) {
-    case 'desc':
-      return <ArrowDown />;
     case 'asc':
       return <ArrowUp />;
+    case 'desc':
+      return <ArrowDown />;
     default:
       return <ChevronsUpDown />;
   }

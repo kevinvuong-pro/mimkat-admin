@@ -17,10 +17,10 @@ export default function LoginV1() {
         <div className="flex h-full flex-col items-center justify-center p-12 text-center">
           <div className="space-y-6">
             <Image
-              src="/images/logo.png"
-              alt="Mimkat"
               width={56}
               height={56}
+              alt="Mimkat"
+              src="/images/logo.png"
               className="mx-auto size-14 rounded-xl bg-white/95 p-2 shadow-sm"
             />
             <div className="space-y-2">
@@ -35,10 +35,10 @@ export default function LoginV1() {
         <div className="w-full max-w-md space-y-8 py-12 lg:py-20">
           <div className="space-y-2 text-center">
             <Image
-              src="/images/logo.png"
-              alt="Mimkat"
               width={44}
               height={44}
+              alt="Mimkat"
+              src="/images/logo.png"
               className="mx-auto mb-3 size-11 rounded-lg object-contain lg:hidden"
             />
             <h1 className="text-2xl font-semibold tracking-tight">{t.login.pageTitle}</h1>
