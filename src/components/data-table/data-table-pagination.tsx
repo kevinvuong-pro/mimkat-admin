@@ -18,8 +18,9 @@ interface DataTablePaginationProps<TData> {
 
 export function DataTablePagination<TData>({ table }: DataTablePaginationProps<TData>) {
   const { t } = useI18n();
-  const selectedCount = table.getFilteredSelectedRowModel().rows.length;
+
   const totalCount = table.getFilteredRowModel().rows.length;
+  const selectedCount = table.getFilteredSelectedRowModel().rows.length;
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-4 px-0 sm:px-4">

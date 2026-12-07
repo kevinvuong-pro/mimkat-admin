@@ -33,6 +33,7 @@ export function NavUser() {
   const currentUser = useCurrentUserStore((s) => s.currentUser);
   const profileIdentifier = currentUser?.username || currentUser?.id;
   const profileHref = profileIdentifier ? `/${profileIdentifier}` : '/home';
+
   const closeMobileSidebar = () => {
     if (isMobile) setOpenMobile(false);
   };

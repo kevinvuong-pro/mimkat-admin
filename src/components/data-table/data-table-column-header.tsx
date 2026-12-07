@@ -13,8 +13,8 @@ import { Button } from '@/components/ui/button';
 import { useI18n } from '@/providers/i18n-provider';
 
 interface DataTableColumnHeaderProps<TData, TValue> extends React.HTMLAttributes<HTMLDivElement> {
-  column: Column<TData, TValue>;
   title: string;
+  column: Column<TData, TValue>;
 }
 
 function getSortIcon(sort: 'asc' | 'desc' | false | undefined) {

@@ -34,6 +34,7 @@ const hasChatSocketPermission = (permissions: string[]) =>
 function useChatSocketConnection(): ChatSocketState {
   const queryClient = useQueryClient();
   const currentUser = useCurrentUserStore((state) => state.currentUser);
+
   const currentUserId = currentUser?.id;
   const permissions = currentUser?.permissions ?? [];
   const canConnectChatSocket = Boolean(currentUserId) && hasChatSocketPermission(permissions);

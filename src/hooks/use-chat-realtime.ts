@@ -25,6 +25,7 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
   const { socket } = useChatSocket();
   const queryClient = useQueryClient();
   const currentUser = useCurrentUserStore((state) => state.currentUser);
+
   const currentUserId = currentUser?.id;
 
   const setNotificationUnreadCount = useChatUnreadStore(

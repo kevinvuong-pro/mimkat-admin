@@ -41,8 +41,9 @@ const EMPTY_SESSIONS: Session[] = [];
 
 export default function SessionsPage() {
   const router = useRouter();
-  const queryClient = useQueryClient();
   const { t, locale } = useI18n();
+  const queryClient = useQueryClient();
+
   const [isLogoutAllOpen, setIsLogoutAllOpen] = useState(false);
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
@@ -50,8 +51,8 @@ export default function SessionsPage() {
   });
 
   const { data: sessionsData, isLoading } = useQuery({
-    queryFn: () => getSessions({ page: pagination.pageIndex + 1, limit: pagination.pageSize }),
     queryKey: ['sessions', pagination.pageIndex, pagination.pageSize],
+    queryFn: () => getSessions({ page: pagination.pageIndex + 1, limit: pagination.pageSize }),
   });
 
   useEffect(() => {

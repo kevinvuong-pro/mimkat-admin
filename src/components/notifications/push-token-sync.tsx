@@ -9,6 +9,7 @@ import { isPushConfigured, getExistingPushToken } from '@/lib/notifications/fire
 
 export function PushTokenSync() {
   const currentUser = useCurrentUserStore((state) => state.currentUser);
+
   const userId = currentUser?.id;
   const permissions = currentUser?.permissions ?? [];
   const canManageDevices = hasPermission(permissions, 'notifications', 'manage_devices');

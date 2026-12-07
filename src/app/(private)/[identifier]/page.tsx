@@ -56,10 +56,10 @@ function formatMemberSince(date: string | undefined, locale: string) {
 function createPasswordSchema(
   hasPassword: boolean,
   messages: {
-    minLength: string;
     pattern: string;
-    confirmRequired: string;
     mismatch: string;
+    minLength: string;
+    confirmRequired: string;
     currentRequired: string;
   },
 ) {
