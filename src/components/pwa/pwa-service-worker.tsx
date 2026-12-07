@@ -30,6 +30,12 @@ export function PwaServiceWorker() {
     const handleMessage = (
       event: MessageEvent<{ type?: string; title?: string; body?: string; url?: string }>,
     ) => {
+      if (event.data?.type === 'MIMKAT_NOTIFICATION_CLICK') {
+        if (!getAccessToken()) return;
+        const safePath = resolveSameOriginPath(event.data.url);
+        if (safePath) router.push(safePath);
+        return;
+      }
       if (event.data?.type !== 'MIMKAT_PUSH_NOTIFICATION') return;
       if (!getAccessToken()) return;
       const safePath = resolveSameOriginPath(event.data.url);

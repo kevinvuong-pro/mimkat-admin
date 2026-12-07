@@ -352,7 +352,12 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       if (document.visibilityState === 'visible') syncPendingCall();
     };
     const onServiceWorkerMessage = (event: MessageEvent<{ type?: string }>) => {
-      if (event.data?.type === 'MIMKAT_INCOMING_CALL_PUSH') syncPendingCall();
+      if (
+        event.data?.type === 'MIMKAT_INCOMING_CALL_PUSH' ||
+        event.data?.type === 'MIMKAT_NOTIFICATION_CLICK'
+      ) {
+        syncPendingCall();
+      }
     };
 
     socket.on('call:signal', onSignal);

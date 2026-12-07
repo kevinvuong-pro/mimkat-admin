@@ -96,9 +96,15 @@ self.addEventListener('notificationclick', (event) => {
         (candidate) => new URL(candidate.url).origin === self.location.origin,
       );
       if (client) {
+        const relativePath = `${targetUrl.pathname}${targetUrl.search}${targetUrl.hash}`;
         return client
-          .navigate(targetUrl.href)
-          .then((windowClient) => windowClient?.focus())
+          .focus()
+          .then((focusedClient) => {
+            (focusedClient || client).postMessage({
+              type: 'MIMKAT_NOTIFICATION_CLICK',
+              url: relativePath,
+            });
+          })
           .catch(() => self.clients.openWindow(targetUrl.href));
       }
       return self.clients.openWindow(targetUrl.href);
