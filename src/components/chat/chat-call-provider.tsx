@@ -9,16 +9,7 @@ import {
   useCallback,
   createContext,
 } from 'react';
-import {
-  Mic,
-  Video,
-  MicOff,
-  Volume2,
-  VolumeX,
-  PhoneOff,
-  LoaderCircle,
-  SwitchCamera,
-} from 'lucide-react';
+import { Video, PhoneOff, LoaderCircle, SwitchCamera } from 'lucide-react';
 
 import {
   Dialog,
@@ -136,12 +127,10 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
 
   const [callError, setCallError] = useState('');
   const [callBusy, setCallBusy] = useState(false);
-  const [micMuted, setMicMuted] = useState(false);
   const [callActive, setCallActive] = useState(false);
   const [callPeerLabel, setCallPeerLabel] = useState('');
   const [callDialogOpen, setCallDialogOpen] = useState(false);
   const [switchingCamera, setSwitchingCamera] = useState(false);
-  const [remoteAudioMuted, setRemoteAudioMuted] = useState(false);
   const [hasMultipleCameras, setHasMultipleCameras] = useState(false);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
@@ -169,8 +158,6 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       setRemoteStream(null);
       setCallActive(false);
       setCallBusy(false);
-      setMicMuted(false);
-      setRemoteAudioMuted(false);
       setHasMultipleCameras(false);
       setSwitchingCamera(false);
       setCameraFacingMode('user');
@@ -316,16 +303,8 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
     if (localVideoRef.current) localVideoRef.current.srcObject = localStream;
   }, [callActive, callBusy, callDialogOpen, incomingOffer, localStream]);
   useEffect(() => {
-    localStream?.getAudioTracks().forEach((track) => {
-      track.enabled = !micMuted;
-    });
-  }, [localStream, micMuted]);
-  useEffect(() => {
-    if (remoteVideoRef.current) {
-      remoteVideoRef.current.srcObject = remoteStream;
-      remoteVideoRef.current.muted = remoteAudioMuted;
-    }
-  }, [callActive, callBusy, callDialogOpen, incomingOffer, remoteAudioMuted, remoteStream]);
+    if (remoteVideoRef.current) remoteVideoRef.current.srcObject = remoteStream;
+  }, [callActive, callBusy, callDialogOpen, incomingOffer, remoteStream]);
   useEffect(
     () => () => {
       callAttemptRef.current += 1;
@@ -503,26 +482,6 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
     }
   }, [callBusy, cameraFacingMode, switchingCamera, text.callError]);
 
-  const toggleMic = useCallback(() => {
-    setMicMuted((current) => {
-      const next = !current;
-      localStreamRef.current?.getAudioTracks().forEach((track) => {
-        track.enabled = !next;
-      });
-      return next;
-    });
-  }, []);
-
-  const toggleRemoteAudio = useCallback(() => {
-    setRemoteAudioMuted((current) => {
-      const next = !current;
-      if (remoteVideoRef.current) {
-        remoteVideoRef.current.muted = next;
-      }
-      return next;
-    });
-  }, []);
-
   const isIncomingWaiting = Boolean(incomingOffer && !callBusy && !callActive && !localStream);
   const showCallVideos = Boolean(callActive || localStream || callBusy);
   const canSwitchCamera = Boolean(localStream && !callBusy && hasMultipleCameras);
@@ -582,7 +541,6 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
                       ref={remoteVideoRef}
                       autoPlay
                       playsInline
-                      muted={remoteAudioMuted}
                       className="bg-muted aspect-video w-full rounded-md object-cover"
                     />
                   </div>
@@ -605,27 +563,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
                 </p>
               )}
               {showCallVideos && (
-                <DialogFooter className="flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant={micMuted ? 'secondary' : 'outline'}
-                    aria-pressed={micMuted}
-                    disabled={!localStream || callBusy}
-                    onClick={toggleMic}
-                  >
-                    {micMuted ? <MicOff /> : <Mic />}
-                    {micMuted ? text.unmuteMic : text.muteMic}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={remoteAudioMuted ? 'secondary' : 'outline'}
-                    aria-pressed={remoteAudioMuted}
-                    disabled={callBusy}
-                    onClick={toggleRemoteAudio}
-                  >
-                    {remoteAudioMuted ? <VolumeX /> : <Volume2 />}
-                    {remoteAudioMuted ? text.unmuteSpeaker : text.muteSpeaker}
-                  </Button>
+                <DialogFooter className="gap-2">
                   {canSwitchCamera && (
                     <Button
                       type="button"
