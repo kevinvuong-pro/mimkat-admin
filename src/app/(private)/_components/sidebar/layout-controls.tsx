@@ -101,18 +101,19 @@ export function LayoutControls() {
   };
 
   const handleRestore = () => {
-    onThemePresetChange(PREFERENCE_DEFAULTS.theme_preset);
+    onFontChange(PREFERENCE_DEFAULTS.font);
     onThemeModeChange(PREFERENCE_DEFAULTS.theme_mode);
-    onContentLayoutChange(PREFERENCE_DEFAULTS.content_layout);
     onNavbarStyleChange(PREFERENCE_DEFAULTS.navbar_style);
+    onThemePresetChange(PREFERENCE_DEFAULTS.theme_preset);
+    onContentLayoutChange(PREFERENCE_DEFAULTS.content_layout);
     onSidebarStyleChange(PREFERENCE_DEFAULTS.sidebar_variant);
     onSidebarCollapseModeChange(PREFERENCE_DEFAULTS.sidebar_collapsible);
-    onFontChange(PREFERENCE_DEFAULTS.font);
     try {
       localStorage.removeItem('locale');
     } catch {
       // Ignore storage access errors
     }
+
     setLocale(getInitialLocale());
   };
 

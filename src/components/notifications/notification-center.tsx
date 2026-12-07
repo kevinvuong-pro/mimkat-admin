@@ -48,6 +48,7 @@ export function NotificationCenter() {
   const [title, setTitle] = useState('');
   const [search, setSearch] = useState('');
   const [type, setType] = useState('announcement');
+  const [sendToAll, setSendToAll] = useState(false);
   const [pushEnabled, setPushEnabled] = useState(false);
   const [isPushUpdating, setIsPushUpdating] = useState(false);
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
@@ -101,6 +102,7 @@ export function NotificationCenter() {
     onError: (error) => toast.error(error.message),
     onSuccess: async (result) => {
       toast.success(t.notifications.savedForUsers.replace('{count}', String(result.created)));
+      setSendToAll(false);
       setSelectedUserIds([]);
       setTitle('');
       setBody('');
@@ -198,11 +200,13 @@ export function NotificationCenter() {
 
   const submitNotification = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!sendToAll && selectedUserIds.length === 0) return;
     sendMutation.mutate({
       body: body.trim(),
       type: type.trim(),
       title: title.trim(),
-      userIds: selectedUserIds,
+      sendToAll,
+      userIds: sendToAll ? [] : selectedUserIds,
       ...(url.trim() && { url: url.trim() }),
     });
   };
@@ -271,69 +275,85 @@ export function NotificationCenter() {
             ) : (
               <form className="space-y-4" onSubmit={submitNotification}>
                 <div className="space-y-2">
-                  <label htmlFor="notification-recipient-search" className="text-sm font-medium">
-                    {t.notifications.recipients}
-                  </label>
-                  <Input
-                    id="notification-recipient-search"
-                    value={search}
-                    onChange={(event) => setSearch(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key !== 'Enter') return;
-                      event.preventDefault();
-                      searchRecipients(search.trim());
-                    }}
-                    placeholder={t.notifications.searchPlaceholder}
-                  />
-                  {recipientsSearchMutation.isPending && (
-                    <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2">
-                      <p className="text-muted-foreground p-2 text-sm">
-                        {t.notifications.loadingUsers}
-                      </p>
-                    </div>
-                  )}
-                  {recipientsSearchMutation.isError && (
-                    <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2">
-                      <p role="alert" className="text-destructive p-2 text-sm">
-                        {recipientsSearchMutation.error.message}
-                      </p>
-                    </div>
-                  )}
-                  {recipientItems &&
-                    (recipientItems.length === 0 ? (
-                      <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2">
-                        <p className="text-muted-foreground p-2 text-sm">
-                          {t.notifications.noMatchingUsers}
-                        </p>
-                      </div>
-                    ) : (
-                      <>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label htmlFor="notification-recipient-search" className="text-sm font-medium">
+                      {t.notifications.recipients}
+                    </label>
+                    <label className="flex cursor-pointer items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={sendToAll}
+                        onChange={(event) => setSendToAll(event.target.checked)}
+                      />
+                      <span>{t.notifications.sendToAllLabel}</span>
+                    </label>
+                  </div>
+                  {!sendToAll && (
+                    <>
+                      <Input
+                        id="notification-recipient-search"
+                        value={search}
+                        onChange={(event) => setSearch(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key !== 'Enter') return;
+                          event.preventDefault();
+                          searchRecipients(search.trim());
+                        }}
+                        placeholder={t.notifications.searchPlaceholder}
+                      />
+                      {recipientsSearchMutation.isPending && (
                         <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2">
-                          {recipientItems.map((user) => (
-                            <label
-                              key={user.id}
-                              className="hover:bg-muted flex items-center gap-2 rounded p-2 text-sm"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={selectedUserIds.includes(user.id)}
-                                onChange={() => toggleRecipient(user.id)}
-                              />
-                              <span>{user.fullName || user.username || user.email}</span>
-                              <span className="text-muted-foreground ml-auto">{user.email}</span>
-                            </label>
-                          ))}
+                          <p className="text-muted-foreground p-2 text-sm">
+                            {t.notifications.loadingUsers}
+                          </p>
                         </div>
-                        <p className="text-muted-foreground text-xs">
-                          {selectedUserIds.length
-                            ? t.notifications.selectedSummary.replace(
-                                '{count}',
-                                String(selectedUserIds.length),
-                              )
-                            : t.notifications.allUsersHint}
-                        </p>
-                      </>
-                    ))}
+                      )}
+                      {recipientsSearchMutation.isError && (
+                        <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2">
+                          <p role="alert" className="text-destructive p-2 text-sm">
+                            {recipientsSearchMutation.error.message}
+                          </p>
+                        </div>
+                      )}
+                      {recipientItems &&
+                        (recipientItems.length === 0 ? (
+                          <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2">
+                            <p className="text-muted-foreground p-2 text-sm">
+                              {t.notifications.noMatchingUsers}
+                            </p>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2">
+                              {recipientItems.map((user) => (
+                                <label
+                                  key={user.id}
+                                  className="hover:bg-muted flex items-center gap-2 rounded p-2 text-sm"
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={selectedUserIds.includes(user.id)}
+                                    onChange={() => toggleRecipient(user.id)}
+                                  />
+                                  <span>{user.fullName || user.username || user.email}</span>
+                                  <span className="text-muted-foreground ml-auto">
+                                    {user.email}
+                                  </span>
+                                </label>
+                              ))}
+                            </div>
+                            <p className="text-muted-foreground text-xs">
+                              {selectedUserIds.length
+                                ? t.notifications.selectedSummary.replace(
+                                    '{count}',
+                                    String(selectedUserIds.length),
+                                  )
+                                : null}
+                            </p>
+                          </>
+                        ))}
+                    </>
+                  )}
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="space-y-2 text-sm font-medium">
@@ -378,15 +398,23 @@ export function NotificationCenter() {
                 </label>
                 <Button
                   type="submit"
-                  disabled={sendMutation.isPending || !title.trim() || !type.trim() || !body.trim()}
+                  disabled={
+                    sendMutation.isPending ||
+                    !title.trim() ||
+                    !type.trim() ||
+                    !body.trim() ||
+                    (!sendToAll && selectedUserIds.length === 0)
+                  }
                 >
                   {sendMutation.isPending && <Loader2 className="animate-spin" />}
-                  {selectedUserIds.length
-                    ? t.notifications.sendToSelected.replace(
-                        '{count}',
-                        String(selectedUserIds.length),
-                      )
-                    : t.notifications.sendToAll}
+                  {sendToAll
+                    ? t.notifications.sendToAll
+                    : selectedUserIds.length
+                      ? t.notifications.sendToSelected.replace(
+                          '{count}',
+                          String(selectedUserIds.length),
+                        )
+                      : t.notifications.sendNotification}
                 </Button>
               </form>
             )}

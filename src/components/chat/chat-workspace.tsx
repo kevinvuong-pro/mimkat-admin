@@ -180,21 +180,31 @@ export function ChatWorkspace({
   const [activeDialog, setActiveDialog] = useState<
     'create-group' | 'find-conversations' | 'members' | null
   >(null);
-  const [deleteGroupDialogOpen, setDeleteGroupDialogOpen] = useState(false);
   const [groupTitleDraft, setGroupTitleDraft] = useState('');
   const [submittedSearch, setSubmittedSearch] = useState('');
   const [visibleMemberCount, setVisibleMemberCount] = useState(PAGE_SIZE);
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
-  const [hasSubmittedContactSearch, setHasSubmittedContactSearch] = useState(false);
+  const [deleteGroupDialogOpen, setDeleteGroupDialogOpen] = useState(false);
+  const [prevInitialId, setPrevInitialId] = useState(initialConversationId);
   const [selection, setSelection] = useState<{
     hasUserSelection: boolean;
-    sourceInitialId: string | undefined;
     conversation: ChatConversation | null;
   }>({
     conversation: null,
     hasUserSelection: false,
-    sourceInitialId: initialConversationId,
   });
+  const [hasSubmittedContactSearch, setHasSubmittedContactSearch] = useState(false);
+
+  if (prevInitialId !== initialConversationId) {
+    setPrevInitialId(initialConversationId);
+    if (selection.hasUserSelection) {
+      setSelection((current) => ({
+        conversation:
+          current.conversation?.id === initialConversationId ? current.conversation : null,
+        hasUserSelection: false,
+      }));
+    }
+  }
 
   const syncConversationUrl = useCallback(
     (conversationId: string | null) => {
@@ -220,11 +230,10 @@ export function ChatWorkspace({
       setSelection({
         conversation,
         hasUserSelection: true,
-        sourceInitialId: initialConversationId,
       });
       syncConversationUrl(conversation?.id ?? null);
     },
-    [initialConversationId, syncConversationUrl],
+    [syncConversationUrl],
   );
 
   const text = t.chat;
@@ -305,9 +314,7 @@ export function ChatWorkspace({
     [groupConversationsQuery.data],
   );
   const contacts = contactsQuery.data?.pages.flatMap((page) => page.items) ?? [];
-  const isUserSelectionActive =
-    selection.hasUserSelection && selection.sourceInitialId === initialConversationId;
-  const targetConversationId = isUserSelectionActive
+  const targetConversationId = selection.hasUserSelection
     ? selection.conversation?.id
     : initialConversationId;
   const fallbackConversation =

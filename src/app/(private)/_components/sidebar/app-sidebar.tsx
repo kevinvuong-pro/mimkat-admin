@@ -66,8 +66,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   ? [
                       {
                         url: '/messages',
-                        title: t.sidebar.messages,
                         icon: MessageCircle,
+                        title: t.sidebar.messages,
                         badge:
                           unreadConversationCount > 0 ? (
                             <Badge variant="destructive">{unreadConversationCount}</Badge>

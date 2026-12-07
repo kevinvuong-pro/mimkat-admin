@@ -153,11 +153,12 @@ export default function AccessControlPage() {
   const roles = rolesQuery.data?.pages.flatMap(({ items }) => items) ?? [];
   const users = usersQuery.data?.pages.flatMap(({ items }) => items) ?? [];
   const catalog = permissionsQuery.data?.pages.flatMap(({ items }) => items) ?? [];
+
+  const canViewAssignments = canAssignRoles && canReadUsers;
   const roleTotal = rolesQuery.data?.pages[0]?.meta.total ?? 0;
   const userTotal = usersQuery.data?.pages[0]?.meta.total ?? 0;
-  const permissionTotal = permissionsQuery.data?.pages[0]?.meta.total ?? 0;
-  const canViewAssignments = canAssignRoles && canReadUsers;
   const selectedRole = roles.find((role) => role.id === selectedRoleId);
+  const permissionTotal = permissionsQuery.data?.pages[0]?.meta.total ?? 0;
 
   const invalidateRbac = async () => {
     await Promise.all([
@@ -252,7 +253,11 @@ export default function AccessControlPage() {
     (canReadPermissions && permissionsQuery.isLoading) ||
     (canViewAssignments && usersQuery.isLoading)
   ) {
-    return <p className="text-muted-foreground">{t.accessControl.loading}</p>;
+    return (
+      <div className="flex h-full min-h-[calc(100dvh-8rem)] items-center justify-center">
+        <p className="text-muted-foreground">{t.accessControl.loading}</p>
+      </div>
+    );
   }
 
   if (rolesQuery.error || (permissionsQuery.error && canReadPermissions)) {
@@ -603,17 +608,17 @@ export default function AccessControlPage() {
 
 function formatRoleName(name: string, messages: Messages['accessControl']) {
   const builtInNames: Record<string, string> = {
-    'system-admin': messages.roleSystemAdmin,
-    admin: messages.roleAdmin,
     user: messages.roleUser,
+    admin: messages.roleAdmin,
+    'system-admin': messages.roleSystemAdmin,
   };
   return builtInNames[name] ?? name;
 }
 
 function LoadMoreTrigger({
+  onLoadMore,
   hasNextPage,
   isFetchingNextPage,
-  onLoadMore,
 }: {
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
@@ -689,39 +694,38 @@ function SummaryCard({
 
 function PermissionsPanel({
   catalog,
-  canManage,
+  onCreate,
+  onDelete,
+  onUpdate,
   isSaving,
+  canManage,
+  onLoadMore,
   isDeleting,
   hasNextPage,
   isFetchingNextPage,
-  onLoadMore,
-  onCreate,
-  onUpdate,
-  onDelete,
 }: {
-  catalog: RbacPermission[];
-  canManage: boolean;
   isSaving: boolean;
+  canManage: boolean;
   isDeleting: boolean;
   hasNextPage: boolean;
-  isFetchingNextPage: boolean;
   onLoadMore: () => void;
+  catalog: RbacPermission[];
+  isFetchingNextPage: boolean;
+  onDelete: (permission: {
+    id: string;
+    action: string;
+    resource: string;
+    description: string | null;
+  }) => void;
   onCreate: (permission: PermissionFormValues, onSuccess: () => void) => void;
   onUpdate: (
     permission: { id: string; resource: string; action: string; description: string | null },
     values: PermissionFormValues,
   ) => void;
-  onDelete: (permission: {
-    id: string;
-    resource: string;
-    action: string;
-    description: string | null;
-  }) => void;
 }) {
   const { t } = useI18n();
-  const permissionSchema = createPermissionSchema(t.accessControl);
   const createForm = useForm<PermissionFormValues>({
-    resolver: zodResolver(permissionSchema),
+    resolver: zodResolver(createPermissionSchema(t.accessControl)),
     defaultValues: { resource: '', action: '', description: '' },
   });
   const groupedPermissions = catalog.reduce<Record<string, typeof catalog>>(
@@ -1031,40 +1035,40 @@ function PermissionRow({
 
 function RoleEditor({
   role,
+  onSave,
   catalog,
   canSave,
   mayEdit,
-  canDelete,
+  onDelete,
   isSaving,
+  canDelete,
+  onLoadMore,
   isDeleting,
   hasNextPage,
   isFetchingNextPage,
-  onLoadMore,
-  onSave,
-  onDelete,
 }: {
-  role: RbacRole | null;
-  catalog: RbacPermission[];
   canSave: boolean;
   mayEdit: boolean;
-  canDelete: boolean;
   isSaving: boolean;
+  canDelete: boolean;
   isDeleting: boolean;
   hasNextPage: boolean;
-  isFetchingNextPage: boolean;
-  onLoadMore: () => void;
-  onSave: (data: { name: string; description: string; permissionIds: string[] }) => void;
   onDelete: () => void;
+  role: RbacRole | null;
+  onLoadMore: () => void;
+  catalog: RbacPermission[];
+  isFetchingNextPage: boolean;
+  onSave: (data: { name: string; description: string; permissionIds: string[] }) => void;
 }) {
   const { t } = useI18n();
-  const roleSchema = createRoleSchema(t.accessControl);
   const form = useForm<RoleFormValues>({
-    resolver: zodResolver(roleSchema),
+    resolver: zodResolver(createRoleSchema(t.accessControl)),
     defaultValues: {
       name: role?.name ?? '',
       description: role?.description ?? '',
     },
   });
+
   const [permissionIds, setPermissionIds] = useState(
     role?.permissions.map(({ permission }) => permission.id) ?? [],
   );
@@ -1270,18 +1274,20 @@ function RoleEditor({
 function UserRoleAssignment({
   user,
   roles,
-  hideSystemAdminRole,
-  isSaving,
   onSave,
+  isSaving,
+  hideSystemAdminRole,
 }: {
   user: RbacUser;
+  isSaving: boolean;
   roles: RbacRole[];
   hideSystemAdminRole: boolean;
-  isSaving: boolean;
   onSave: (roleIds: string[]) => void;
 }) {
   const { t } = useI18n();
+
   const [roleIds, setRoleIds] = useState(user.roles.map(({ role }) => role.id));
+
   const isProtectedSystemAdmin =
     hideSystemAdminRole && user.roles.some(({ role }) => role.name === 'system-admin');
   const availableRoles = roles.filter(

@@ -728,9 +728,12 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   const isIncomingWaiting = Boolean(incomingOffer && !callBusy && !callActive && !localStream);
   const showCallVideos = Boolean(callActive || localStream || callBusy);
   const canSwitchCamera = Boolean(localStream && !callBusy && hasMultipleCameras);
-  const hasLiveLocalAudio =
-    !localStream || localStream.getAudioTracks().some((track) => track.readyState === 'live');
-  const showAudioControls = hasLiveLocalAudio && !audioTrackEnded;
+  const hasLiveLocalAudio = Boolean(
+    localStream?.getAudioTracks().some((track) => track.readyState === 'live'),
+  );
+  const showAudioControls = Boolean(
+    localStream && !callBusy && hasLiveLocalAudio && !audioTrackEnded,
+  );
   const peerDisplayName = callPeerLabel || text.otherParticipant;
   const contextValue = useMemo<ChatCallContextValue>(
     () => ({ callActive, callConversationId, startCall }),
@@ -819,7 +822,6 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
                         type="button"
                         variant={micMuted ? 'secondary' : 'outline'}
                         aria-pressed={micMuted}
-                        disabled={!localStream || callBusy}
                         onClick={toggleMic}
                       >
                         {micMuted ? <MicOff /> : <Mic />}
@@ -829,7 +831,6 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
                         type="button"
                         variant={remoteAudioMuted ? 'secondary' : 'outline'}
                         aria-pressed={remoteAudioMuted}
-                        disabled={callBusy}
                         onClick={toggleRemoteAudio}
                       >
                         {remoteAudioMuted ? <VolumeX /> : <Volume2 />}

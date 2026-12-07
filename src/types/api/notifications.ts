@@ -37,6 +37,7 @@ interface CreateNotificationRequest {
   url?: string;
   title: string;
   userIds: string[];
+  sendToAll?: boolean;
   metadata?: Record<string, unknown>;
 }
 

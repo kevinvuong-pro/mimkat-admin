@@ -101,8 +101,7 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
       const senderName = message.sender?.fullName || message.sender?.username || 'Người dùng';
       const isCurrentTabFocused = document.hasFocus();
       const isOwnMessage = message.senderId === (currentUserId ?? '');
-      const isViewingConversation =
-        !isHidden && isCurrentTabFocused && activeConversationIdRef.current === conversationId;
+      const isViewingConversation = activeConversationIdRef.current === conversationId;
 
       if (!isOwnMessage && !isViewingConversation) {
         toast(`${senderName}: ${message.content}`, {

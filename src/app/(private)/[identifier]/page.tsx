@@ -83,13 +83,13 @@ function createPasswordSchema(
 }
 
 export default function ProfilePage() {
-  const { t, locale } = useI18n();
   const router = useRouter();
+  const { t, locale } = useI18n();
   const queryClient = useQueryClient();
-  const currentUser = useCurrentUserStore((state) => state.currentUser);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const { identifier } = useParams<{ identifier: string }>();
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const currentUser = useCurrentUserStore((state) => state.currentUser);
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
 
   const accessLabel = hasPermission(currentUser?.permissions ?? [], '*', '*')
@@ -101,9 +101,9 @@ export default function ProfilePage() {
   const isOwnProfile = currentUser?.id === identifier || identifier === currentUser?.username;
 
   const {
-    data: publicProfile,
     error,
     isLoading,
+    data: publicProfile,
   } = useQuery({
     enabled: Boolean(currentUser && !isOwnProfile),
     queryKey: ['getProfileByIdentifier', identifier],
@@ -112,27 +112,27 @@ export default function ProfilePage() {
 
   const { mutate: saveAvatar, isPending: isUploadingAvatar } = useMutation({
     mutationFn: (file: File) => uploadAvatar({ file }),
+    onError: (uploadError) => toast.error(uploadError.message),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['getMe'] });
       toast.success(t.profile.avatarUpdated);
     },
-    onError: (uploadError) => toast.error(uploadError.message),
   });
 
   const passwordForm = useForm<z.infer<ReturnType<typeof createPasswordSchema>>>({
     resolver: zodResolver(
       createPasswordSchema(currentUser?.hasPassword ?? false, {
-        minLength: t.profile.passwordMinLength,
         pattern: t.profile.passwordPattern,
-        confirmRequired: t.profile.confirmPasswordRequired,
+        minLength: t.profile.passwordMinLength,
         mismatch: t.profile.passwordsDoNotMatch,
+        confirmRequired: t.profile.confirmPasswordRequired,
         currentRequired: t.profile.currentPasswordRequired,
       }),
     ),
     defaultValues: {
-      currentPassword: '',
       newPassword: '',
       confirmPassword: '',
+      currentPassword: '',
     },
   });
 
@@ -289,18 +289,15 @@ export default function ProfilePage() {
               )}
             </div>
 
-            <div className="divide-y">
-              {isOwnProfile ? (
-                <>
-                  <InfoRow label={t.profile.fullName} value={currentUser?.fullName || '—'} />
-                  <InfoRow label={t.profile.email} value={currentUser?.email || '—'} />
-                  <InfoRow label={t.profile.role} value={accessLabel} />
-                  <InfoRow label={t.profile.phoneNumber} value={currentUser?.phoneNumber || '—'} />
-                </>
-              ) : (
+            {isOwnProfile && (
+              <div className="divide-y">
+                <InfoRow label={t.profile.fullName} value={currentUser?.fullName || '—'} />
+                <InfoRow label={t.profile.email} value={currentUser?.email || '—'} />
+                <InfoRow label={t.profile.role} value={accessLabel} />
+                <InfoRow label={t.profile.phoneNumber} value={currentUser?.phoneNumber || '—'} />
                 <InfoRow label={t.profile.username} value={displayUser.username || '—'} />
-              )}
-            </div>
+              </div>
+            )}
           </CardContent>
         </Card>
 

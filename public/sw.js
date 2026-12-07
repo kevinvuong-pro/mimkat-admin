@@ -28,14 +28,15 @@ self.addEventListener('push', (event) => {
 
   let payload;
   const rawData = event.data.text();
+
   try {
     payload = JSON.parse(rawData);
   } catch {
     payload = { notification: { body: rawData } };
   }
 
-  const notification = payload.notification || {};
   const data = payload.data || {};
+  const notification = payload.notification || {};
   const isIncomingCall = data.type === 'chat_call';
   const title = notification.title || data.title || 'Mimkat Admin';
   const options = {
@@ -49,10 +50,10 @@ self.addEventListener('push', (event) => {
     },
     ...(isIncomingCall
       ? {
-          tag: data.conversationId ? `chat-call-${data.conversationId}` : 'chat-call',
           renotify: true,
           requireInteraction: true,
           vibrate: [200, 100, 200, 100, 200],
+          tag: data.conversationId ? `chat-call-${data.conversationId}` : 'chat-call',
         }
       : {}),
   };
@@ -61,20 +62,23 @@ self.addEventListener('push', (event) => {
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       const visibleClients = clients.filter((client) => client.visibilityState === 'visible');
       const targetClient = visibleClients.find((client) => client.focused) || visibleClients[0];
+
       if (targetClient) {
         if (isIncomingCall) {
           targetClient.postMessage({
             type: 'MIMKAT_INCOMING_CALL_PUSH',
             conversationId: data.conversationId || null,
           });
+
           return undefined;
         }
         targetClient.postMessage({
-          type: 'MIMKAT_PUSH_NOTIFICATION',
           title,
           body: options.body,
           url: options.data.url,
+          type: 'MIMKAT_PUSH_NOTIFICATION',
         });
+
         return undefined;
       }
       return self.registration.showNotification(title, options);
@@ -95,12 +99,14 @@ self.addEventListener('notificationclick', (event) => {
       const client = clients.find(
         (candidate) => new URL(candidate.url).origin === self.location.origin,
       );
+
       if (client) {
         return client
           .navigate(targetUrl.href)
           .then((windowClient) => windowClient?.focus())
           .catch(() => self.clients.openWindow(targetUrl.href));
       }
+
       return self.clients.openWindow(targetUrl.href);
     }),
   );
