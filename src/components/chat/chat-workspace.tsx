@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from 'sonner';
+import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
 import { useRef, useMemo, useState, useEffect, useCallback, type FormEvent } from 'react';
@@ -158,6 +159,9 @@ export function ChatWorkspace({
   initialConversationId,
 }: ChatWorkspaceProps) {
   const { t } = useI18n();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { socket, connected, connectionFailed } = useChatSocket();
   const { callActive, callConversationId, startCall } = useChatCall();
 
@@ -167,6 +171,8 @@ export function ChatWorkspace({
   const contactsRef = useRef<HTMLDivElement>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
   const markingReadIdsRef = useRef<Set<string>>(new Set());
+  const scrolledConversationIdRef = useRef<string | null>(null);
+  const prependScrollAnchorRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null);
 
   const [notice, setNotice] = useState('');
   const [search, setSearch] = useState('');
@@ -190,6 +196,25 @@ export function ChatWorkspace({
     sourceInitialId: initialConversationId,
   });
 
+  const syncConversationUrl = useCallback(
+    (conversationId: string | null) => {
+      const params = new URLSearchParams(searchParams.toString());
+      if (conversationId) {
+        params.set('conversation', conversationId);
+      } else {
+        params.delete('conversation');
+      }
+      const nextQuery = params.toString();
+      const nextUrl = nextQuery ? `${pathname}?${nextQuery}` : pathname;
+      const currentQuery = searchParams.toString();
+      const currentUrl = currentQuery ? `${pathname}?${currentQuery}` : pathname;
+      if (nextUrl !== currentUrl) {
+        router.replace(nextUrl, { scroll: false });
+      }
+    },
+    [pathname, router, searchParams],
+  );
+
   const setSelectedConversation = useCallback(
     (conversation: ChatConversation | null) => {
       setSelection({
@@ -197,8 +222,9 @@ export function ChatWorkspace({
         hasUserSelection: true,
         sourceInitialId: initialConversationId,
       });
+      syncConversationUrl(conversation?.id ?? null);
     },
-    [initialConversationId],
+    [initialConversationId, syncConversationUrl],
   );
 
   const text = t.chat;
@@ -281,13 +307,14 @@ export function ChatWorkspace({
   const contacts = contactsQuery.data?.pages.flatMap((page) => page.items) ?? [];
   const isUserSelectionActive =
     selection.hasUserSelection && selection.sourceInitialId === initialConversationId;
-  const selectedConversation = isUserSelectionActive ? selection.conversation : null;
   const targetConversationId = isUserSelectionActive
     ? selection.conversation?.id
     : initialConversationId;
+  const fallbackConversation =
+    selection.conversation?.id === targetConversationId ? selection.conversation : null;
   const activeConversation =
     conversations.find((conversation) => conversation.id === targetConversationId) ??
-    selectedConversation;
+    fallbackConversation;
   const activeConversationId = activeConversation?.id ?? targetConversationId;
   const messagesQuery = useInfiniteQuery({
     initialPageParam: 1,
@@ -313,6 +340,7 @@ export function ChatWorkspace({
     }
     return unique.reverse();
   }, [messagesQuery.data]);
+  const firstMessageId = messages[0]?.id;
   const lastMessageId = messages.at(-1)?.id;
   const visibleMembers = activeConversation?.members.slice(0, visibleMemberCount) ?? [];
   const activePeer =
@@ -443,10 +471,38 @@ export function ChatWorkspace({
     };
   }, [socket, activeConversationId]);
   useEffect(() => {
-    if (messagesRef.current && lastMessageId) {
-      messagesRef.current.scrollTop = messagesRef.current.scrollHeight;
+    const element = messagesRef.current;
+    const currentId = activeConversation?.id ?? null;
+    if (!element || !currentId) {
+      scrolledConversationIdRef.current = null;
+      prependScrollAnchorRef.current = null;
+      return;
     }
-  }, [lastMessageId]);
+
+    const isNewConversation = scrolledConversationIdRef.current !== currentId;
+    if (isNewConversation) {
+      prependScrollAnchorRef.current = null;
+      if (!lastMessageId) return;
+      scrolledConversationIdRef.current = currentId;
+      element.scrollTop = element.scrollHeight;
+      const frame = window.requestAnimationFrame(() => {
+        if (messagesRef.current && scrolledConversationIdRef.current === currentId) {
+          messagesRef.current.scrollTop = messagesRef.current.scrollHeight;
+        }
+      });
+      return () => window.cancelAnimationFrame(frame);
+    }
+
+    if (prependScrollAnchorRef.current) {
+      const { scrollHeight, scrollTop } = prependScrollAnchorRef.current;
+      prependScrollAnchorRef.current = null;
+      element.scrollTop = scrollTop + (element.scrollHeight - scrollHeight);
+      return;
+    }
+
+    if (!lastMessageId) return;
+    element.scrollTop = element.scrollHeight;
+  }, [activeConversation?.id, firstMessageId, lastMessageId]);
   const openDirect = async (target: ChatUser) => {
     if (!canSendMessages) return;
     try {
@@ -589,20 +645,36 @@ export function ChatWorkspace({
 
   useEffect(() => {
     const element = messagesRef.current;
-    if (!element || !hasMoreMessages) return;
+    const currentId = activeConversation?.id;
+    if (!element || !currentId || !hasMoreMessages || !lastMessageId) return;
     const sentinel = element.querySelector('[data-chat-messages-sentinel]');
     if (!sentinel) return;
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting && !fetchingMoreMessages) {
-          void fetchMoreMessages();
-        }
+        if (!entry.isIntersecting || fetchingMoreMessages) return;
+        // Wait until the initial scroll-to-bottom for this conversation has run,
+        // and only load older pages if the container is actually scrollable.
+        if (scrolledConversationIdRef.current !== currentId) return;
+        if (element.scrollHeight <= element.clientHeight || element.scrollTop > 80) return;
+        prependScrollAnchorRef.current = {
+          scrollHeight: element.scrollHeight,
+          scrollTop: element.scrollTop,
+        };
+        void fetchMoreMessages().catch(() => {
+          prependScrollAnchorRef.current = null;
+        });
       },
       { root: element },
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [hasMoreMessages, fetchingMoreMessages, fetchMoreMessages, activeConversation?.id]);
+  }, [
+    hasMoreMessages,
+    fetchingMoreMessages,
+    fetchMoreMessages,
+    activeConversation?.id,
+    lastMessageId,
+  ]);
 
   const toggleMember = (userId: string) =>
     setSelectedMemberIds((current) =>
