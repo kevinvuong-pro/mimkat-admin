@@ -59,10 +59,42 @@ const AUDIO_CONSTRAINTS: MediaTrackConstraints = {
   noiseSuppression: true,
 };
 
-// Minimal silent WAV used to unlock HTMLAudioElement playback inside a user click gesture
-// before async getUserMedia permission dialogs on iOS Safari / standalone PWAs.
-const SILENT_WAV_DATA_URI =
-  'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=';
+const resetWebKitAudioSession = () => {
+  if (typeof window === 'undefined') return;
+  const AudioContextCtor =
+    window.AudioContext ||
+    (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioContextCtor) return;
+  try {
+    const audioCtx = new AudioContextCtor();
+    const buffer = audioCtx.createBuffer(1, 1, 22050);
+    const source = audioCtx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(audioCtx.destination);
+    const playAndClose = () => {
+      try {
+        source.start(0);
+      } catch {
+        // Ignore if already started.
+      }
+      window.setTimeout(() => {
+        void audioCtx.close().catch(() => undefined);
+      }, 120);
+    };
+    if (audioCtx.state === 'suspended') {
+      void audioCtx
+        .resume()
+        .then(playAndClose)
+        .catch(() => {
+          void audioCtx.close().catch(() => undefined);
+        });
+    } else {
+      playAndClose();
+    }
+  } catch {
+    // Ignore if AudioContext is unavailable or blocked.
+  }
+};
 
 function createPeerConnection(
   socket: NonNullable<ReturnType<typeof useChatSocket>['socket']>,
@@ -235,7 +267,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   const canCall = hasPermission(permissions, 'chat', 'call');
 
   const finishCall = useCallback(
-    (notifyPeer: boolean, options?: { skipStandaloneReset?: boolean }) => {
+    (notifyPeer: boolean) => {
       callAttemptRef.current += 1;
       const conversationId = callConversationIdRef.current;
       const hadActiveMedia = Boolean(
@@ -323,34 +355,15 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       setCallPeerLabel('');
       setCallError('');
       setCallDialogOpen(false);
-      if (
-        !options?.skipStandaloneReset &&
-        hadActiveMedia &&
-        typeof window !== 'undefined' &&
-        isStandalone()
-      ) {
-        // Standalone PWAs (especially iOS WebKit) can deadlock the hardware audio unit
-        // after tearing down the first WebRTC call; reloading the document resets the
-        // audio session so subsequent calls retain working microphone and speaker audio.
-        const nextUrl = new URL(window.location.href);
-        if (conversationId && nextUrl.pathname === '/messages') {
-          nextUrl.searchParams.set('conversation', conversationId);
-        }
-        nextUrl.searchParams.delete('incomingCall');
-        window.setTimeout(() => {
-          if (nextUrl.href !== window.location.href) {
-            window.location.replace(nextUrl.href);
-          } else {
-            window.location.reload();
-          }
-        }, 150);
+      if (hadActiveMedia) {
+        resetWebKitAudioSession();
       }
     },
     [socket],
   );
 
   const showCallError = useCallback(() => {
-    finishCall(false, { skipStandaloneReset: true });
+    finishCall(false);
     setCallError(text.callError);
     setCallDialogOpen(true);
   }, [finishCall, text.callError]);
@@ -386,7 +399,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
           return;
         }
         if (currentId === signal.conversationId && (peerRef.current || localStreamRef.current)) {
-          finishCall(false, { skipStandaloneReset: true });
+          finishCall(false);
         }
         callConversationIdRef.current = signal.conversationId;
         setCallConversationId(signal.conversationId);
@@ -488,12 +501,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const primeRemoteAudio = useCallback(() => {
-    const audioEl = remoteAudioRef.current;
-    if (!audioEl || audioEl.srcObject) return;
-    audioEl.muted = remoteAudioMutedRef.current;
-    audioEl.volume = 1;
-    audioEl.src = SILENT_WAV_DATA_URI;
-    void audioEl.play().catch(() => undefined);
+    resetWebKitAudioSession();
   }, []);
 
   const attemptRemotePlayback = useCallback(() => {
