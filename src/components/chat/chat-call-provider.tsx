@@ -206,8 +206,12 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   const remoteAudioRef = useRef<HTMLAudioElement>(null);
   const peerRef = useRef<RTCPeerConnection | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
+  const remoteVideoStreamRef = useRef<MediaStream | null>(null);
+  const remoteAudioStreamRef = useRef<MediaStream | null>(null);
   const callConversationIdRef = useRef<string | null>(null);
   const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
+
+  const [audioKey, setAudioKey] = useState(0);
 
   const [callError, setCallError] = useState('');
   const [callBusy, setCallBusy] = useState(false);
@@ -237,19 +241,65 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       if (notifyPeer && conversationId && socket) {
         socket.emit('call:signal', { conversationId, kind: 'end' });
       }
-      peerRef.current?.close();
+      const peer = peerRef.current;
       peerRef.current = null;
-      localStreamRef.current?.getTracks().forEach((track) => track.stop());
-      localStreamRef.current = null;
-      if (remoteAudioRef.current) {
-        remoteAudioRef.current.pause();
-        remoteAudioRef.current.srcObject = null;
-        remoteAudioRef.current.removeAttribute('src');
+      if (peer) {
+        peer.ontrack = null;
+        peer.onicecandidate = null;
+        peer.onconnectionstatechange = null;
+        peer.getSenders().forEach((sender) => {
+          if (sender.track) {
+            sender.track.onended = null;
+            sender.track.onunmute = null;
+            sender.track.stop();
+          }
+          try {
+            peer.removeTrack(sender);
+          } catch {
+            // Ignore if the connection is already closed.
+          }
+        });
+        peer.getReceivers().forEach((receiver) => {
+          if (receiver.track) {
+            receiver.track.onunmute = null;
+            receiver.track.stop();
+          }
+        });
+        peer.close();
       }
+      localStreamRef.current?.getTracks().forEach((track) => {
+        track.onended = null;
+        track.onunmute = null;
+        track.stop();
+      });
+      localStreamRef.current = null;
+      remoteVideoStreamRef.current?.getTracks().forEach((track) => {
+        track.onunmute = null;
+        track.stop();
+      });
+      remoteVideoStreamRef.current = null;
+      remoteAudioStreamRef.current?.getTracks().forEach((track) => {
+        track.onunmute = null;
+        track.stop();
+      });
+      remoteAudioStreamRef.current = null;
+      const mediaElements: Array<HTMLMediaElement | null> = [
+        localVideoRef.current,
+        remoteVideoRef.current,
+        remoteAudioRef.current,
+      ];
+      mediaElements.forEach((el) => {
+        if (!el) return;
+        el.pause();
+        el.srcObject = null;
+        el.removeAttribute('src');
+        el.load();
+      });
       pendingCandidatesRef.current = [];
       setLocalStream(null);
       setRemoteVideoStream(null);
       setRemoteAudioStream(null);
+      setAudioKey((current) => current + 1);
       setCallActive(false);
       setCallBusy(false);
       micMutedRef.current = false;
@@ -398,6 +448,16 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       cancelled = true;
     };
   }, [localStream]);
+
+  const handleRemoteVideoStream = useCallback((stream: MediaStream) => {
+    remoteVideoStreamRef.current = stream;
+    setRemoteVideoStream(stream);
+  }, []);
+
+  const handleRemoteAudioStream = useCallback((stream: MediaStream) => {
+    remoteAudioStreamRef.current = stream;
+    setRemoteAudioStream(stream);
+  }, []);
 
   const primeRemoteAudio = useCallback(() => {
     const audioEl = remoteAudioRef.current;
@@ -610,8 +670,8 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
           socket,
           conversationId,
           iceServers,
-          setRemoteVideoStream,
-          setRemoteAudioStream,
+          handleRemoteVideoStream,
+          handleRemoteAudioStream,
           attemptRemotePlayback,
           showCallError,
         );
@@ -637,6 +697,8 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       attachAudioRecovery,
       attemptRemotePlayback,
       canCall,
+      handleRemoteAudioStream,
+      handleRemoteVideoStream,
       primeRemoteAudio,
       socket,
       callBusy,
@@ -672,8 +734,8 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
         socket,
         callConversationId,
         iceServers,
-        setRemoteVideoStream,
-        setRemoteAudioStream,
+        handleRemoteVideoStream,
+        handleRemoteAudioStream,
         attemptRemotePlayback,
         showCallError,
       );
@@ -816,7 +878,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   return (
     <ChatCallContext.Provider value={contextValue}>
       {children}
-      <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
+      <audio key={audioKey} ref={remoteAudioRef} autoPlay playsInline className="hidden" />
       <Dialog
         open={callDialogOpen}
         onOpenChange={(open) => {
