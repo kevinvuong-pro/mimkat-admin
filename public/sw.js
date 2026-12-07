@@ -36,12 +36,29 @@ self.addEventListener('push', (event) => {
 
   const notification = payload.notification || {};
   const data = payload.data || {};
+  const isIncomingCall = data.type === 'chat_call';
   const title = notification.title || data.title || 'Mimkat Admin';
   const options = {
     body: notification.body || data.body || '',
     icon: '/images/icon-192.png',
     badge: '/images/icon-192.png',
-    data: { url: data.url || '/' },
+    data: {
+      url: data.url || '/',
+      type: data.type || 'notification',
+      conversationId: data.conversationId || null,
+    },
+    ...(isIncomingCall
+      ? {
+          tag: data.conversationId ? `chat-call-${data.conversationId}` : 'chat-call',
+          renotify: true,
+          requireInteraction: true,
+          vibrate: [200, 100, 200, 100, 200],
+          actions: [
+            { action: 'open', title: 'Answer' },
+            { action: 'dismiss', title: 'Dismiss' },
+          ],
+        }
+      : {}),
   };
 
   event.waitUntil(
@@ -49,6 +66,13 @@ self.addEventListener('push', (event) => {
       const visibleClients = clients.filter((client) => client.visibilityState === 'visible');
       const targetClient = visibleClients.find((client) => client.focused) || visibleClients[0];
       if (targetClient) {
+        if (isIncomingCall) {
+          targetClient.postMessage({
+            type: 'MIMKAT_INCOMING_CALL_PUSH',
+            conversationId: data.conversationId || null,
+          });
+          return undefined;
+        }
         targetClient.postMessage({
           type: 'MIMKAT_PUSH_NOTIFICATION',
           title,
@@ -64,6 +88,7 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  if (event.action === 'dismiss') return;
   const requestedUrl = new URL(event.notification.data?.url || '/', self.location.origin);
   const targetUrl =
     requestedUrl.origin === self.location.origin

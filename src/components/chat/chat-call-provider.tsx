@@ -114,7 +114,7 @@ const displayPeer = (peer: CallSignal['sender']) => peer?.fullName || peer?.user
 
 export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   const { t } = useI18n();
-  const { socket } = useChatSocket();
+  const { socket, connected } = useChatSocket();
   const currentPermissions = useCurrentUserStore((state) => state.currentUser?.permissions);
   const permissions = currentPermissions ?? [];
 
@@ -184,6 +184,22 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!socket || !canCall) return;
+    const clearIncomingCallParam = () => {
+      if (typeof window === 'undefined') return;
+      const url = new URL(window.location.href);
+      if (!url.searchParams.has('incomingCall')) return;
+      url.searchParams.delete('incomingCall');
+      window.history.replaceState(
+        window.history.state,
+        '',
+        `${url.pathname}${url.search}${url.hash}`,
+      );
+    };
+    const syncPendingCall = () => {
+      if (!socket.connected || callConversationIdRef.current) return;
+      socket.emit('call:sync-pending');
+      clearIncomingCallParam();
+    };
     const onSignal = async (signal: CallSignal) => {
       if (signal.kind === 'offer' && signal.description) {
         const currentId = callConversationIdRef.current;
@@ -200,6 +216,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
         setIncomingOffer(signal.description);
         setCallError('');
         setCallDialogOpen(true);
+        clearIncomingCallParam();
         return;
       }
       if (signal.conversationId !== callConversationIdRef.current) return;
@@ -226,15 +243,33 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
     const onDisconnect = () => {
       if (callConversationIdRef.current) finishCall(false);
     };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') syncPendingCall();
+    };
+    const onServiceWorkerMessage = (event: MessageEvent<{ type?: string }>) => {
+      if (event.data?.type === 'MIMKAT_INCOMING_CALL_PUSH') syncPendingCall();
+    };
+
     socket.on('call:signal', onSignal);
     socket.on('exception', onException);
     socket.on('disconnect', onDisconnect);
+    if (connected) syncPendingCall();
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    const serviceWorker =
+      typeof navigator !== 'undefined' && 'serviceWorker' in navigator
+        ? navigator.serviceWorker
+        : null;
+    serviceWorker?.addEventListener('message', onServiceWorkerMessage);
+
     return () => {
       socket.off('call:signal', onSignal);
       socket.off('exception', onException);
       socket.off('disconnect', onDisconnect);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      serviceWorker?.removeEventListener('message', onServiceWorkerMessage);
     };
-  }, [canCall, finishCall, showCallError, socket, text.otherParticipant]);
+  }, [canCall, connected, finishCall, showCallError, socket, text.otherParticipant]);
 
   useEffect(() => {
     if (!localStream || !isStandalone()) return;
