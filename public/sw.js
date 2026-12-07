@@ -53,10 +53,6 @@ self.addEventListener('push', (event) => {
           renotify: true,
           requireInteraction: true,
           vibrate: [200, 100, 200, 100, 200],
-          actions: [
-            { action: 'open', title: 'Answer' },
-            { action: 'dismiss', title: 'Dismiss' },
-          ],
         }
       : {}),
   };
@@ -88,7 +84,6 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  if (event.action === 'dismiss') return;
   const requestedUrl = new URL(event.notification.data?.url || '/', self.location.origin);
   const targetUrl =
     requestedUrl.origin === self.location.origin
