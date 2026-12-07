@@ -59,40 +59,19 @@ const AUDIO_CONSTRAINTS: MediaTrackConstraints = {
   noiseSuppression: true,
 };
 
-const resetWebKitAudioSession = () => {
-  if (typeof window === 'undefined') return;
-  const AudioContextCtor =
-    window.AudioContext ||
-    (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!AudioContextCtor) return;
+type WebKitAudioSession = {
+  type: 'auto' | 'playback' | 'transient' | 'transient-solo' | 'ambient' | 'play-and-record';
+};
+
+const setWebKitAudioSessionType = (type: WebKitAudioSession['type']) => {
+  if (typeof navigator === 'undefined') return;
+  const audioSession = (navigator as Navigator & { audioSession?: WebKitAudioSession })
+    .audioSession;
+  if (!audioSession) return;
   try {
-    const audioCtx = new AudioContextCtor();
-    const buffer = audioCtx.createBuffer(1, 1, 22050);
-    const source = audioCtx.createBufferSource();
-    source.buffer = buffer;
-    source.connect(audioCtx.destination);
-    const playAndClose = () => {
-      try {
-        source.start(0);
-      } catch {
-        // Ignore if already started.
-      }
-      window.setTimeout(() => {
-        void audioCtx.close().catch(() => undefined);
-      }, 120);
-    };
-    if (audioCtx.state === 'suspended') {
-      void audioCtx
-        .resume()
-        .then(playAndClose)
-        .catch(() => {
-          void audioCtx.close().catch(() => undefined);
-        });
-    } else {
-      playAndClose();
-    }
+    audioSession.type = type;
   } catch {
-    // Ignore if AudioContext is unavailable or blocked.
+    // Ignore if audioSession type cannot be changed in this browser.
   }
 };
 
@@ -163,10 +142,13 @@ function createPeerConnection(
 }
 
 const requestCallMediaStream = async (): Promise<MediaStream> => {
+  setWebKitAudioSessionType('play-and-record');
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: AUDIO_CONSTRAINTS,
     video: { facingMode: 'user' },
   });
+  const deadAudioTracks = stream.getAudioTracks().filter((track) => track.readyState !== 'live');
+  deadAudioTracks.forEach((track) => stream.removeTrack(track));
   const hasLiveAudio = stream.getAudioTracks().some((track) => track.readyState === 'live');
   if (!hasLiveAudio) {
     try {
@@ -174,7 +156,10 @@ const requestCallMediaStream = async (): Promise<MediaStream> => {
         audio: AUDIO_CONSTRAINTS,
         video: false,
       });
-      audioStream.getAudioTracks().forEach((track) => stream.addTrack(track));
+      audioStream
+        .getAudioTracks()
+        .filter((track) => track.readyState === 'live')
+        .forEach((track) => stream.addTrack(track));
     } catch {
       // Proceed with the existing stream if separate audio recovery fails.
     }
@@ -360,7 +345,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       setCallError('');
       setCallDialogOpen(false);
       if (hadActiveMedia) {
-        resetWebKitAudioSession();
+        setWebKitAudioSessionType('auto');
       }
     },
     [socket],
@@ -505,7 +490,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const primeRemoteAudio = useCallback(() => {
-    resetWebKitAudioSession();
+    setWebKitAudioSessionType('play-and-record');
   }, []);
 
   const attemptRemotePlayback = useCallback(() => {
@@ -578,10 +563,23 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
 
   const attachAudioRecovery = useCallback(
     (stream: MediaStream, attemptId: number) => {
-      stream.getAudioTracks().forEach((track) => {
+      const audioTracks = stream.getAudioTracks();
+      if (audioTracks.length === 0 || audioTracks.every((track) => track.readyState === 'ended')) {
+        if (!micRecoveryAttemptedRef.current) {
+          micRecoveryAttemptedRef.current = true;
+          void recoverMicrophoneTrack(attemptId);
+        }
+        return;
+      }
+      audioTracks.forEach((track) => {
         track.enabled = !micMutedRef.current;
         track.onended = () => {
-          if (callAttemptRef.current === attemptId && peerRef.current) {
+          if (
+            callAttemptRef.current === attemptId &&
+            peerRef.current &&
+            !micRecoveryAttemptedRef.current
+          ) {
+            micRecoveryAttemptedRef.current = true;
             void recoverMicrophoneTrack(attemptId);
           }
         };
@@ -771,7 +769,6 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
           stream.getTracks().forEach((track) => track.stop());
           return;
         }
-        attachAudioRecovery(stream, attemptId);
         localStreamRef.current = stream;
         setCameraFacingMode(resolveFacingMode(stream.getVideoTracks()[0], 'user'));
         setLocalStream(stream);
@@ -786,6 +783,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
         );
         peerRef.current = peer;
         stream.getTracks().forEach((track) => peer.addTrack(track, stream));
+        attachAudioRecovery(stream, attemptId);
         const offer = await peer.createOffer();
         if (callAttemptRef.current !== attemptId) return;
         await peer.setLocalDescription(offer);
@@ -835,7 +833,6 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
         stream.getTracks().forEach((track) => track.stop());
         return;
       }
-      attachAudioRecovery(stream, attemptId);
       localStreamRef.current = stream;
       setCameraFacingMode(resolveFacingMode(stream.getVideoTracks()[0], 'user'));
       setLocalStream(stream);
@@ -852,6 +849,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       await peer.setRemoteDescription(incomingOffer);
       if (callAttemptRef.current !== attemptId) return;
       stream.getTracks().forEach((track) => peer.addTrack(track, stream));
+      attachAudioRecovery(stream, attemptId);
       await flushPendingCandidates(peer);
       if (callAttemptRef.current !== attemptId) return;
       const answer = await peer.createAnswer();
