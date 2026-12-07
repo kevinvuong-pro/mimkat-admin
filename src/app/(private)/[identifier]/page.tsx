@@ -91,6 +91,7 @@ export default function ProfilePage() {
 
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
+  const [redirectingFromIdentifier, setRedirectingFromIdentifier] = useState<string | null>(null);
 
   const currentUser = useCurrentUserStore((state) => state.currentUser);
 
@@ -100,14 +101,18 @@ export default function ProfilePage() {
         .map(({ name }: { name: string }) => name.charAt(0).toUpperCase() + name.slice(1))
         .join(' & ');
 
-  const isOwnProfile = currentUser?.id === identifier || identifier === currentUser?.username;
+  const isOwnProfile =
+    currentUser?.id === identifier ||
+    (Boolean(currentUser?.username) && identifier === currentUser?.username);
+  const isProfileTransitioning = redirectingFromIdentifier === identifier;
+  const showOwnProfile = isOwnProfile || isProfileTransitioning;
 
   const {
     error,
     isLoading,
     data: publicProfile,
   } = useQuery({
-    enabled: Boolean(currentUser && !isOwnProfile),
+    enabled: Boolean(currentUser && !showOwnProfile),
     queryKey: ['getProfileByIdentifier', identifier],
     queryFn: () => getProfileByIdentifier({ identifier }),
   });
@@ -149,7 +154,7 @@ export default function ProfilePage() {
     onError: (passwordError) => toast.error(passwordError.message),
   });
 
-  const displayUser = (isOwnProfile ? currentUser : publicProfile) as User | null | undefined;
+  const displayUser = (showOwnProfile ? currentUser : publicProfile) as User | null | undefined;
 
   const onAvatarChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -178,7 +183,7 @@ export default function ProfilePage() {
     savePassword(request);
   };
 
-  if (isLoading) {
+  if (!showOwnProfile && isLoading) {
     return (
       <main className="@container/main flex w-full max-w-full min-w-0 flex-col gap-6">
         <div>
@@ -200,7 +205,7 @@ export default function ProfilePage() {
     );
   }
 
-  if (error || !displayUser) {
+  if ((!showOwnProfile && error) || !displayUser) {
     return (
       <main className="@container/main flex w-full max-w-full min-w-0 flex-col gap-6">
         <div>
@@ -232,11 +237,13 @@ export default function ProfilePage() {
 
       <div
         className={
-          isOwnProfile && currentUser ? 'grid gap-6 lg:grid-cols-2 lg:items-stretch' : 'grid gap-6'
+          showOwnProfile && currentUser
+            ? 'grid gap-6 lg:grid-cols-2 lg:items-stretch'
+            : 'grid gap-6'
         }
       >
         <Card
-          className={isOwnProfile && currentUser ? 'min-w-0' : 'mx-auto w-full max-w-2xl min-w-0'}
+          className={showOwnProfile && currentUser ? 'min-w-0' : 'mx-auto w-full max-w-2xl min-w-0'}
         >
           <CardHeader>
             <div className="flex flex-col items-start justify-between gap-4 sm:flex-row">
@@ -244,7 +251,7 @@ export default function ProfilePage() {
                 <CardTitle>{t.profile.contact}</CardTitle>
                 <CardDescription>{t.profile.contactDescription}</CardDescription>
               </div>
-              {isOwnProfile && (
+              {showOwnProfile && (
                 <Button type="button" variant="outline" onClick={() => setIsEditDialogOpen(true)}>
                   <Edit />
                   {t.profile.edit}
@@ -269,7 +276,7 @@ export default function ProfilePage() {
                   <p className="text-muted-foreground truncate text-sm">@{displayUser.username}</p>
                 )}
               </div>
-              {isOwnProfile && (
+              {showOwnProfile && (
                 <>
                   <input
                     ref={avatarInputRef}
@@ -291,19 +298,19 @@ export default function ProfilePage() {
               )}
             </div>
 
-            {isOwnProfile && (
+            {showOwnProfile && (
               <div className="divide-y">
                 <InfoRow label={t.profile.fullName} value={currentUser?.fullName || '—'} />
-                <InfoRow label={t.profile.email} value={currentUser?.email || '—'} />
-                <InfoRow label={t.profile.role} value={accessLabel} />
-                <InfoRow label={t.profile.phoneNumber} value={currentUser?.phoneNumber || '—'} />
                 <InfoRow label={t.profile.username} value={displayUser.username || '—'} />
+                <InfoRow label={t.profile.email} value={currentUser?.email || '—'} />
+                <InfoRow label={t.profile.phoneNumber} value={currentUser?.phoneNumber || '—'} />
+                <InfoRow label={t.profile.role} value={accessLabel} />
               </div>
             )}
           </CardContent>
         </Card>
 
-        {isOwnProfile && currentUser && (
+        {showOwnProfile && currentUser && (
           <div className="flex flex-col gap-6">
             <Card className="order-1 h-fit">
               <CardHeader>
@@ -473,13 +480,34 @@ export default function ProfilePage() {
         )}
       </div>
 
-      {isOwnProfile && currentUser && (
+      {showOwnProfile && currentUser && (
         <EditProfileDialog
           open={isEditDialogOpen}
           currentUser={currentUser}
           onOpenChange={setIsEditDialogOpen}
+          onBeforeProfileRefresh={({ username }) => {
+            if (username === undefined) return;
+
+            const nextIdentifier = username || currentUser.id;
+            if (nextIdentifier !== identifier) {
+              setRedirectingFromIdentifier(identifier);
+              queryClient.removeQueries({
+                exact: true,
+                queryKey: ['getProfileByIdentifier', identifier],
+              });
+              queryClient.removeQueries({
+                exact: true,
+                queryKey: ['getProfileByIdentifier', nextIdentifier],
+              });
+            }
+          }}
           onProfileUpdated={({ username }) => {
-            if (username) router.replace(`/${username}`);
+            if (username === undefined) return;
+
+            const nextIdentifier = username || currentUser.id;
+            if (nextIdentifier !== identifier) {
+              router.replace(`/${nextIdentifier}`);
+            }
           }}
         />
       )}

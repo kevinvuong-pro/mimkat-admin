@@ -34,6 +34,7 @@ interface EditProfileDialogProps {
   currentUser: CurrentUser;
   onOpenChange: (open: boolean) => void;
   onProfileUpdated?: (data: UpdateProfileRequest) => void;
+  onBeforeProfileRefresh?: (data: UpdateProfileRequest) => void;
 }
 
 const phonePattern = /^[0-9+\-\s()]*$/;
@@ -44,6 +45,7 @@ export function EditProfileDialog({
   currentUser,
   onOpenChange,
   onProfileUpdated,
+  onBeforeProfileRefresh,
 }: EditProfileDialogProps) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
@@ -51,6 +53,7 @@ export function EditProfileDialog({
   const { mutate, isPending } = useMutation({
     onError: (err) => toast.error(err.message),
     onSuccess: async (_, updatedProfile) => {
+      onBeforeProfileRefresh?.(updatedProfile);
       await queryClient.invalidateQueries({ queryKey: ['getMe'] });
       onOpenChange(false);
       onProfileUpdated?.(updatedProfile);
@@ -101,11 +104,11 @@ export function EditProfileDialog({
       updateData.fullName = values.fullName;
     }
 
-    if (values.username && values.username !== currentUser.username) {
+    if (values.username !== (currentUser.username ?? '')) {
       updateData.username = values.username;
     }
 
-    if (values.phoneNumber && values.phoneNumber !== currentUser.phoneNumber) {
+    if (values.phoneNumber !== (currentUser.phoneNumber ?? '')) {
       updateData.phoneNumber = values.phoneNumber;
     }
 

@@ -24,6 +24,7 @@ import {
 } from '@/lib/preferences/layout-utils';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { FontKey, fontOptions } from '@/lib/fonts/font-options';
 import { applyThemePreset } from '@/lib/preferences/theme-utils';
 import { useI18n, getInitialLocale } from '@/providers/i18n-provider';
@@ -35,6 +36,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ThemeMode, ThemePreset, THEME_PRESET_OPTIONS } from '@/lib/preferences/theme';
 
 export function LayoutControls() {
+  const isMobile = useIsMobile();
   const { t, locale, setLocale } = useI18n();
   const font = usePreferencesStore((s) => s.font);
   const setFont = usePreferencesStore((s) => s.setFont);
@@ -192,23 +194,25 @@ export function LayoutControls() {
               </ToggleGroup>
             </div>
 
-            <div className="space-y-1">
-              <Label className="text-xs font-medium">{t.preferences.pageLayout}</Label>
-              <ToggleGroup
-                size="sm"
-                variant="outline"
-                type="single"
-                value={contentLayout}
-                onValueChange={onContentLayoutChange}
-              >
-                <ToggleGroupItem value="centered" aria-label={t.preferences.centered}>
-                  {t.preferences.centered}
-                </ToggleGroupItem>
-                <ToggleGroupItem value="full-width" aria-label={t.preferences.fullWidth}>
-                  {t.preferences.fullWidth}
-                </ToggleGroupItem>
-              </ToggleGroup>
-            </div>
+            {!isMobile && (
+              <div className="space-y-1">
+                <Label className="text-xs font-medium">{t.preferences.pageLayout}</Label>
+                <ToggleGroup
+                  size="sm"
+                  variant="outline"
+                  type="single"
+                  value={contentLayout}
+                  onValueChange={onContentLayoutChange}
+                >
+                  <ToggleGroupItem value="centered" aria-label={t.preferences.centered}>
+                    {t.preferences.centered}
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="full-width" aria-label={t.preferences.fullWidth}>
+                    {t.preferences.fullWidth}
+                  </ToggleGroupItem>
+                </ToggleGroup>
+              </div>
+            )}
 
             <div className="space-y-1">
               <Label className="text-xs font-medium">{t.preferences.navbarBehavior}</Label>
@@ -228,44 +232,48 @@ export function LayoutControls() {
               </ToggleGroup>
             </div>
 
-            <div className="space-y-1">
-              <Label className="text-xs font-medium">{t.preferences.sidebarStyle}</Label>
-              <ToggleGroup
-                size="sm"
-                variant="outline"
-                type="single"
-                value={variant}
-                onValueChange={onSidebarStyleChange}
-              >
-                <ToggleGroupItem value="inset" aria-label={t.preferences.inset}>
-                  {t.preferences.inset}
-                </ToggleGroupItem>
-                <ToggleGroupItem value="sidebar" aria-label={t.preferences.sidebar}>
-                  {t.preferences.sidebar}
-                </ToggleGroupItem>
-                <ToggleGroupItem value="floating" aria-label={t.preferences.floating}>
-                  {t.preferences.floating}
-                </ToggleGroupItem>
-              </ToggleGroup>
-            </div>
+            {!isMobile && (
+              <>
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium">{t.preferences.sidebarStyle}</Label>
+                  <ToggleGroup
+                    size="sm"
+                    variant="outline"
+                    type="single"
+                    value={variant}
+                    onValueChange={onSidebarStyleChange}
+                  >
+                    <ToggleGroupItem value="inset" aria-label={t.preferences.inset}>
+                      {t.preferences.inset}
+                    </ToggleGroupItem>
+                    <ToggleGroupItem value="sidebar" aria-label={t.preferences.sidebar}>
+                      {t.preferences.sidebar}
+                    </ToggleGroupItem>
+                    <ToggleGroupItem value="floating" aria-label={t.preferences.floating}>
+                      {t.preferences.floating}
+                    </ToggleGroupItem>
+                  </ToggleGroup>
+                </div>
 
-            <div className="space-y-1">
-              <Label className="text-xs font-medium">{t.preferences.sidebarCollapseMode}</Label>
-              <ToggleGroup
-                size="sm"
-                variant="outline"
-                type="single"
-                value={collapsible}
-                onValueChange={onSidebarCollapseModeChange}
-              >
-                <ToggleGroupItem value="icon" aria-label={t.preferences.icon}>
-                  {t.preferences.icon}
-                </ToggleGroupItem>
-                <ToggleGroupItem value="offcanvas" aria-label={t.preferences.offcanvas}>
-                  {t.preferences.offcanvas}
-                </ToggleGroupItem>
-              </ToggleGroup>
-            </div>
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium">{t.preferences.sidebarCollapseMode}</Label>
+                  <ToggleGroup
+                    size="sm"
+                    variant="outline"
+                    type="single"
+                    value={collapsible}
+                    onValueChange={onSidebarCollapseModeChange}
+                  >
+                    <ToggleGroupItem value="icon" aria-label={t.preferences.icon}>
+                      {t.preferences.icon}
+                    </ToggleGroupItem>
+                    <ToggleGroupItem value="offcanvas" aria-label={t.preferences.offcanvas}>
+                      {t.preferences.offcanvas}
+                    </ToggleGroupItem>
+                  </ToggleGroup>
+                </div>
+              </>
+            )}
 
             <div className="space-y-1">
               <Label className="text-xs font-medium">{t.home.language}</Label>
