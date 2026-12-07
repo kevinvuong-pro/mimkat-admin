@@ -235,9 +235,15 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   const canCall = hasPermission(permissions, 'chat', 'call');
 
   const finishCall = useCallback(
-    (notifyPeer: boolean) => {
+    (notifyPeer: boolean, options?: { skipStandaloneReset?: boolean }) => {
       callAttemptRef.current += 1;
       const conversationId = callConversationIdRef.current;
+      const hadActiveMedia = Boolean(
+        peerRef.current ||
+        localStreamRef.current ||
+        remoteVideoStreamRef.current ||
+        remoteAudioStreamRef.current,
+      );
       if (notifyPeer && conversationId && socket) {
         socket.emit('call:signal', { conversationId, kind: 'end' });
       }
@@ -317,12 +323,34 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       setCallPeerLabel('');
       setCallError('');
       setCallDialogOpen(false);
+      if (
+        !options?.skipStandaloneReset &&
+        hadActiveMedia &&
+        typeof window !== 'undefined' &&
+        isStandalone()
+      ) {
+        // Standalone PWAs (especially iOS WebKit) can deadlock the hardware audio unit
+        // after tearing down the first WebRTC call; reloading the document resets the
+        // audio session so subsequent calls retain working microphone and speaker audio.
+        const nextUrl = new URL(window.location.href);
+        if (conversationId && nextUrl.pathname === '/messages') {
+          nextUrl.searchParams.set('conversation', conversationId);
+        }
+        nextUrl.searchParams.delete('incomingCall');
+        window.setTimeout(() => {
+          if (nextUrl.href !== window.location.href) {
+            window.location.replace(nextUrl.href);
+          } else {
+            window.location.reload();
+          }
+        }, 150);
+      }
     },
     [socket],
   );
 
   const showCallError = useCallback(() => {
-    finishCall(false);
+    finishCall(false, { skipStandaloneReset: true });
     setCallError(text.callError);
     setCallDialogOpen(true);
   }, [finishCall, text.callError]);
@@ -358,7 +386,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
           return;
         }
         if (currentId === signal.conversationId && (peerRef.current || localStreamRef.current)) {
-          finishCall(false);
+          finishCall(false, { skipStandaloneReset: true });
         }
         callConversationIdRef.current = signal.conversationId;
         setCallConversationId(signal.conversationId);
