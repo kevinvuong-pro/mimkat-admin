@@ -7,14 +7,6 @@ import { useMemo, useState, useEffect } from 'react';
 import type { PaginationState } from '@tanstack/react-table';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
-import {
-  Card,
-  CardTitle,
-  CardAction,
-  CardHeader,
-  CardContent,
-  CardDescription,
-} from '@/components/ui/card';
 import { Session } from '@/types';
 import {
   AlertDialog,
@@ -31,6 +23,7 @@ import { getSessions } from '@/services/sessions';
 import { logoutAllDevices } from '@/services/users';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
+import { Card, CardContent } from '@/components/ui/card';
 import { getSessionsColumns } from './_components/columns';
 import { DataTable } from '@/components/data-table/data-table';
 import { useDataTableInstance } from '@/hooks/use-data-table-instance';
@@ -88,30 +81,30 @@ export default function SessionsPage() {
 
   return (
     <>
-      <div className="@container/main flex max-w-full min-w-0 flex-col gap-4 md:gap-6">
+      <div className="@container/main flex max-w-full min-w-0 flex-col gap-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">{t.sessions.title}</h1>
+            <p className="text-muted-foreground mt-1 text-sm">{t.sessions.description}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            {(sessionsData?.meta.total ?? 0) > 1 && (
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                aria-label={t.sessions.logoutAll}
+                onClick={() => setIsLogoutAllOpen(true)}
+              >
+                <LogOut />
+                <span className="hidden sm:inline">{t.sessions.logoutAll}</span>
+              </Button>
+            )}
+            <DataTableViewOptions table={table} />
+          </div>
+        </div>
         <Card className="max-w-full min-w-0">
-          <CardHeader className="px-4 sm:px-6">
-            <CardTitle>{t.sessions.title}</CardTitle>
-            <CardDescription>{t.sessions.description}</CardDescription>
-            <CardAction>
-              <div className="flex items-center gap-2">
-                {(sessionsData?.meta.total ?? 0) > 1 && (
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    size="sm"
-                    aria-label={t.sessions.logoutAll}
-                    onClick={() => setIsLogoutAllOpen(true)}
-                  >
-                    <LogOut />
-                    <span className="hidden sm:inline">{t.sessions.logoutAll}</span>
-                  </Button>
-                )}
-                <DataTableViewOptions table={table} />
-              </div>
-            </CardAction>
-          </CardHeader>
-          <CardContent className="flex max-w-full min-w-0 flex-col gap-4 overflow-x-auto px-4 sm:px-6">
+          <CardContent className="flex max-w-full min-w-0 flex-col gap-4 overflow-x-auto px-4 pt-6 sm:px-6">
             {isLoading ? (
               <div className="max-w-full min-w-0 space-y-4">
                 <div className="max-w-full overflow-x-auto rounded-md border">

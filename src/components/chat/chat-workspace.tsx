@@ -61,10 +61,12 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/providers/i18n-provider';
 import { markConversationRead } from '@/services/chat';
+import { prependChatMessageToCache } from '@/lib/chat/chat-cache';
 import { useChatCall } from '@/components/chat/chat-call-provider';
 import { useChatSocket } from '@/components/chat/chat-socket-provider';
 import type { ChatUser, ChatMessage, ChatConversation } from '@/types';
 import { useChatUnreadStore } from '@/stores/chat-unread/chat-unread-provider';
+import { DEFAULT_AVATAR_URL, getNextPageParam, toggleListItem } from '@/lib/utils';
 
 const PAGE_SIZE = 20;
 
@@ -83,31 +85,8 @@ function addMessage(
   conversationId: string,
   message: ChatMessage,
 ): boolean {
-  const queryKey = ['chat', 'messages', conversationId];
-
-  if (!queryClient.getQueryData(queryKey)) return false;
-
-  queryClient.setQueryData(
-    queryKey,
-    (
-      current:
-        | { pages: { items: ChatMessage[]; meta: unknown }[]; pageParams: number[] }
-        | undefined,
-    ) => {
-      if (
-        !current ||
-        current.pages.length === 0 ||
-        current.pages.some((page) => page.items.some((item) => item.id === message.id))
-      ) {
-        return current;
-      }
-      const [first, ...rest] = current.pages;
-      return {
-        ...current,
-        pages: [{ ...first, items: [message, ...first.items] }, ...rest],
-      };
-    },
-  );
+  if (!queryClient.getQueryData(['chat', 'messages', conversationId])) return false;
+  prependChatMessageToCache(queryClient, conversationId, message);
   return true;
 }
 
@@ -147,7 +126,7 @@ function ChatMessageComposer({
         aria-label={sendLabel}
         disabled={!messageText.trim() || isPending}
       >
-        <Send />
+        {isPending ? <LoaderCircle className="size-4 animate-spin" /> : <Send />}
       </Button>
     </form>
   );
@@ -274,8 +253,7 @@ export function ChatWorkspace({
     initialPageParam: 1,
     queryKey: ['chat', 'conversations'],
     queryFn: ({ pageParam }) => listConversations({ page: pageParam, limit: PAGE_SIZE }),
-    getNextPageParam: (lastPage) =>
-      lastPage.meta.hasNextPage ? lastPage.meta.page + 1 : undefined,
+    getNextPageParam,
   });
   const contactsQuery = useInfiniteQuery({
     initialPageParam: 1,
@@ -291,8 +269,7 @@ export function ChatWorkspace({
         limit: PAGE_SIZE,
         ...(submittedSearch && { search: submittedSearch }),
       }),
-    getNextPageParam: (lastPage) =>
-      lastPage.meta.hasNextPage ? lastPage.meta.page + 1 : undefined,
+    getNextPageParam,
   });
   const groupConversationsQuery = useInfiniteQuery({
     initialPageParam: 1,
@@ -305,8 +282,7 @@ export function ChatWorkspace({
         type: 'GROUP',
         ...(submittedSearch && { search: submittedSearch }),
       }),
-    getNextPageParam: (lastPage) =>
-      lastPage.meta.hasNextPage ? lastPage.meta.page + 1 : undefined,
+    getNextPageParam,
   });
   const conversations = useMemo(
     () => conversationsQuery.data?.pages.flatMap((page) => page.items) ?? [],
@@ -336,8 +312,7 @@ export function ChatWorkspace({
         limit: PAGE_SIZE,
       }),
     queryKey: ['chat', 'messages', activeConversationId],
-    getNextPageParam: (lastPage) =>
-      lastPage.meta.hasNextPage ? lastPage.meta.page + 1 : undefined,
+    getNextPageParam,
   });
   const messages = useMemo(() => {
     const seen = new Set<string>();
@@ -689,9 +664,7 @@ export function ChatWorkspace({
   ]);
 
   const toggleMember = (userId: string) =>
-    setSelectedMemberIds((current) =>
-      current.includes(userId) ? current.filter((id) => id !== userId) : [...current, userId],
-    );
+    setSelectedMemberIds((current) => toggleListItem(current, userId));
 
   useEffect(() => {
     const element = membersRef.current;
@@ -843,7 +816,7 @@ export function ChatWorkspace({
                 {groupConversationsQuery.isFetchingNextPage ? (
                   <LoaderCircle className="size-4 animate-spin" />
                 ) : (
-                  text.loading
+                  text.loadMore
                 )}
               </button>
             )}
@@ -914,8 +887,8 @@ export function ChatWorkspace({
     <main className="flex min-h-[calc(100dvh-8rem)] flex-col gap-4">
       <header className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold">{text.title}</h1>
-          <p className="text-muted-foreground text-sm">{text.description}</p>
+          <h1 className="text-2xl font-semibold tracking-tight">{text.title}</h1>
+          <p className="text-muted-foreground mt-1 text-sm">{text.description}</p>
         </div>
         {connected ? null : (
           <span className="text-muted-foreground flex items-center gap-2 text-sm" role="status">
@@ -995,19 +968,21 @@ export function ChatWorkspace({
                     activeConversation?.id === conversation.id ? 'bg-muted' : ''
                   }`}
                 >
-                  <Avatar className="mr-4 size-6 shrink-0">
-                    <AvatarImage
-                      alt={peer ? displayUser(peer) : ''}
-                      src={
-                        conversation.type === 'GROUP'
-                          ? '/images/example-image.png'
-                          : peer?.avatar || '/images/default-avatar.png'
-                      }
-                    />
-                    <AvatarFallback>
-                      {peer?.fullName?.[0] || peer?.username?.[0] || '?'}
-                    </AvatarFallback>
-                  </Avatar>
+                  {conversation.type === 'GROUP' ? (
+                    <div className="bg-primary/10 text-primary mr-3 flex size-9 shrink-0 items-center justify-center rounded-full">
+                      <Users className="size-4" />
+                    </div>
+                  ) : (
+                    <Avatar className="mr-3 size-9 shrink-0">
+                      <AvatarImage
+                        alt={peer ? displayUser(peer) : ''}
+                        src={peer?.avatar || DEFAULT_AVATAR_URL}
+                      />
+                      <AvatarFallback>
+                        {peer?.fullName?.[0] || peer?.username?.[0] || '?'}
+                      </AvatarFallback>
+                    </Avatar>
+                  )}
 
                   <div className="relative flex min-w-0 flex-1 flex-col justify-center pr-8">
                     <span className="truncate font-medium">{label}</span>
@@ -1038,7 +1013,10 @@ export function ChatWorkspace({
               <LoaderCircle className="text-muted-foreground mx-auto my-2 size-4 animate-spin" />
             )}
             {!conversations.length && !loadingConversations && (
-              <p className="text-muted-foreground p-4 text-sm">{text.noConversations}</p>
+              <div className="flex flex-col items-center justify-center gap-2 p-8 text-center">
+                <MessageCircle className="text-muted-foreground/50 size-8" />
+                <p className="text-muted-foreground text-sm">{text.noConversations}</p>
+              </div>
             )}
           </div>
         </aside>

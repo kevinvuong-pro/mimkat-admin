@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { logout } from '@/services/auth';
 import { useI18n } from '@/providers/i18n-provider';
+import { DEFAULT_AVATAR_URL, getUserInitials } from '@/lib/utils';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 
@@ -35,6 +36,8 @@ export function NavUser() {
 
   const profileIdentifier = currentUser?.username || currentUser?.id;
   const profileHref = profileIdentifier ? `/${profileIdentifier}` : '/home';
+  const avatarSrc = currentUser?.avatar || DEFAULT_AVATAR_URL;
+  const userInitials = getUserInitials(currentUser?.fullName, currentUser?.email);
 
   const closeMobileSidebar = () => {
     if (isMobile) setOpenMobile(false);
@@ -58,12 +61,9 @@ export function NavUser() {
               size="lg"
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
-              <Avatar className="h-8 w-8 rounded-lg grayscale">
-                <AvatarImage
-                  src={currentUser?.avatar || '/images/default-avatar.png'}
-                  alt={currentUser?.fullName}
-                />
-                <AvatarFallback className="rounded-lg">{currentUser?.fullName}</AvatarFallback>
+              <Avatar className="h-8 w-8 rounded-lg">
+                <AvatarImage src={avatarSrc} alt={currentUser?.fullName} />
+                <AvatarFallback className="rounded-lg">{userInitials}</AvatarFallback>
               </Avatar>
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium">{currentUser?.fullName}</span>
@@ -85,11 +85,8 @@ export function NavUser() {
                 className="hover:bg-accent focus:bg-accent flex items-center gap-2 px-1 py-1.5 text-left text-sm outline-none"
               >
                 <Avatar className="h-8 w-8 rounded-lg">
-                  <AvatarImage
-                    src={currentUser?.avatar || '/images/default-avatar.png'}
-                    alt={currentUser?.fullName}
-                  />
-                  <AvatarFallback className="rounded-lg">{currentUser?.fullName}</AvatarFallback>
+                  <AvatarImage src={avatarSrc} alt={currentUser?.fullName} />
+                  <AvatarFallback className="rounded-lg">{userInitials}</AvatarFallback>
                 </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-medium">{currentUser?.fullName}</span>

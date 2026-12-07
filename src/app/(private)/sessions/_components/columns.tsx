@@ -93,6 +93,7 @@ function SessionActions({ session }: { session: Session }) {
             <AlertDialogCancel disabled={isPending}>{t.sessions.cancel}</AlertDialogCancel>
             <AlertDialogAction
               disabled={isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={(event) => {
                 event.preventDefault();
                 mutate();

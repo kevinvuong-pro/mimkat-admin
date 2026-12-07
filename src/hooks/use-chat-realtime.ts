@@ -4,9 +4,11 @@ import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 import { useRef, useEffect, useCallback } from 'react';
 
+import type { ChatMessage } from '@/types';
 import { getUnreadSummary } from '@/services/chat';
 import { hasPermission } from '@/lib/auth/permissions';
 import { useQueryClient } from '@tanstack/react-query';
+import { prependChatMessageToCache } from '@/lib/chat/chat-cache';
 import { getUnreadNotificationCount } from '@/services/notifications';
 import { useChatSocket } from '@/components/chat/chat-socket-provider';
 import { useChatUnreadStore } from '@/stores/chat-unread/chat-unread-provider';
@@ -73,25 +75,7 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
       setConversationUnread(conversationId, unreadCount);
 
       // Cập nhật cache tin nhắn nếu đang mở hội thoại đó
-      const messageQueryKey = ['chat', 'messages', conversationId];
-      if (queryClient.getQueryData(messageQueryKey)) {
-        queryClient.setQueryData(
-          messageQueryKey,
-          (
-            current: { pages: { items: any[]; meta: unknown }[]; pageParams: number[] } | undefined,
-          ) => {
-            if (!current || current.pages.length === 0) return current;
-            if (current.pages.some((page) => page.items.some((item) => item.id === message.id))) {
-              return current;
-            }
-            const [first, ...rest] = current.pages;
-            return {
-              ...current,
-              pages: [{ ...first, items: [message, ...first.items] }, ...rest],
-            };
-          },
-        );
-      }
+      prependChatMessageToCache(queryClient, conversationId, message as ChatMessage);
 
       // Invalidate danh sách hội thoại để cập nhật lần cuối / unread realtime
       void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
@@ -126,6 +110,18 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
     [router, setConversationUnread, queryClient, currentUserId],
   );
 
+  const refreshChatUnreadSummary = useCallback(() => {
+    void getUnreadSummary()
+      .then((summary: any) => {
+        const data = summary.data ?? summary;
+        setUnreadSummary({
+          conversationUnreadCounts: data.conversationUnreadCounts ?? [],
+          unreadConversationCount: data.unreadConversationCount ?? 0,
+        });
+      })
+      .catch(() => {});
+  }, [setUnreadSummary]);
+
   // Khi tạo cuộc hội thoại mới (bên phía người được thêm / người nhận)
   const handleConversationNew = useCallback(
     (conversation: {
@@ -136,15 +132,7 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
       updatedAt: string | Date;
     }) => {
       void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
-      void getUnreadSummary()
-        .then((summary: any) => {
-          const data = summary.data ?? summary;
-          setUnreadSummary({
-            conversationUnreadCounts: data.conversationUnreadCounts ?? [],
-            unreadConversationCount: data.unreadConversationCount ?? 0,
-          });
-        })
-        .catch(() => {});
+      refreshChatUnreadSummary();
       if (conversation.type === 'DIRECT') return;
       if (conversation.createdById && conversation.createdById === currentUserId) return;
       toast('Cuộc hội thoại mới', {
@@ -161,7 +149,7 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
         },
       });
     },
-    [router, queryClient, setUnreadSummary, currentUserId],
+    [router, queryClient, refreshChatUnreadSummary, currentUserId],
   );
 
   // Thông báo mới (sidebar badge + làm mới danh sách inbox nếu đang mở)
@@ -192,15 +180,7 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
       lastUnreadSyncAtRef.current = now;
 
       if (canReadChat) {
-        void getUnreadSummary()
-          .then((summary: any) => {
-            const data = summary.data ?? summary;
-            setUnreadSummary({
-              conversationUnreadCounts: data.conversationUnreadCounts ?? [],
-              unreadConversationCount: data.unreadConversationCount ?? 0,
-            });
-          })
-          .catch(() => {});
+        refreshChatUnreadSummary();
       } else {
         setUnreadSummary({ conversationUnreadCounts: [], unreadConversationCount: 0 });
       }
@@ -219,6 +199,7 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
       currentUserId,
       canReadChat,
       canReadNotifications,
+      refreshChatUnreadSummary,
       setUnreadSummary,
       setNotificationUnreadCount,
     ],

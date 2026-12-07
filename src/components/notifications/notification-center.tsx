@@ -8,20 +8,19 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import {
   revokeFcmToken,
-  registerFcmToken,
   listNotifications,
   createNotification,
   markNotificationRead,
   getUnreadNotificationCount,
 } from '@/services/notifications';
 import {
-  buildSyncedPushKey,
-  setSyncedPushToken,
+  registerWebPushToken,
   clearSyncedPushToken,
   syncPushTokenForUser,
   isPushDisabledForUser,
   setPushDisabledForUser,
 } from '@/lib/notifications/push-sync';
+import { toggleListItem } from '@/lib/utils';
 import { listUsers } from '@/services/rbac';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -153,14 +152,7 @@ export function NotificationCenter() {
     setIsPushUpdating(true);
     try {
       const token = await requestPushToken();
-      await registerFcmToken({
-        token,
-        platform: 'WEB',
-        deviceType: 'web',
-        deviceName: navigator.userAgent.slice(0, 100),
-        userAgent: navigator.userAgent.slice(0, 1024),
-      });
-      setSyncedPushToken(buildSyncedPushKey(currentUserId, token));
+      await registerWebPushToken(currentUserId, token);
       setPushDisabledForUser(currentUserId, false);
       setPermission(Notification.permission);
       setPushEnabled(true);
@@ -197,9 +189,7 @@ export function NotificationCenter() {
       return;
     }
 
-    setSelectedUserIds((selected) =>
-      selected.includes(userId) ? selected.filter((id) => id !== userId) : [...selected, userId],
-    );
+    setSelectedUserIds((selected) => toggleListItem(selected, userId));
   };
 
   const submitNotification = (event: React.FormEvent<HTMLFormElement>) => {
@@ -383,7 +373,7 @@ export function NotificationCenter() {
                 <label className="block space-y-2 text-sm font-medium">
                   {t.notifications.fieldMessage}
                   <textarea
-                    className="border-input bg-background min-h-24 w-full rounded-md border px-3 py-2 text-sm"
+                    className="border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 min-h-24 w-full rounded-md border px-3 py-2 text-sm outline-none focus-visible:ring-[3px]"
                     value={body}
                     onChange={(event) => setBody(event.target.value)}
                     maxLength={4000}
@@ -444,13 +434,18 @@ export function NotificationCenter() {
               </p>
             )}
             {pageData?.items.length === 0 && (
-              <p className="text-muted-foreground text-sm">{t.notifications.emptyInbox}</p>
+              <div className="flex flex-col items-center justify-center gap-2 py-8 text-center">
+                <Bell className="text-muted-foreground/50 size-8" />
+                <p className="text-muted-foreground text-sm">{t.notifications.emptyInbox}</p>
+              </div>
             )}
             {pageData?.items.map((notification) => (
               <button
                 key={notification.id}
                 type="button"
-                className="hover:bg-muted/50 w-full rounded-md border p-4 text-left"
+                className={`hover:bg-muted/50 w-full rounded-lg border p-4 text-left transition-colors ${
+                  !notification.readAt ? 'border-primary/25 bg-primary/[0.03]' : ''
+                }`}
                 onClick={() => {
                   if (!notification.readAt)
                     markReadMutation.mutate({ notificationId: notification.id });

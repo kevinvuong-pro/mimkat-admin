@@ -29,6 +29,8 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { DEFAULT_AVATAR_URL } from '@/lib/utils';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
 import { hasPermission } from '@/lib/auth/permissions';
 import { User, ErrorResponse, ChangePasswordRequest } from '@/types';
@@ -196,8 +198,16 @@ export default function ProfilePage() {
               <CardTitle>{t.profile.contact}</CardTitle>
               <CardDescription>{t.profile.contactDescription}</CardDescription>
             </CardHeader>
-            <CardContent>
-              <Loader2 className="text-primary size-6 animate-spin" />
+            <CardContent className="space-y-4">
+              <div className="flex items-center gap-4">
+                <Skeleton className="size-16 rounded-full" />
+                <div className="space-y-2">
+                  <Skeleton className="h-5 w-40" />
+                  <Skeleton className="h-4 w-28" />
+                </div>
+              </div>
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-2/3" />
             </CardContent>
           </Card>
         </div>
@@ -263,7 +273,7 @@ export default function ProfilePage() {
             <div className="mb-6 flex flex-col gap-4 rounded-lg border p-4 sm:flex-row sm:items-center">
               <Avatar className="size-20 rounded-xl">
                 <AvatarImage
-                  src={displayUser.avatar || '/images/default-avatar.png'}
+                  src={displayUser.avatar || DEFAULT_AVATAR_URL}
                   alt={displayUser.fullName || t.profile.photo}
                 />
                 <AvatarFallback className="rounded-xl">

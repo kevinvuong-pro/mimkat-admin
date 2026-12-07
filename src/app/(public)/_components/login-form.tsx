@@ -5,8 +5,8 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Eye, EyeOff } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 
@@ -106,10 +106,12 @@ export function LoginForm() {
                     type={showPassword ? 'text' : 'password'}
                     placeholder={t.login.password}
                     autoComplete="current-password"
+                    className="pr-10"
                     {...field}
                   />
                   <button
                     type="button"
+                    aria-label={t.home.togglePasswordVisibility}
                     onClick={() => setShowPassword((prev) => !prev)}
                     className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2 transition-colors"
                   >
@@ -122,6 +124,7 @@ export function LoginForm() {
           )}
         />
         <Button className="w-full" type="submit" disabled={isPending}>
+          {isPending && <Loader2 className="size-4 animate-spin" />}
           {t.login.submit}
         </Button>
       </form>

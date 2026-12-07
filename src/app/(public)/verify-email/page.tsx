@@ -50,25 +50,25 @@ function VerifyEmailContent() {
   }, [router, countdown]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-blue-100 via-blue-300 to-blue-500 p-4 dark:from-blue-900 dark:via-blue-800 dark:to-blue-950">
+    <div className="bg-background flex min-h-dvh items-center justify-center p-4">
       <div className="w-full max-w-md">
-        <div className="space-y-6 rounded-lg border border-slate-300 bg-white p-8 shadow-2xl dark:border-slate-600 dark:bg-slate-800">
+        <div className="border-border bg-card text-card-foreground space-y-6 rounded-xl border p-8 shadow-sm">
           {isLoading ? (
             <div className="space-y-4 text-center">
               <div className="flex justify-center">
-                <Loader2 className="h-16 w-16 animate-spin text-blue-500" />
+                <Loader2 className="text-primary h-14 w-14 animate-spin" />
               </div>
-              <h2 className="text-2xl font-bold tracking-tight">{t.verifyEmail.loading}</h2>
+              <h1 className="text-2xl font-semibold tracking-tight">{t.verifyEmail.loading}</h1>
               <p className="text-muted-foreground text-sm">{t.verifyEmail.verifying}</p>
             </div>
           ) : error ? (
             <div className="space-y-4 text-center">
               <div className="flex justify-center">
-                <XCircle className="h-16 w-16 text-red-500" />
+                <XCircle className="text-destructive h-14 w-14" />
               </div>
-              <h2 className="text-2xl font-bold tracking-tight text-red-600 dark:text-red-400">
+              <h1 className="text-destructive text-2xl font-semibold tracking-tight">
                 {t.verifyEmail.error}
-              </h2>
+              </h1>
               <p className="text-muted-foreground text-sm">{error.message}</p>
               <div className="space-y-3 pt-4">
                 <Button asChild className="w-full">
@@ -79,13 +79,13 @@ function VerifyEmailContent() {
           ) : isSuccess ? (
             <div className="space-y-4 text-center">
               <div className="flex justify-center">
-                <CheckCircle2 className="h-16 w-16 text-green-500" />
+                <CheckCircle2 className="h-14 w-14 text-emerald-500" />
               </div>
-              <h2 className="text-2xl font-bold tracking-tight text-green-600 dark:text-green-400">
+              <h1 className="text-2xl font-semibold tracking-tight text-emerald-600 dark:text-emerald-400">
                 {t.verifyEmail.success}
-              </h2>
+              </h1>
               <p className="text-muted-foreground text-sm">{t.verifyEmail.successMessage}</p>
-              <div className="rounded-lg bg-slate-100 p-4 dark:bg-slate-700">
+              <div className="bg-muted rounded-lg p-4">
                 <p className="text-sm font-medium">
                   {t.verifyEmail.redirectingIn.replace('{countdown}', countdown.toString())}
                 </p>
@@ -99,10 +99,15 @@ function VerifyEmailContent() {
           ) : (
             <div className="space-y-4 text-center">
               <div className="flex justify-center">
-                <Mail className="h-16 w-16 text-blue-500" />
+                <Mail className="text-primary h-14 w-14" />
               </div>
-              <h2 className="text-2xl font-bold tracking-tight">{t.verifyEmail.title}</h2>
+              <h1 className="text-2xl font-semibold tracking-tight">{t.verifyEmail.title}</h1>
               <p className="text-muted-foreground text-sm">{t.verifyEmail.checkEmailLink}</p>
+              <div className="pt-2">
+                <Button asChild variant="outline" className="w-full">
+                  <Link href="/login">{t.verifyEmail.backToLogin}</Link>
+                </Button>
+              </div>
             </div>
           )}
         </div>
@@ -115,10 +120,8 @@ export default function VerifyEmailPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-blue-100 via-blue-300 to-blue-500 p-4 dark:from-blue-900 dark:via-blue-800 dark:to-blue-950">
-          <div className="flex items-center justify-center">
-            <Loader2 className="h-16 w-16 animate-spin text-white" />
-          </div>
+        <div className="bg-background flex min-h-dvh items-center justify-center p-4">
+          <Loader2 className="text-muted-foreground h-10 w-10 animate-spin" />
         </div>
       }
     >

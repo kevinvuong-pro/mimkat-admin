@@ -1,6 +1,7 @@
 'use client';
 
 import axios from 'axios';
+import { Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { StoreApi, useStore } from 'zustand';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -9,6 +10,7 @@ import { useState, useContext, useEffect, createContext } from 'react';
 import { getMe } from '@/services/users';
 import { CurrentUserState } from '@/types';
 import { Button } from '@/components/ui/button';
+import { useI18n } from '@/providers/i18n-provider';
 import { createCurrentUserStore } from './current-user-store';
 import { clearTokens, getAccessToken } from '@/lib/auth/auth-token-storage';
 
@@ -26,6 +28,7 @@ const isAuthError = (error: unknown): boolean => {
 export const CurrentUserStoreProvider = ({ children }: { children: React.ReactNode }) => {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { t } = useI18n();
   const [store] = useState(() => createCurrentUserStore({ currentUser: undefined }));
   const syncedUser = useStore(store, (state) => state.currentUser);
 
@@ -55,16 +58,20 @@ export const CurrentUserStoreProvider = ({ children }: { children: React.ReactNo
     }
   }, [shouldLogout, queryClient, router]);
 
-  if (isLoading || shouldLogout) return null;
+  if (isLoading || shouldLogout) {
+    return (
+      <div className="bg-background flex min-h-screen items-center justify-center">
+        <Loader2 className="text-muted-foreground size-6 animate-spin" />
+      </div>
+    );
+  }
 
   if (error && !currentUser) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-3 p-4 text-center">
-        <p className="text-muted-foreground text-sm">
-          Unable to load your account right now. Please try again.
-        </p>
+      <div className="bg-background flex min-h-screen flex-col items-center justify-center gap-3 p-4 text-center">
+        <p className="text-muted-foreground text-sm">{t.home.accountLoadError}</p>
         <Button type="button" variant="outline" onClick={() => void refetch()}>
-          Retry
+          {t.home.retry}
         </Button>
       </div>
     );

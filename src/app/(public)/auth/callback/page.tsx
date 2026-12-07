@@ -1,5 +1,6 @@
 'use client';
 
+import { Loader2 } from 'lucide-react';
 import { useLayoutEffect } from 'react';
 
 import { setTokens } from '@/lib/auth/auth-token-storage';
@@ -24,5 +25,9 @@ export default function GoogleAuthCallbackPage() {
     window.location.replace('/home');
   }, []);
 
-  return null;
+  return (
+    <div className="bg-background flex min-h-dvh items-center justify-center">
+      <Loader2 className="text-muted-foreground size-6 animate-spin" />
+    </div>
+  );
 }

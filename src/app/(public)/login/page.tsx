@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { Suspense } from 'react';
-import { Command } from 'lucide-react';
 
 import { useI18n } from '@/providers/i18n-provider';
 import { LoginForm } from '../_components/login-form';
@@ -12,33 +12,62 @@ export default function LoginV1() {
   const { t } = useI18n();
 
   return (
-    <div className="flex h-dvh">
+    <div className="flex min-h-dvh">
       <div className="bg-primary hidden lg:block lg:w-1/3">
         <div className="flex h-full flex-col items-center justify-center p-12 text-center">
           <div className="space-y-6">
-            <Command className="text-primary-foreground mx-auto size-12" />
+            <Image
+              src="/images/logo.png"
+              alt="Mimkat"
+              width={56}
+              height={56}
+              className="mx-auto size-14 rounded-xl bg-white/95 p-2 shadow-sm"
+            />
             <div className="space-y-2">
-              <h1 className="text-primary-foreground text-5xl font-light">{t.login.heroTitle}</h1>
+              <h2 className="text-primary-foreground text-5xl font-light">{t.login.heroTitle}</h2>
               <p className="text-primary-foreground/80 text-xl">{t.login.heroSubtitle}</p>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="bg-background flex w-full items-center justify-center p-8 lg:w-2/3">
-        <div className="w-full max-w-md space-y-10 py-24 lg:py-32">
-          <div className="space-y-4 text-center">
-            <div className="font-medium tracking-tight">{t.login.pageTitle}</div>
-            <div className="text-muted-foreground mx-auto max-w-xl">{t.login.pageDescription}</div>
+      <div className="bg-background flex w-full items-center justify-center p-6 sm:p-8 lg:w-2/3">
+        <div className="w-full max-w-md space-y-8 py-12 lg:py-20">
+          <div className="space-y-2 text-center">
+            <Image
+              src="/images/logo.png"
+              alt="Mimkat"
+              width={44}
+              height={44}
+              className="mx-auto mb-3 size-11 rounded-lg object-contain lg:hidden"
+            />
+            <h1 className="text-2xl font-semibold tracking-tight">{t.login.pageTitle}</h1>
+            <p className="text-muted-foreground mx-auto max-w-xl text-sm">
+              {t.login.pageDescription}
+            </p>
           </div>
           <div className="space-y-4">
             <Suspense fallback={<div className="bg-muted h-[200px] animate-pulse rounded-md" />}>
               <LoginForm />
             </Suspense>
+            <div className="relative py-1">
+              <div className="absolute inset-0 flex items-center">
+                <span className="border-border w-full border-t" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-background text-muted-foreground px-2">
+                  {t.home.orContinueWith}
+                </span>
+              </div>
+            </div>
             <GoogleButton className="w-full" variant="outline" />
-            <p className="text-muted-foreground text-center text-xs">
+            <p className="text-muted-foreground border-border border-t pt-4 text-center text-sm">
               {t.login.noAccount}{' '}
-              <Link prefetch={false} href="/register" className="text-primary">
+              <Link
+                prefetch={false}
+                href="/register"
+                className="text-primary font-medium hover:underline"
+              >
                 {t.login.register}
               </Link>
             </p>

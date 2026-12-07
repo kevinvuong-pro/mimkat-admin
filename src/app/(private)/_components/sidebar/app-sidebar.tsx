@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { useShallow } from 'zustand/react/shallow';
-import { Bell, Command, ShieldCheck, MessageCircle, LayoutDashboard } from 'lucide-react';
+import { Bell, ShieldCheck, MessageCircle, LayoutDashboard } from 'lucide-react';
 
 import {
   Sidebar,
@@ -36,6 +37,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   const permissions = currentPermissions ?? [];
 
+  const formatBadgeCount = (count: number) => (count > 99 ? '99+' : count);
+
   return (
     <Sidebar {...props} variant={sidebarVariant} collapsible={sidebarCollapsible}>
       <SidebarHeader>
@@ -43,7 +46,13 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           <SidebarMenuItem>
             <SidebarMenuButton asChild>
               <Link prefetch={false} href="/home">
-                <Command />
+                <Image
+                  src="/images/logo.png"
+                  alt="Mimkat"
+                  width={20}
+                  height={20}
+                  className="size-5 shrink-0 rounded-sm object-contain"
+                />
                 <span className="text-base font-semibold">Mimkat Admin</span>
               </Link>
             </SidebarMenuButton>
@@ -70,7 +79,12 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                         title: t.sidebar.messages,
                         badge:
                           unreadConversationCount > 0 ? (
-                            <Badge variant="destructive">{unreadConversationCount}</Badge>
+                            <Badge
+                              variant="destructive"
+                              className="h-5 min-w-5 px-1.5 text-[11px] tabular-nums"
+                            >
+                              {formatBadgeCount(unreadConversationCount)}
+                            </Badge>
                           ) : undefined,
                       },
                     ]
@@ -83,7 +97,12 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                         title: t.sidebar.notifications,
                         badge:
                           notificationUnreadCount > 0 ? (
-                            <Badge variant="destructive">{notificationUnreadCount}</Badge>
+                            <Badge
+                              variant="destructive"
+                              className="h-5 min-w-5 px-1.5 text-[11px] tabular-nums"
+                            >
+                              {formatBadgeCount(notificationUnreadCount)}
+                            </Badge>
                           ) : undefined,
                       },
                     ]

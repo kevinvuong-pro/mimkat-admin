@@ -22,3 +22,12 @@ export const handleApiError = (error: unknown): ErrorResponse => {
     path: axios.isAxiosError(error) ? error.config?.url || error.request?.path || '' : '',
   };
 };
+
+export const executeRequest = async <T>(request: () => Promise<{ data: T }>): Promise<T> => {
+  try {
+    const response = await request();
+    return response.data;
+  } catch (error) {
+    throw handleApiError(error);
+  }
+};

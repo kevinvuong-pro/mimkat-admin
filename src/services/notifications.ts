@@ -12,79 +12,37 @@ import type {
   UnreadNotificationCountResponse,
 } from '@/types';
 import { apiClient } from '@/lib/api/api-client';
-import { handleApiError } from '@/lib/api/error-handler';
+import { executeRequest } from '@/lib/api/error-handler';
 
-const revokeFcmToken = async (data: RevokeFcmTokenRequest) => {
-  try {
-    const enpoint = '/notifications/devices';
+const revokeFcmToken = (data: RevokeFcmTokenRequest) =>
+  executeRequest<RevokeFcmTokenResponse['data']>(() =>
+    apiClient.delete('/notifications/devices', { data }),
+  );
 
-    const response: RevokeFcmTokenResponse = await apiClient.delete(enpoint, { data });
+const registerFcmToken = (data: RegisterFcmTokenRequest) =>
+  executeRequest<RegisterFcmTokenResponse['data']>(() =>
+    apiClient.post('/notifications/devices', data),
+  );
 
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
-};
+const listNotifications = (data: ListNotificationsRequest) =>
+  executeRequest<ListNotificationsResponse['data']>(() =>
+    apiClient.get('/notifications', { params: data }),
+  );
 
-const registerFcmToken = async (data: RegisterFcmTokenRequest) => {
-  try {
-    const enpoint = '/notifications/devices';
+const createNotification = (data: CreateNotificationRequest) =>
+  executeRequest<CreateNotificationResponse['data']>(() =>
+    apiClient.post('/admin/notifications', data),
+  );
 
-    const response: RegisterFcmTokenResponse = await apiClient.post(enpoint, data);
+const markNotificationRead = (data: MarkNotificationReadRequest) =>
+  executeRequest<MarkNotificationReadResponse['data']>(() =>
+    apiClient.patch(`/notifications/${data.notificationId}/read`),
+  );
 
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
-};
-
-const listNotifications = async (data: ListNotificationsRequest) => {
-  try {
-    const enpoint = '/notifications';
-
-    const response: ListNotificationsResponse = await apiClient.get(enpoint, { params: data });
-
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
-};
-
-const createNotification = async (data: CreateNotificationRequest) => {
-  try {
-    const enpoint = '/admin/notifications';
-
-    const response: CreateNotificationResponse = await apiClient.post(enpoint, data);
-
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
-};
-
-const markNotificationRead = async (data: MarkNotificationReadRequest) => {
-  try {
-    const enpoint = `/notifications/${data.notificationId}/read`;
-
-    const response: MarkNotificationReadResponse = await apiClient.patch(enpoint);
-
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
-};
-
-const getUnreadNotificationCount = async () => {
-  try {
-    const endpoint = '/notifications/unread-count';
-
-    const response: UnreadNotificationCountResponse = await apiClient.get(endpoint);
-
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
-};
+const getUnreadNotificationCount = () =>
+  executeRequest<UnreadNotificationCountResponse['data']>(() =>
+    apiClient.get('/notifications/unread-count'),
+  );
 
 export {
   revokeFcmToken,

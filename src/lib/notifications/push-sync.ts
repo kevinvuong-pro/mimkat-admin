@@ -30,6 +30,17 @@ const setPushDisabledForUser = (userId: string, disabled: boolean): void => {
 
 const buildSyncedPushKey = (userId: string, token: string) => `${userId}:${token}`;
 
+const registerWebPushToken = async (userId: string, token: string): Promise<void> => {
+  await registerFcmToken({
+    token,
+    platform: 'WEB',
+    deviceType: 'web',
+    deviceName: navigator.userAgent.slice(0, 100),
+    userAgent: navigator.userAgent.slice(0, 1024),
+  });
+  setSyncedPushToken(buildSyncedPushKey(userId, token));
+};
+
 const syncPushTokenForUser = async (userId: string, token: string): Promise<void> => {
   const syncKey = buildSyncedPushKey(userId, token);
   if (getSyncedPushToken() === syncKey) return;
@@ -39,15 +50,7 @@ const syncPushTokenForUser = async (userId: string, token: string): Promise<void
     return;
   }
 
-  const promise = registerFcmToken({
-    token,
-    platform: 'WEB',
-    deviceType: 'web',
-    deviceName: navigator.userAgent.slice(0, 100),
-    userAgent: navigator.userAgent.slice(0, 1024),
-  }).then(() => {
-    setSyncedPushToken(syncKey);
-  });
+  const promise = registerWebPushToken(userId, token);
 
   inFlightPushSync = { key: syncKey, promise };
   try {
@@ -60,6 +63,7 @@ const syncPushTokenForUser = async (userId: string, token: string): Promise<void
 export {
   setSyncedPushToken,
   buildSyncedPushKey,
+  registerWebPushToken,
   syncPushTokenForUser,
   clearSyncedPushToken,
   isPushDisabledForUser,

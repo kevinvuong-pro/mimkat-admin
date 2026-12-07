@@ -13,20 +13,11 @@ import {
   GetProfileByIdentifierResponse,
 } from '@/types';
 import { apiClient } from '@/lib/api/api-client';
-import { handleApiError } from '@/lib/api/error-handler';
 import { clearTokens } from '@/lib/auth/auth-token-storage';
+import { executeRequest, handleApiError } from '@/lib/api/error-handler';
 
-const getMe = async (): Promise<CurrentUser> => {
-  try {
-    const endpoint = '/users/me';
-
-    const response: GetMeResponse = await apiClient.get(endpoint);
-
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
-};
+const getMe = (): Promise<CurrentUser> =>
+  executeRequest<GetMeResponse['data']>(() => apiClient.get('/users/me'));
 
 const logoutDevice = async (sessionId: string) => {
   try {
@@ -36,66 +27,39 @@ const logoutDevice = async (sessionId: string) => {
   }
 };
 
-const uploadAvatar = async (data: UploadAvatarRequest) => {
-  try {
-    const formData = new FormData();
-    formData.append('file', data.file);
-
-    const response: UploadAvatarResponse = await apiClient.put('/users/me/avatar', formData, {
+const uploadAvatar = (data: UploadAvatarRequest) => {
+  const formData = new FormData();
+  formData.append('file', data.file);
+  return executeRequest<UploadAvatarResponse['data']>(() =>
+    apiClient.put('/users/me/avatar', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
-    });
-
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
+    }),
+  );
 };
 
-const updateProfile = async (data: UpdateProfileRequest) => {
-  try {
-    const response: UpdateProfileResponse = await apiClient.put('/users/me', data);
-
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
-};
+const updateProfile = (data: UpdateProfileRequest) =>
+  executeRequest<UpdateProfileResponse['data']>(() => apiClient.put('/users/me', data));
 
 const changePassword = async (data: ChangePasswordRequest) => {
-  try {
-    const response: ChangePasswordResponse = await apiClient.put('/users/password', data);
-    clearTokens();
-
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
+  const result = await executeRequest<ChangePasswordResponse['data']>(() =>
+    apiClient.put('/users/password', data),
+  );
+  clearTokens();
+  return result;
 };
 
 const logoutAllDevices = async (_data?: LogoutAllDevicesRequest) => {
-  try {
-    const endpoint = '/users/sessions';
-
-    const response: LogoutAllDevicesResponse = await apiClient.delete(endpoint);
-    clearTokens();
-
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
+  const result = await executeRequest<LogoutAllDevicesResponse['data']>(() =>
+    apiClient.delete('/users/sessions'),
+  );
+  clearTokens();
+  return result;
 };
 
-const getProfileByIdentifier = async (data: GetProfileByIdentifierRequest) => {
-  try {
-    const endpoint = `/users/${data.identifier}`;
-
-    const response: GetProfileByIdentifierResponse = await apiClient.get(endpoint);
-
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
-};
+const getProfileByIdentifier = (data: GetProfileByIdentifierRequest) =>
+  executeRequest<GetProfileByIdentifierResponse['data']>(() =>
+    apiClient.get(`/users/${data.identifier}`),
+  );
 
 export {
   getMe,

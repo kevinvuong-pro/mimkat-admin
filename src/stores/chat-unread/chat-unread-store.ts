@@ -21,6 +21,27 @@ export type ChatUnreadState = {
   setConversationUnread: (conversationId: string, unreadCount: number) => void;
 };
 
+function updateConversationUnread(
+  state: ChatUnreadState,
+  conversationId: string,
+  unreadCount: number,
+  createIfMissing: boolean,
+): Partial<ChatUnreadState> | ChatUnreadState {
+  const existing = state.conversationUnreadCounts.find((c) => c.conversationId === conversationId);
+  if (existing && existing.unreadCount === unreadCount) return state;
+  if (!existing && (!createIfMissing || unreadCount === 0)) return state;
+
+  const counts = existing
+    ? state.conversationUnreadCounts.map((c) =>
+        c.conversationId === conversationId ? { ...c, unreadCount } : c,
+      )
+    : [...state.conversationUnreadCounts, { conversationId, unreadCount }];
+  return {
+    conversationUnreadCounts: counts,
+    unreadConversationCount: counts.filter((c) => c.unreadCount > 0).length,
+  };
+}
+
 export const createChatUnreadStore = (init?: Partial<ChatUnreadState>) =>
   createStore<ChatUnreadState>()((set) => ({
     activeConversationId: init?.activeConversationId ?? null,
@@ -33,38 +54,9 @@ export const createChatUnreadStore = (init?: Partial<ChatUnreadState>) =>
         unreadConversationCount: summary.unreadConversationCount,
       }),
     setConversationUnread: (conversationId, unreadCount) =>
-      set((state) => {
-        const existing = state.conversationUnreadCounts.find(
-          (c) => c.conversationId === conversationId,
-        );
-        if (existing && existing.unreadCount === unreadCount) return state;
-        if (!existing && unreadCount === 0) return state;
-
-        const counts = existing
-          ? state.conversationUnreadCounts.map((c) =>
-              c.conversationId === conversationId ? { ...c, unreadCount } : c,
-            )
-          : [...state.conversationUnreadCounts, { conversationId, unreadCount }];
-        return {
-          conversationUnreadCounts: counts,
-          unreadConversationCount: counts.filter((c) => c.unreadCount > 0).length,
-        };
-      }),
+      set((state) => updateConversationUnread(state, conversationId, unreadCount, true)),
     markConversationRead: (conversationId) =>
-      set((state) => {
-        const existing = state.conversationUnreadCounts.find(
-          (c) => c.conversationId === conversationId,
-        );
-        if (!existing || existing.unreadCount === 0) return state;
-
-        const counts = state.conversationUnreadCounts.map((c) =>
-          c.conversationId === conversationId ? { ...c, unreadCount: 0 } : c,
-        );
-        return {
-          conversationUnreadCounts: counts,
-          unreadConversationCount: counts.filter((c) => c.unreadCount > 0).length,
-        };
-      }),
+      set((state) => updateConversationUnread(state, conversationId, 0, false)),
     setNotificationUnreadCount: (count) => set({ notificationUnreadCount: count }),
     incrementNotificationUnread: () =>
       set((state) => ({ notificationUnreadCount: state.notificationUnreadCount + 1 })),

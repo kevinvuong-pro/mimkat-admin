@@ -417,7 +417,7 @@ export default function AccessControlPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="p-5">
-                {(isCreatingRole || selectedRole) && (
+                {isCreatingRole || selectedRole ? (
                   <RoleEditor
                     catalog={catalog}
                     isSaving={saveRoleMutation.isPending}
@@ -456,6 +456,13 @@ export default function AccessControlPage() {
                       }
                     }}
                   />
+                ) : (
+                  <div className="flex flex-col items-center justify-center gap-3 py-12 text-center">
+                    <ShieldCheck className="text-muted-foreground/50 size-10" />
+                    <p className="text-muted-foreground max-w-xs text-sm">
+                      {t.home.selectRolePrompt}
+                    </p>
+                  </div>
                 )}
               </CardContent>
             </Card>
