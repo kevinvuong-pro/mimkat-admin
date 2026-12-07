@@ -9,7 +9,16 @@ import {
   useCallback,
   createContext,
 } from 'react';
-import { Video, PhoneOff, LoaderCircle, SwitchCamera } from 'lucide-react';
+import {
+  Mic,
+  Video,
+  MicOff,
+  Volume2,
+  VolumeX,
+  PhoneOff,
+  LoaderCircle,
+  SwitchCamera,
+} from 'lucide-react';
 
 import {
   Dialog,
@@ -44,14 +53,22 @@ interface ChatCallContextValue {
 
 const ChatCallContext = createContext<ChatCallContextValue | null>(null);
 
+const AUDIO_CONSTRAINTS: MediaTrackConstraints = {
+  autoGainControl: true,
+  echoCancellation: true,
+  noiseSuppression: true,
+};
+
 function createPeerConnection(
   socket: NonNullable<ReturnType<typeof useChatSocket>['socket']>,
   conversationId: string,
   iceServers: RTCIceServer[],
   onRemoteStream: (stream: MediaStream) => void,
+  onRemoteTrackReady: () => void,
   onError: () => void,
 ) {
   const peer = new RTCPeerConnection({ iceServers });
+  const remoteMediaStream = new MediaStream();
   peer.onicecandidate = ({ candidate }) => {
     if (candidate) {
       socket.emit('call:signal', {
@@ -61,14 +78,53 @@ function createPeerConnection(
       });
     }
   };
-  peer.ontrack = ({ streams }) => {
-    if (streams[0]) onRemoteStream(streams[0]);
+  peer.ontrack = (event) => {
+    const incomingTracks = event.streams[0]?.getTracks().length
+      ? event.streams[0].getTracks()
+      : [event.track];
+    for (const track of incomingTracks) {
+      const alreadyPresent = remoteMediaStream
+        .getTracks()
+        .some((existing) => existing.id === track.id);
+      if (!alreadyPresent) {
+        remoteMediaStream
+          .getTracks()
+          .filter((existing) => existing.kind === track.kind && existing.readyState === 'ended')
+          .forEach((stale) => remoteMediaStream.removeTrack(stale));
+        remoteMediaStream.addTrack(track);
+      }
+      track.onunmute = () => {
+        onRemoteTrackReady();
+      };
+    }
+    onRemoteStream(remoteMediaStream);
+    onRemoteTrackReady();
   };
   peer.onconnectionstatechange = () => {
     if (peer.connectionState === 'failed') onError();
   };
   return peer;
 }
+
+const requestCallMediaStream = async (): Promise<MediaStream> => {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: AUDIO_CONSTRAINTS,
+    video: { facingMode: 'user' },
+  });
+  const hasLiveAudio = stream.getAudioTracks().some((track) => track.readyState === 'live');
+  if (!hasLiveAudio) {
+    try {
+      const audioStream = await navigator.mediaDevices.getUserMedia({
+        audio: AUDIO_CONSTRAINTS,
+        video: false,
+      });
+      audioStream.getAudioTracks().forEach((track) => stream.addTrack(track));
+    } catch {
+      // Proceed with the existing stream if separate audio recovery fails.
+    }
+  }
+  return stream;
+};
 
 type CameraFacingMode = 'user' | 'environment';
 
@@ -118,6 +174,8 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   const currentPermissions = useCurrentUserStore((state) => state.currentUser?.permissions);
 
   const callAttemptRef = useRef(0);
+  const micMutedRef = useRef(false);
+  const remoteAudioMutedRef = useRef(false);
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const peerRef = useRef<RTCPeerConnection | null>(null);
@@ -127,10 +185,13 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
 
   const [callError, setCallError] = useState('');
   const [callBusy, setCallBusy] = useState(false);
+  const [micMuted, setMicMuted] = useState(false);
   const [callActive, setCallActive] = useState(false);
   const [callPeerLabel, setCallPeerLabel] = useState('');
   const [callDialogOpen, setCallDialogOpen] = useState(false);
   const [switchingCamera, setSwitchingCamera] = useState(false);
+  const [remoteAudioMuted, setRemoteAudioMuted] = useState(false);
+  const [remoteAudioBlocked, setRemoteAudioBlocked] = useState(false);
   const [hasMultipleCameras, setHasMultipleCameras] = useState(false);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
@@ -158,6 +219,11 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       setRemoteStream(null);
       setCallActive(false);
       setCallBusy(false);
+      micMutedRef.current = false;
+      remoteAudioMutedRef.current = false;
+      setMicMuted(false);
+      setRemoteAudioMuted(false);
+      setRemoteAudioBlocked(false);
       setHasMultipleCameras(false);
       setSwitchingCamera(false);
       setCameraFacingMode('user');
@@ -299,12 +365,110 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
     };
   }, [localStream]);
 
+  const attemptRemotePlayback = useCallback(() => {
+    const videoEl = remoteVideoRef.current;
+    if (!videoEl || !videoEl.srcObject) return;
+    videoEl.muted = remoteAudioMutedRef.current;
+    const playPromise = videoEl.play();
+    if (!playPromise) return;
+    void playPromise
+      .then(() => {
+        setRemoteAudioBlocked(false);
+      })
+      .catch(() => {
+        if (!remoteAudioMutedRef.current) {
+          setRemoteAudioBlocked(true);
+        }
+      });
+  }, []);
+
+  const recoverMicrophoneTrack = useCallback(async (attemptId: number) => {
+    if (
+      callAttemptRef.current !== attemptId ||
+      !peerRef.current ||
+      !navigator.mediaDevices?.getUserMedia
+    ) {
+      return;
+    }
+    try {
+      const audioStream = await navigator.mediaDevices.getUserMedia({
+        audio: AUDIO_CONSTRAINTS,
+        video: false,
+      });
+      const freshAudioTrack = audioStream.getAudioTracks()[0];
+      if (!freshAudioTrack) {
+        audioStream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      if (callAttemptRef.current !== attemptId || !peerRef.current) {
+        freshAudioTrack.stop();
+        return;
+      }
+      freshAudioTrack.enabled = !micMutedRef.current;
+      const audioSender = peerRef.current
+        .getSenders()
+        .find((sender) => sender.track?.kind === 'audio');
+      if (audioSender) {
+        await audioSender.replaceTrack(freshAudioTrack);
+      }
+      const existingVideoTracks = localStreamRef.current?.getVideoTracks() ?? [];
+      const updatedStream = new MediaStream([freshAudioTrack, ...existingVideoTracks]);
+      localStreamRef.current = updatedStream;
+      setLocalStream(updatedStream);
+    } catch {
+      // Ignore recovery errors if permission was revoked mid-call.
+    }
+  }, []);
+
+  const attachAudioRecovery = useCallback(
+    (stream: MediaStream, attemptId: number) => {
+      stream.getAudioTracks().forEach((track) => {
+        track.enabled = !micMutedRef.current;
+        track.onended = () => {
+          if (callAttemptRef.current === attemptId && peerRef.current) {
+            void recoverMicrophoneTrack(attemptId);
+          }
+        };
+      });
+    },
+    [recoverMicrophoneTrack],
+  );
+
   useEffect(() => {
-    if (localVideoRef.current) localVideoRef.current.srcObject = localStream;
+    const videoEl = localVideoRef.current;
+    if (!videoEl) return;
+    if (videoEl.srcObject !== localStream) {
+      videoEl.srcObject = localStream;
+    }
+    if (localStream) {
+      void videoEl.play().catch(() => undefined);
+    }
   }, [callActive, callBusy, callDialogOpen, incomingOffer, localStream]);
   useEffect(() => {
-    if (remoteVideoRef.current) remoteVideoRef.current.srcObject = remoteStream;
-  }, [callActive, callBusy, callDialogOpen, incomingOffer, remoteStream]);
+    micMutedRef.current = micMuted;
+    localStream?.getAudioTracks().forEach((track) => {
+      track.enabled = !micMuted;
+    });
+  }, [localStream, micMuted]);
+  useEffect(() => {
+    const videoEl = remoteVideoRef.current;
+    if (!videoEl) return;
+    if (videoEl.srcObject !== remoteStream) {
+      videoEl.srcObject = remoteStream;
+    }
+    if (remoteStream) {
+      attemptRemotePlayback();
+    }
+  }, [attemptRemotePlayback, callActive, callBusy, callDialogOpen, incomingOffer, remoteStream]);
+  useEffect(() => {
+    remoteAudioMutedRef.current = remoteAudioMuted;
+    const videoEl = remoteVideoRef.current;
+    if (!videoEl) return;
+    videoEl.muted = remoteAudioMuted;
+    if (!remoteAudioMuted && remoteStream) {
+      attemptRemotePlayback();
+    }
+  }, [attemptRemotePlayback, remoteAudioMuted, remoteStream]);
   useEffect(
     () => () => {
       callAttemptRef.current += 1;
@@ -324,17 +488,20 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       setCallDialogOpen(true);
       setCallBusy(true);
       setCallError('');
+      const acquiredStream: { current: MediaStream | null } = { current: null };
       try {
-        const { iceServers } = await getIceServers();
-        if (callAttemptRef.current !== attemptId) return;
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: true,
-          video: { facingMode: 'user' },
-        });
+        const [{ iceServers }, stream] = await Promise.all([
+          getIceServers(),
+          requestCallMediaStream().then((mediaStream) => {
+            acquiredStream.current = mediaStream;
+            return mediaStream;
+          }),
+        ]);
         if (callAttemptRef.current !== attemptId) {
           stream.getTracks().forEach((track) => track.stop());
           return;
         }
+        attachAudioRecovery(stream, attemptId);
         localStreamRef.current = stream;
         setCameraFacingMode(resolveFacingMode(stream.getVideoTracks()[0], 'user'));
         setLocalStream(stream);
@@ -343,6 +510,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
           conversationId,
           iceServers,
           setRemoteStream,
+          attemptRemotePlayback,
           showCallError,
         );
         peerRef.current = peer;
@@ -359,10 +527,11 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
         setCallActive(true);
         setCallBusy(false);
       } catch {
+        acquiredStream.current?.getTracks().forEach((track) => track.stop());
         if (callAttemptRef.current === attemptId) showCallError();
       }
     },
-    [canCall, socket, callBusy, showCallError],
+    [attachAudioRecovery, attemptRemotePlayback, canCall, socket, callBusy, showCallError],
   );
 
   const answerCall = async () => {
@@ -370,17 +539,20 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
     const attemptId = ++callAttemptRef.current;
     setCallBusy(true);
     setCallError('');
+    const acquiredStream: { current: MediaStream | null } = { current: null };
     try {
-      const { iceServers } = await getIceServers();
-      if (callAttemptRef.current !== attemptId) return;
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
-        video: { facingMode: 'user' },
-      });
+      const [{ iceServers }, stream] = await Promise.all([
+        getIceServers(),
+        requestCallMediaStream().then((mediaStream) => {
+          acquiredStream.current = mediaStream;
+          return mediaStream;
+        }),
+      ]);
       if (callAttemptRef.current !== attemptId) {
         stream.getTracks().forEach((track) => track.stop());
         return;
       }
+      attachAudioRecovery(stream, attemptId);
       localStreamRef.current = stream;
       setCameraFacingMode(resolveFacingMode(stream.getVideoTracks()[0], 'user'));
       setLocalStream(stream);
@@ -389,6 +561,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
         callConversationId,
         iceServers,
         setRemoteStream,
+        attemptRemotePlayback,
         showCallError,
       );
       peerRef.current = peer;
@@ -410,6 +583,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       setCallActive(true);
       setCallBusy(false);
     } catch {
+      acquiredStream.current?.getTracks().forEach((track) => track.stop());
       if (callAttemptRef.current === attemptId) showCallError();
     }
   };
@@ -437,10 +611,14 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       if (videoSender) {
         await videoSender.replaceTrack(track);
       }
-      const updatedStream = new MediaStream([...audioTracks, track]);
+      const liveAudioTracks = audioTracks.filter((audioTrack) => audioTrack.readyState === 'live');
+      const updatedStream = new MediaStream([...liveAudioTracks, track]);
       localStreamRef.current = updatedStream;
       setLocalStream(updatedStream);
       setCameraFacingMode(resolveFacingMode(track, fallbackMode));
+      if (liveAudioTracks.length === 0) {
+        void recoverMicrophoneTrack(attemptId);
+      }
     };
 
     try {
@@ -480,7 +658,38 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
         setSwitchingCamera(false);
       }
     }
-  }, [callBusy, cameraFacingMode, switchingCamera, text.callError]);
+  }, [callBusy, cameraFacingMode, recoverMicrophoneTrack, switchingCamera, text.callError]);
+
+  const toggleMic = useCallback(() => {
+    setMicMuted((current) => {
+      const next = !current;
+      micMutedRef.current = next;
+      localStreamRef.current?.getAudioTracks().forEach((track) => {
+        track.enabled = !next;
+      });
+      return next;
+    });
+  }, []);
+
+  const toggleRemoteAudio = useCallback(() => {
+    if (remoteAudioBlocked) {
+      remoteAudioMutedRef.current = false;
+      setRemoteAudioMuted(false);
+      attemptRemotePlayback();
+      return;
+    }
+    setRemoteAudioMuted((current) => {
+      const next = !current;
+      remoteAudioMutedRef.current = next;
+      if (remoteVideoRef.current) {
+        remoteVideoRef.current.muted = next;
+        if (!next) {
+          attemptRemotePlayback();
+        }
+      }
+      return next;
+    });
+  }, [attemptRemotePlayback, remoteAudioBlocked]);
 
   const isIncomingWaiting = Boolean(incomingOffer && !callBusy && !callActive && !localStream);
   const showCallVideos = Boolean(callActive || localStream || callBusy);
@@ -541,6 +750,8 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
                       ref={remoteVideoRef}
                       autoPlay
                       playsInline
+                      muted={remoteAudioMuted}
+                      onLoadedMetadata={attemptRemotePlayback}
                       className="bg-muted aspect-video w-full rounded-md object-cover"
                     />
                   </div>
@@ -563,7 +774,33 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
                 </p>
               )}
               {showCallVideos && (
-                <DialogFooter className="gap-2">
+                <DialogFooter className="flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant={micMuted ? 'secondary' : 'outline'}
+                    aria-pressed={micMuted}
+                    disabled={!localStream || callBusy}
+                    onClick={toggleMic}
+                  >
+                    {micMuted ? <MicOff /> : <Mic />}
+                    {micMuted ? text.unmuteMic : text.muteMic}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={
+                      remoteAudioBlocked ? 'default' : remoteAudioMuted ? 'secondary' : 'outline'
+                    }
+                    aria-pressed={remoteAudioMuted}
+                    disabled={callBusy}
+                    onClick={toggleRemoteAudio}
+                  >
+                    {remoteAudioMuted && !remoteAudioBlocked ? <VolumeX /> : <Volume2 />}
+                    {remoteAudioBlocked
+                      ? text.enableAudio
+                      : remoteAudioMuted
+                        ? text.unmuteSpeaker
+                        : text.muteSpeaker}
+                  </Button>
                   {canSwitchCamera && (
                     <Button
                       type="button"
