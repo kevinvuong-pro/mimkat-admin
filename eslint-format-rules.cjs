@@ -140,6 +140,7 @@ function dependsOnStatements(targetStmt, priorStmts) {
   if (targetStmt.type === 'VariableDeclaration') {
     for (const decl of targetStmt.declarations) {
       collectReferencedIdentifiers(decl.init, referenced);
+      collectReferencedIdentifiers(decl.id, referenced);
     }
   } else {
     collectReferencedIdentifiers(targetStmt, referenced);
@@ -151,12 +152,47 @@ function dependsOnStatements(targetStmt, priorStmts) {
   return false;
 }
 
-function getStatementStartWithComments(stmt, sourceCode) {
-  const comments = sourceCode.getCommentsBefore(stmt);
+const CONTROL_FLOW_TYPES = new Set([
+  'IfStatement',
+  'ReturnStatement',
+  'ThrowStatement',
+  'SwitchStatement',
+  'TryStatement',
+  'ForStatement',
+  'ForInStatement',
+  'ForOfStatement',
+  'WhileStatement',
+  'DoWhileStatement',
+]);
+
+function hasControlFlowStatement(stmts) {
+  return stmts.some((s) => CONTROL_FLOW_TYPES.has(s.type));
+}
+
+function getStatementStartWithComments(stmt, sourceCode, prevStmt) {
+  const comments = sourceCode.getCommentsBefore(stmt).filter((comment) => {
+    if (prevStmt && comment.loc.start.line === prevStmt.loc.end.line) {
+      return false;
+    }
+    return true;
+  });
   if (comments.length > 0) {
     return comments[0];
   }
   return stmt;
+}
+
+function getStatementEndWithTrailingComment(stmt, sourceCode) {
+  const commentsAfter = sourceCode.getCommentsAfter(stmt);
+  let end = stmt.range[1];
+  for (const comment of commentsAfter) {
+    if (comment.loc.start.line === stmt.loc.end.line) {
+      end = comment.range[1];
+    } else {
+      break;
+    }
+  }
+  return end;
 }
 
 function getIndentation(node, sourceCode) {
@@ -165,17 +201,18 @@ function getIndentation(node, sourceCode) {
   return match ? match[1] : '';
 }
 
-function getStatementRangeWithLeadingComments(stmt, sourceCode) {
-  const startNode = getStatementStartWithComments(stmt, sourceCode);
+function getStatementRangeWithLeadingComments(stmt, sourceCode, prevStmt) {
+  const startNode = getStatementStartWithComments(stmt, sourceCode, prevStmt);
   const lineStart = sourceCode.getIndexFromLoc({
     line: startNode.loc.start.line,
     column: 0,
   });
-  return [lineStart, stmt.range[1]];
+  const end = getStatementEndWithTrailingComment(stmt, sourceCode);
+  return [lineStart, end];
 }
 
-function removeStatementFix(fixer, stmt, sourceCode) {
-  const [start, end] = getStatementRangeWithLeadingComments(stmt, sourceCode);
+function removeStatementFix(fixer, stmt, sourceCode, prevStmt) {
+  const [start, end] = getStatementRangeWithLeadingComments(stmt, sourceCode, prevStmt);
   const textAfter = sourceCode.text.slice(end);
   const trailingNewlines = textAfter.match(/^\r?\n+/);
   const removeEnd = trailingNewlines ? end + trailingNewlines[0].length : end;
@@ -218,10 +255,16 @@ const reactHooksOrderRule = {
         }
         if (firstNonHookIndex !== -1) {
           const interveningStmts = stmts.slice(firstNonHookIndex, info.index);
-          // Skip if this hook depends on any variable declared by preceding non-hook statements
-          if (dependsOnStatements(info.stmt, interveningStmts)) {
+          // Skip if this hook depends on preceding non-hook variables or sits after control-flow guards
+          if (
+            hasControlFlowStatement(interveningStmts) ||
+            dependsOnStatements(info.stmt, interveningStmts)
+          ) {
             continue;
           }
+
+          const prevOfInfo = info.index > 0 ? stmts[info.index - 1] : null;
+          const prevOfAnchor = firstNonHookIndex > 0 ? stmts[firstNonHookIndex - 1] : null;
 
           context.report({
             node: info.stmt,
@@ -230,17 +273,22 @@ const reactHooksOrderRule = {
               const [srcStart, srcEnd] = getStatementRangeWithLeadingComments(
                 info.stmt,
                 sourceCode,
+                prevOfInfo,
               );
               const stmtText = sourceCode.text.slice(srcStart, srcEnd);
               const anchorStmt = stmts[firstNonHookIndex];
-              const anchorStartNode = getStatementStartWithComments(anchorStmt, sourceCode);
+              const anchorStartNode = getStatementStartWithComments(
+                anchorStmt,
+                sourceCode,
+                prevOfAnchor,
+              );
               const insertPos = sourceCode.getIndexFromLoc({
                 line: anchorStartNode.loc.start.line,
                 column: 0,
               });
               return [
                 fixer.insertTextBeforeRange([insertPos, insertPos], `${stmtText}\n\n`),
-                removeStatementFix(fixer, info.stmt, sourceCode),
+                removeStatementFix(fixer, info.stmt, sourceCode, prevOfInfo),
               ];
             },
           });
@@ -260,6 +308,7 @@ const reactHooksOrderRule = {
           const betweenStmts = topHooks.slice(prevIndex + 1, i).map((h) => h.stmt);
           // Only enforce/move if it does not depend on any intermediate hook's bindings
           if (!dependsOnStatements(current.stmt, betweenStmts)) {
+            const prevOfCurrent = topHooks[i - 1].stmt;
             context.report({
               node: current.stmt,
               message: `React hook '${current.hookName}' should be grouped together with other '${current.hookName}' hooks.`,
@@ -267,12 +316,14 @@ const reactHooksOrderRule = {
                 const [srcStart, srcEnd] = getStatementRangeWithLeadingComments(
                   current.stmt,
                   sourceCode,
+                  prevOfCurrent,
                 );
                 const stmtText = sourceCode.text.slice(srcStart, srcEnd);
                 const targetHookStmt = topHooks[prevIndex].stmt;
+                const targetEnd = getStatementEndWithTrailingComment(targetHookStmt, sourceCode);
                 return [
-                  fixer.insertTextAfter(targetHookStmt, `\n${stmtText}`),
-                  removeStatementFix(fixer, current.stmt, sourceCode),
+                  fixer.insertTextAfterRange([targetEnd, targetEnd], `\n${stmtText}`),
+                  removeStatementFix(fixer, current.stmt, sourceCode, prevOfCurrent),
                 ];
               },
             });
@@ -286,7 +337,8 @@ const reactHooksOrderRule = {
       for (let i = 1; i < topHooks.length; i++) {
         const prev = topHooks[i - 1];
         const curr = topHooks[i];
-        const currStartNode = getStatementStartWithComments(curr.stmt, sourceCode);
+        const prevEnd = getStatementEndWithTrailingComment(prev.stmt, sourceCode);
+        const currStartNode = getStatementStartWithComments(curr.stmt, sourceCode, prev.stmt);
         const lineDiff = currStartNode.loc.start.line - prev.stmt.loc.end.line;
         const hasLeadingComment = currStartNode !== curr.stmt;
 
@@ -297,10 +349,7 @@ const reactHooksOrderRule = {
               node: curr.stmt,
               message: `Remove blank line between consecutive '${curr.hookName}' hooks.`,
               fix(fixer) {
-                return fixer.replaceTextRange(
-                  [prev.stmt.range[1], curr.stmt.range[0]],
-                  `\n${indent}`,
-                );
+                return fixer.replaceTextRange([prevEnd, curr.stmt.range[0]], `\n${indent}`);
               },
             });
           }
@@ -310,10 +359,7 @@ const reactHooksOrderRule = {
             node: curr.stmt,
             message: `Expected 1 blank line between '${prev.hookName}' and '${curr.hookName}'.`,
             fix(fixer) {
-              return fixer.replaceTextRange(
-                [prev.stmt.range[1], currStartNode.range[0]],
-                `\n\n${indent}`,
-              );
+              return fixer.replaceTextRange([prevEnd, currStartNode.range[0]], `\n\n${indent}`);
             },
           });
         }
@@ -323,7 +369,12 @@ const reactHooksOrderRule = {
       if (firstNonHookIndex !== -1 && topHooks.length > 0) {
         const lastHook = topHooks[topHooks.length - 1];
         const firstNonHook = stmts[firstNonHookIndex];
-        const nextStartNode = getStatementStartWithComments(firstNonHook, sourceCode);
+        const lastHookEnd = getStatementEndWithTrailingComment(lastHook.stmt, sourceCode);
+        const nextStartNode = getStatementStartWithComments(
+          firstNonHook,
+          sourceCode,
+          lastHook.stmt,
+        );
         const lineDiff = nextStartNode.loc.start.line - lastHook.stmt.loc.end.line;
         if (lineDiff < 2) {
           const indent = getIndentation(nextStartNode, sourceCode);
@@ -332,7 +383,7 @@ const reactHooksOrderRule = {
             message: 'Expected 1 blank line after React hooks.',
             fix(fixer) {
               return fixer.replaceTextRange(
-                [lastHook.stmt.range[1], nextStartNode.range[0]],
+                [lastHookEnd, nextStartNode.range[0]],
                 `\n\n${indent}`,
               );
             },
@@ -378,21 +429,31 @@ const importsFirstRule = {
           }
 
           if (firstNonImportIndex !== -1) {
+            const prevOfImport = i > 0 ? body[i - 1] : null;
+            const prevOfAnchor = firstNonImportIndex > 0 ? body[firstNonImportIndex - 1] : null;
             context.report({
               node: stmt,
               message: 'Import declarations must be placed at the top of the file.',
               fix(fixer) {
-                const [srcStart, srcEnd] = getStatementRangeWithLeadingComments(stmt, sourceCode);
+                const [srcStart, srcEnd] = getStatementRangeWithLeadingComments(
+                  stmt,
+                  sourceCode,
+                  prevOfImport,
+                );
                 const importText = sourceCode.text.slice(srcStart, srcEnd);
                 const anchorStmt = body[firstNonImportIndex];
-                const anchorStartNode = getStatementStartWithComments(anchorStmt, sourceCode);
+                const anchorStartNode = getStatementStartWithComments(
+                  anchorStmt,
+                  sourceCode,
+                  prevOfAnchor,
+                );
                 const insertPos = sourceCode.getIndexFromLoc({
                   line: anchorStartNode.loc.start.line,
                   column: 0,
                 });
                 return [
                   fixer.insertTextBeforeRange([insertPos, insertPos], `${importText}\n`),
-                  removeStatementFix(fixer, stmt, sourceCode),
+                  removeStatementFix(fixer, stmt, sourceCode, prevOfImport),
                 ];
               },
             });

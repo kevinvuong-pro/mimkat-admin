@@ -69,12 +69,24 @@ module.exports = [
       'custom-format/react-hooks-order': 'error',
 
       // 3. Objects: sort fields (including values) by line-length asc -> alpha asc
+      // Keep queryFn/mutationFn before callbacks whose TS parameter types are inferred from them
       'perfectionist/sort-objects': [
         'error',
         {
           ...lineLengthAsc,
           partitionByNewLine: false,
           partitionByComment: false,
+          groups: ['unknown', 'query-fn', 'query-dependent'],
+          customGroups: [
+            {
+              groupName: 'query-fn',
+              elementNamePattern: '^(queryFn|mutationFn)$',
+            },
+            {
+              groupName: 'query-dependent',
+              elementNamePattern: '^(getNextPageParam|getPreviousPageParam|select|onSuccess|onSettled)$',
+            },
+          ],
         },
       ],
 
