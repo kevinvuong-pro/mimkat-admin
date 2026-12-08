@@ -58,7 +58,8 @@
     "eslint-plugin-prettier": "^5.5.4",
     "eslint-config-prettier": "^10.1.8",
     "@typescript-eslint/parser": "^8.53.0",
-    "prettier-plugin-tailwindcss": "^0.7.2"
+    "prettier-plugin-tailwindcss": "^0.7.2",
+    "eslint-plugin-perfectionist": "^5.14.0"
   },
   "scripts": {
     "test": "vitest run",
@@ -68,6 +69,8 @@
     "format": "prettier --write .",
     "generate:presets": "tsx src/scripts/generate-theme-presets.ts",
     "lint": "eslint \"src/**/*.{js,jsx,ts,tsx}\" --ext .js,.jsx,.ts,.tsx",
-    "lint:fix": "eslint \"src/**/*.{js,jsx,ts,tsx}\" --ext .js,.jsx,.ts,.tsx --fix"
+    "format:beauty:file": "eslint --config eslint.format.config.cjs --quiet --fix",
+    "lint:fix": "eslint \"src/**/*.{js,jsx,ts,tsx}\" --ext .js,.jsx,.ts,.tsx --fix",
+    "format:beauty": "eslint --config eslint.format.config.cjs --quiet --fix \"src/**/*.{js,jsx,ts,tsx}\""
   }
 }
