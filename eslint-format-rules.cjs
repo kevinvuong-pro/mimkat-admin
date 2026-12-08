@@ -247,55 +247,67 @@ const reactHooksOrderRule = {
       const hasAnyHook = hookInfos.some((info) => info.hookName !== null);
       if (!hasAnyHook) return;
 
-      // 1. Check if any hook appears after a non-hook statement
+      // 1. Check if any hooks appear after a non-hook statement and hoist all safe ones in a single pass
       let firstNonHookIndex = -1;
+      const hoistableHooks = [];
+      const nonHoistedAfterAnchor = [];
+
       for (const info of hookInfos) {
         if (info.hookName === null) {
           if (firstNonHookIndex === -1) firstNonHookIndex = info.index;
+          nonHoistedAfterAnchor.push(info.stmt);
           continue;
         }
         if (firstNonHookIndex !== -1) {
-          const interveningStmts = stmts.slice(firstNonHookIndex, info.index);
-          // Skip if this hook depends on preceding non-hook variables or sits after control-flow guards
           if (
-            hasControlFlowStatement(interveningStmts) ||
-            dependsOnStatements(info.stmt, interveningStmts)
+            hasControlFlowStatement(nonHoistedAfterAnchor) ||
+            dependsOnStatements(info.stmt, nonHoistedAfterAnchor)
           ) {
+            nonHoistedAfterAnchor.push(info.stmt);
             continue;
           }
+          hoistableHooks.push(info);
+        }
+      }
 
-          const prevOfInfo = info.index > 0 ? stmts[info.index - 1] : null;
-          const prevOfAnchor = firstNonHookIndex > 0 ? stmts[firstNonHookIndex - 1] : null;
+      if (hoistableHooks.length > 0) {
+        const firstHoistable = hoistableHooks[0];
+        const prevOfAnchor = firstNonHookIndex > 0 ? stmts[firstNonHookIndex - 1] : null;
+        context.report({
+          node: firstHoistable.stmt,
+          message: `React hook '${firstHoistable.hookName}' should be placed at the top of the function before non-hook statements.`,
+          fix(fixer) {
+            const anchorStmt = stmts[firstNonHookIndex];
+            const anchorStartNode = getStatementStartWithComments(
+              anchorStmt,
+              sourceCode,
+              prevOfAnchor,
+            );
+            const insertPos = sourceCode.getIndexFromLoc({
+              line: anchorStartNode.loc.start.line,
+              column: 0,
+            });
 
-          context.report({
-            node: info.stmt,
-            message: `React hook '${info.hookName}' should be placed at the top of the function before non-hook statements.`,
-            fix(fixer) {
+            const texts = [];
+            const fixes = [];
+            for (const info of hoistableHooks) {
+              const prevOfInfo = info.index > 0 ? stmts[info.index - 1] : null;
               const [srcStart, srcEnd] = getStatementRangeWithLeadingComments(
                 info.stmt,
                 sourceCode,
                 prevOfInfo,
               );
-              const stmtText = sourceCode.text.slice(srcStart, srcEnd);
-              const anchorStmt = stmts[firstNonHookIndex];
-              const anchorStartNode = getStatementStartWithComments(
-                anchorStmt,
-                sourceCode,
-                prevOfAnchor,
-              );
-              const insertPos = sourceCode.getIndexFromLoc({
-                line: anchorStartNode.loc.start.line,
-                column: 0,
-              });
-              return [
-                fixer.insertTextBeforeRange([insertPos, insertPos], `${stmtText}\n\n`),
-                removeStatementFix(fixer, info.stmt, sourceCode, prevOfInfo),
-              ];
-            },
-          });
-          // Fix one structural move per pass to keep autofix clean
-          return;
-        }
+              texts.push(sourceCode.text.slice(srcStart, srcEnd));
+              fixes.push(removeStatementFix(fixer, info.stmt, sourceCode, prevOfInfo));
+            }
+
+            fixes.unshift(
+              fixer.insertTextBeforeRange([insertPos, insertPos], `${texts.join('\n\n')}\n\n`),
+            );
+            return fixes;
+          },
+        });
+        return;
       }
 
       const topHooks = firstNonHookIndex === -1 ? hookInfos : hookInfos.slice(0, firstNonHookIndex);
