@@ -153,6 +153,7 @@ function dependsOnStatements(targetStmt, priorStmts) {
 }
 
 const CONTROL_FLOW_TYPES = new Set([
+  'ExpressionStatement',
   'IfStatement',
   'ReturnStatement',
   'ThrowStatement',
