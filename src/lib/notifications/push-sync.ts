@@ -9,7 +9,7 @@ import { registerFcmToken } from '@/services/notifications';
 
 const PUSH_DISABLED_KEY_PREFIX = 'mimkat-admin-push-disabled';
 
-let inFlightPushSync: { key: string; promise: Promise<unknown> } | null = null;
+let inFlightPushSync: null | { key: string; promise: Promise<unknown> } = null;
 
 const getPushDisabledKey = (userId: string) => `${PUSH_DISABLED_KEY_PREFIX}:${userId}`;
 
@@ -52,7 +52,7 @@ const syncPushTokenForUser = async (userId: string, token: string): Promise<void
 
   const promise = registerWebPushToken(userId, token);
 
-  inFlightPushSync = { key: syncKey, promise };
+  inFlightPushSync = { promise, key: syncKey };
   try {
     await promise;
   } finally {

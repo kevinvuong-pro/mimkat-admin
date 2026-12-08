@@ -13,7 +13,9 @@ export default function PublicLayout({
   children: React.ReactNode;
 }>) {
   const router = useRouter();
+
   const pathname = usePathname();
+
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
 
   useEffect(() => {

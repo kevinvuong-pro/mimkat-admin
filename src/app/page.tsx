@@ -17,6 +17,7 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setHasToken(Boolean(getAccessToken()));
   }, []);
+
   const highlights = [
     [t.landing.highlight1Title, t.landing.highlight1Description],
     [t.landing.highlight2Title, t.landing.highlight2Description],
@@ -29,11 +30,11 @@ export default function Home() {
         <header className="flex items-center justify-between">
           <Link href="/" className="flex items-center gap-3">
             <Image
-              src="/images/logo.png"
-              alt={t.landing.brand}
               width={42}
               height={42}
+              alt={t.landing.brand}
               className="rounded-xl"
+              src="/images/logo.png"
             />
             <span className="text-lg font-semibold tracking-tight">{t.landing.brand}</span>
           </Link>

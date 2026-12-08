@@ -1,17 +1,16 @@
 'use client';
 
-import * as React from 'react';
-import { type Label as LabelPrimitive, Slot as SlotPrimitive } from 'radix-ui';
-
 import {
   Controller,
   FormProvider,
   useFormState,
-  useFormContext,
   type FieldPath,
+  useFormContext,
   type FieldValues,
   type ControllerProps,
 } from 'react-hook-form';
+import * as React from 'react';
+import { Slot as SlotPrimitive, type Label as LabelPrimitive } from 'radix-ui';
 
 import { cn } from '@/lib/utils';
 import { Label } from '@/components/ui/label';
@@ -43,8 +42,11 @@ const FormField = <
 const useFormField = () => {
   const fieldContext = React.useContext(FormFieldContext);
   const itemContext = React.useContext(FormItemContext);
+
   const { getFieldState } = useFormContext();
+
   const formState = useFormState({ name: fieldContext.name });
+
   const fieldState = getFieldState(fieldContext.name, formState);
 
   if (!fieldContext) {
@@ -57,8 +59,8 @@ const useFormField = () => {
     id,
     name: fieldContext.name,
     formItemId: `${id}-form-item`,
-    formDescriptionId: `${id}-form-item-description`,
     formMessageId: `${id}-form-item-message`,
+    formDescriptionId: `${id}-form-item-description`,
     ...fieldState,
   };
 };
@@ -84,24 +86,24 @@ function FormLabel({ className, ...props }: React.ComponentProps<typeof LabelPri
 
   return (
     <Label
-      data-slot="form-label"
       data-error={!!error}
-      className={cn('data-[error=true]:text-destructive', className)}
       htmlFor={formItemId}
+      data-slot="form-label"
+      className={cn('data-[error=true]:text-destructive', className)}
       {...props}
     />
   );
 }
 
 function FormControl({ ...props }: React.ComponentProps<typeof SlotPrimitive.Slot>) {
-  const { error, formItemId, formDescriptionId, formMessageId } = useFormField();
+  const { error, formItemId, formMessageId, formDescriptionId } = useFormField();
 
   return (
     <SlotPrimitive.Slot
-      data-slot="form-control"
       id={formItemId}
-      aria-describedby={!error ? `${formDescriptionId}` : `${formDescriptionId} ${formMessageId}`}
       aria-invalid={!!error}
+      data-slot="form-control"
+      aria-describedby={!error ? `${formDescriptionId}` : `${formDescriptionId} ${formMessageId}`}
       {...props}
     />
   );
@@ -112,8 +114,8 @@ function FormDescription({ className, ...props }: React.ComponentProps<'p'>) {
 
   return (
     <p
-      data-slot="form-description"
       id={formDescriptionId}
+      data-slot="form-description"
       className={cn('text-muted-foreground text-sm', className)}
       {...props}
     />
@@ -122,6 +124,7 @@ function FormDescription({ className, ...props }: React.ComponentProps<'p'>) {
 
 function FormMessage({ className, ...props }: React.ComponentProps<'p'>) {
   const { error, formMessageId } = useFormField();
+
   const body = error ? String(error?.message ?? '') : props.children;
 
   if (!body) {
@@ -130,8 +133,8 @@ function FormMessage({ className, ...props }: React.ComponentProps<'p'>) {
 
   return (
     <p
-      data-slot="form-message"
       id={formMessageId}
+      data-slot="form-message"
       className={cn('text-destructive text-sm', className)}
       {...props}
     >

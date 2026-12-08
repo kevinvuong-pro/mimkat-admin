@@ -15,8 +15,8 @@ import { useQuery } from '@tanstack/react-query';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
 import { getSessions } from '@/services/sessions';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
 import { hasPermission } from '@/lib/auth/permissions';
 import { useChatUnreadStore } from '@/stores/chat-unread/chat-unread-provider';
@@ -27,13 +27,14 @@ export default function HomePage() {
   const { t } = useI18n();
 
   const currentUser = useCurrentUserStore((state) => state.currentUser);
+
   const unreadConversationCount = useChatUnreadStore((state) => state.unreadConversationCount);
   const notificationUnreadCount = useChatUnreadStore((state) => state.notificationUnreadCount);
 
   const { data: sessionsData, isLoading: loadingSessions } = useQuery({
+    staleTime: 60_000,
     queryKey: ['home', 'sessions-summary'],
     queryFn: () => getSessions({ page: 1, limit: 1 }),
-    staleTime: 60_000,
   });
 
   const permissions = currentUser?.permissions ?? [];
@@ -103,7 +104,7 @@ export default function HomePage() {
           </h1>
           <p className="text-muted-foreground mt-1 text-sm">{t.home.dashboardSubtitle}</p>
         </div>
-        <Button asChild variant="outline" size="sm" className="w-fit">
+        <Button asChild size="sm" className="w-fit" variant="outline">
           <Link href={profileHref}>
             <User className="size-4" />
             {t.home.viewProfile}

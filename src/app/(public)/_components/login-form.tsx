@@ -6,8 +6,8 @@ import { toast } from 'sonner';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useSearchParams } from 'next/navigation';
-import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
 
 import {
@@ -25,6 +25,7 @@ import { useI18n } from '@/providers/i18n-provider';
 
 export function LoginForm() {
   const { t } = useI18n();
+
   const searchParams = useSearchParams();
 
   const [showPassword, setShowPassword] = useState(false);
@@ -68,10 +69,10 @@ export function LoginForm() {
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+      <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)}>
         <FormField
-          control={form.control}
           name="email"
+          control={form.control}
           render={({ field }) => (
             <FormItem>
               <FormLabel>{t.login.email}</FormLabel>
@@ -79,8 +80,8 @@ export function LoginForm() {
                 <Input
                   id="email"
                   type="email"
-                  placeholder={t.login.email}
                   autoComplete="email"
+                  placeholder={t.login.email}
                   {...field}
                 />
               </FormControl>
@@ -89,8 +90,8 @@ export function LoginForm() {
           )}
         />
         <FormField
-          control={form.control}
           name="password"
+          control={form.control}
           render={({ field }) => (
             <FormItem>
               <div className="flex items-center justify-between">
@@ -103,10 +104,10 @@ export function LoginForm() {
                 <div className="relative">
                   <Input
                     id="password"
-                    type={showPassword ? 'text' : 'password'}
+                    className="pr-10"
                     placeholder={t.login.password}
                     autoComplete="current-password"
-                    className="pr-10"
+                    type={showPassword ? 'text' : 'password'}
                     {...field}
                   />
                   <button
@@ -123,7 +124,7 @@ export function LoginForm() {
             </FormItem>
           )}
         />
-        <Button className="w-full" type="submit" disabled={isPending}>
+        <Button type="submit" className="w-full" disabled={isPending}>
           {isPending && <Loader2 className="size-4 animate-spin" />}
           {t.login.submit}
         </Button>

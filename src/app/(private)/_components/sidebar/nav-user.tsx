@@ -22,17 +22,29 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { logout } from '@/services/auth';
 import { useI18n } from '@/providers/i18n-provider';
-import { DEFAULT_AVATAR_URL, getUserInitials } from '@/lib/utils';
+import { getUserInitials, DEFAULT_AVATAR_URL } from '@/lib/utils';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 
 export function NavUser() {
   const router = useRouter();
+
   const queryClient = useQueryClient();
 
   const { t } = useI18n();
+
   const { isMobile, setOpenMobile } = useSidebar();
+
   const currentUser = useCurrentUserStore((s) => s.currentUser);
+
+  const { mutate, isPending } = useMutation({
+    onError: (err) => toast.error(err.message),
+    mutationFn: logout,
+    onSettled: () => {
+      queryClient.clear();
+      router.replace('/login');
+    },
+  });
 
   const avatarSrc = currentUser?.avatar || DEFAULT_AVATAR_URL;
   const profileIdentifier = currentUser?.username || currentUser?.id;
@@ -42,15 +54,6 @@ export function NavUser() {
   const closeMobileSidebar = () => {
     if (isMobile) setOpenMobile(false);
   };
-
-  const { mutate, isPending } = useMutation({
-    mutationFn: logout,
-    onError: (err) => toast.error(err.message),
-    onSettled: () => {
-      queryClient.clear();
-      router.replace('/login');
-    },
-  });
 
   return (
     <SidebarMenu>
@@ -73,10 +76,10 @@ export function NavUser() {
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
-            side={isMobile ? 'bottom' : 'right'}
             align="end"
             sideOffset={4}
+            side={isMobile ? 'bottom' : 'right'}
+            className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
           >
             <DropdownMenuItem asChild className="cursor-pointer p-0 font-normal">
               <Link
@@ -99,7 +102,7 @@ export function NavUser() {
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
               <DropdownMenuItem asChild>
-                <Link href="/sessions" onClick={closeMobileSidebar} className="cursor-pointer">
+                <Link href="/sessions" className="cursor-pointer" onClick={closeMobileSidebar}>
                   <Monitor />
                   {t.home.sessions}
                 </Link>

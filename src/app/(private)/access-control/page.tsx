@@ -51,7 +51,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/providers/i18n-provider';
 import { hasPermission } from '@/lib/auth/permissions';
-import type { RbacPermission, RbacRole, RbacUser } from '@/types/rbac';
+import type { RbacRole, RbacUser, RbacPermission } from '@/types/rbac';
 import { Tabs, TabsList, TabsContent, TabsTrigger } from '@/components/ui/tabs';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
@@ -76,23 +76,23 @@ const permissionResourceId = (resource: string) =>
 
 const createPermissionSchema = (messages: Messages['accessControl']) =>
   z.object({
-    resource: z
-      .string()
-      .min(1, messages.resourceRequired)
-      .max(50, messages.resourceMax)
-      .regex(/^[a-z][a-z0-9_-]*$/, messages.identifierPattern),
+    description: z.string().max(200, messages.descriptionMax),
     action: z
       .string()
       .min(1, messages.actionRequired)
       .max(50, messages.actionMax)
       .regex(/^[a-z][a-z0-9_-]*$/, messages.identifierPattern),
-    description: z.string().max(200, messages.descriptionMax),
+    resource: z
+      .string()
+      .min(1, messages.resourceRequired)
+      .max(50, messages.resourceMax)
+      .regex(/^[a-z][a-z0-9_-]*$/, messages.identifierPattern),
   });
 
 const createRoleSchema = (messages: Messages['accessControl']) =>
   z.object({
-    name: z.string().trim().min(2, messages.roleNameMin).max(50, messages.roleNameMax),
     description: z.string().max(200, messages.descriptionMax),
+    name: z.string().trim().min(2, messages.roleNameMin).max(50, messages.roleNameMax),
   });
 
 type RoleFormValues = z.infer<ReturnType<typeof createRoleSchema>>;
@@ -100,6 +100,7 @@ type PermissionFormValues = z.infer<ReturnType<typeof createPermissionSchema>>;
 
 export default function AccessControlPage() {
   const { t } = useI18n();
+
   const queryClient = useQueryClient();
 
   const currentUser = useCurrentUserStore((state) => state.currentUser);
@@ -110,8 +111,8 @@ export default function AccessControlPage() {
   const [isCreatingRole, setIsCreatingRole] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<
     | null
-    | { type: 'permission'; id: string; label: string }
-    | { type: 'role'; id: string; label: string; userCount: number }
+    | { id: string; label: string; type: 'permission' }
+    | { id: string; type: 'role'; label: string; userCount: number }
   >(null);
 
   const permissions = currentUser?.permissions ?? [];
@@ -126,27 +127,27 @@ export default function AccessControlPage() {
   const canManagePermissions = hasPermission(permissions, 'permissions', 'manage');
 
   const usersQuery = useInfiniteQuery({
-    queryFn: ({ pageParam }) =>
-      listUsers({ search: userSearch, page: pageParam, limit: RBAC_PAGE_SIZE }),
-    queryKey: ['rbac', 'users', userSearch],
-    enabled: canAssignRoles && canReadUsers,
     initialPageParam: 1,
+    enabled: canAssignRoles && canReadUsers,
+    queryKey: ['rbac', 'users', userSearch],
+    queryFn: ({ pageParam }) =>
+      listUsers({ page: pageParam, search: userSearch, limit: RBAC_PAGE_SIZE }),
     getNextPageParam: (lastPage) =>
       lastPage.meta.hasNextPage ? lastPage.meta.page + 1 : undefined,
   });
   const permissionsQuery = useInfiniteQuery({
-    queryFn: ({ pageParam }) => listPermissions({ page: pageParam, limit: RBAC_PAGE_SIZE }),
+    initialPageParam: 1,
     queryKey: ['rbac', 'permissions'],
     enabled: hasPermission(permissions, 'permissions', 'read'),
-    initialPageParam: 1,
+    queryFn: ({ pageParam }) => listPermissions({ page: pageParam, limit: RBAC_PAGE_SIZE }),
     getNextPageParam: (lastPage) =>
       lastPage.meta.hasNextPage ? lastPage.meta.page + 1 : undefined,
   });
   const rolesQuery = useInfiniteQuery({
+    initialPageParam: 1,
     enabled: canReadRoles,
     queryKey: ['rbac', 'roles'],
     queryFn: ({ pageParam }) => listRoles({ page: pageParam, limit: RBAC_PAGE_SIZE }),
-    initialPageParam: 1,
     getNextPageParam: (lastPage) =>
       lastPage.meta.hasNextPage ? lastPage.meta.page + 1 : undefined,
   });
@@ -171,6 +172,7 @@ export default function AccessControlPage() {
   };
 
   const saveRoleMutation = useMutation({
+    onError: (error) => toast.error(errorMessage(error, t.accessControl.somethingWentWrong)),
     mutationFn: saveRole,
     onSuccess: async (role) => {
       toast.success(t.accessControl.roleSaved);
@@ -178,10 +180,10 @@ export default function AccessControlPage() {
       setSelectedRoleId(role.id);
       await invalidateRbac();
     },
-    onError: (error) => toast.error(errorMessage(error, t.accessControl.somethingWentWrong)),
   });
 
   const deleteRoleMutation = useMutation({
+    onError: (error) => toast.error(errorMessage(error, t.accessControl.somethingWentWrong)),
     mutationFn: deleteRole,
     onSuccess: async () => {
       toast.success(t.accessControl.roleDeleted);
@@ -189,35 +191,34 @@ export default function AccessControlPage() {
       setSelectedRoleId('');
       await invalidateRbac();
     },
-    onError: (error) => toast.error(errorMessage(error, t.accessControl.somethingWentWrong)),
   });
 
   const savePermissionMutation = useMutation({
+    onError: (error) => toast.error(errorMessage(error, t.accessControl.somethingWentWrong)),
     mutationFn: savePermission,
     onSuccess: async () => {
       toast.success(t.accessControl.permissionSaved);
       await invalidateRbac();
     },
-    onError: (error) => toast.error(errorMessage(error, t.accessControl.somethingWentWrong)),
   });
 
   const deletePermissionMutation = useMutation({
+    onError: (error) => toast.error(errorMessage(error, t.accessControl.somethingWentWrong)),
     mutationFn: deletePermission,
     onSuccess: async () => {
       toast.success(t.accessControl.permissionDeleted);
       setDeleteTarget(null);
       await invalidateRbac();
     },
-    onError: (error) => toast.error(errorMessage(error, t.accessControl.somethingWentWrong)),
   });
 
   const assignRolesMutation = useMutation({
+    onError: (error) => toast.error(errorMessage(error, t.accessControl.somethingWentWrong)),
     mutationFn: assignUserRoles,
     onSuccess: async () => {
       toast.success(t.accessControl.userRolesUpdated);
       await invalidateRbac();
     },
-    onError: (error) => toast.error(errorMessage(error, t.accessControl.somethingWentWrong)),
   });
 
   const isDeletePending =
@@ -230,13 +231,13 @@ export default function AccessControlPage() {
   };
 
   const handlePermissionUpdate = (
-    permission: { id: string; resource: string; action: string; description: string | null },
+    permission: { id: string; action: string; resource: string; description: null | string },
     values: PermissionFormValues,
   ) => {
     savePermissionMutation.mutate({
       id: permission.id,
-      resource: values.resource.trim(),
       action: values.action.trim(),
+      resource: values.resource.trim(),
       description: values.description.trim(),
     });
   };
@@ -286,7 +287,7 @@ export default function AccessControlPage() {
         </div>
       </header>
 
-      <Tabs defaultValue={canViewAssignments ? 'users' : 'roles'} className="gap-5">
+      <Tabs className="gap-5" defaultValue={canViewAssignments ? 'users' : 'roles'}>
         <TabsList
           aria-label={t.accessControl.sectionsAriaLabel}
           className="grid h-auto w-full grid-cols-1 items-stretch justify-stretch gap-3 bg-transparent p-0 sm:grid-cols-2 lg:grid-cols-3"
@@ -345,13 +346,13 @@ export default function AccessControlPage() {
                 <div className="space-y-2">
                   {roles.map((role: RbacRole) => (
                     <button
-                      type="button"
                       key={role.id}
+                      type="button"
+                      aria-pressed={selectedRoleId === role.id && !isCreatingRole}
                       onClick={() => {
                         setIsCreatingRole(false);
                         setSelectedRoleId(role.id);
                       }}
-                      aria-pressed={selectedRoleId === role.id && !isCreatingRole}
                       className={`hover:bg-accent/60 w-full rounded-lg border p-3 text-left transition-colors ${
                         selectedRoleId === role.id && !isCreatingRole
                           ? 'border-primary/50 bg-accent'
@@ -392,8 +393,8 @@ export default function AccessControlPage() {
                   )}
                   <LoadMoreTrigger
                     hasNextPage={rolesQuery.hasNextPage}
-                    isFetchingNextPage={rolesQuery.isFetchingNextPage}
                     onLoadMore={() => rolesQuery.fetchNextPage()}
+                    isFetchingNextPage={rolesQuery.isFetchingNextPage}
                   />
                 </div>
               </CardContent>
@@ -425,25 +426,25 @@ export default function AccessControlPage() {
                     hasNextPage={permissionsQuery.hasNextPage}
                     role={isCreatingRole ? null : selectedRole!}
                     onLoadMore={() => permissionsQuery.fetchNextPage()}
+                    canDelete={canDeleteRoles && !selectedRole?.isSystem}
+                    isFetchingNextPage={permissionsQuery.isFetchingNextPage}
+                    canSave={isCreatingRole ? canCreateRoles : canUpdateRoles}
+                    mayEdit={
+                      !selectedRole?.isSystem ||
+                      (isSystemAdmin && selectedRole?.name !== 'system-admin')
+                    }
                     onSave={(data) =>
                       saveRoleMutation.mutate({
                         ...data,
                         id: isCreatingRole ? undefined : selectedRoleId,
                       })
                     }
-                    canDelete={canDeleteRoles && !selectedRole?.isSystem}
                     key={
                       isCreatingRole
                         ? 'new-role'
                         : `${selectedRole!.id}:${selectedRole!.permissions
                             .map(({ permission }) => permission.id)
                             .join(',')}`
-                    }
-                    isFetchingNextPage={permissionsQuery.isFetchingNextPage}
-                    canSave={isCreatingRole ? canCreateRoles : canUpdateRoles}
-                    mayEdit={
-                      !selectedRole?.isSystem ||
-                      (isSystemAdmin && selectedRole?.name !== 'system-admin')
                     }
                     onDelete={() => {
                       if (selectedRole) {
@@ -470,7 +471,7 @@ export default function AccessControlPage() {
         </TabsContent>
 
         {canReadPermissions && (
-          <TabsContent value="permissions" className="mt-0">
+          <TabsContent className="mt-0" value="permissions">
             <PermissionsPanel
               catalog={catalog}
               canManage={canManagePermissions}
@@ -528,18 +529,18 @@ export default function AccessControlPage() {
                 <div className="space-y-3">
                   {users.map((user: RbacUser) => (
                     <UserRoleAssignment
-                      key={`${user.id}:${user.roles
-                        .map(({ role }) => role.id)
-                        .sort()
-                        .join(',')}`}
                       user={user}
                       roles={roles}
                       hideSystemAdminRole={!isSystemAdmin}
                       isSaving={assignRolesMutation.isPending}
+                      key={`${user.id}:${user.roles
+                        .map(({ role }) => role.id)
+                        .sort()
+                        .join(',')}`}
                       onSave={(roleIds) =>
                         assignRolesMutation.mutate({
-                          userId: user.id,
                           roleIds,
+                          userId: user.id,
                         })
                       }
                     />
@@ -554,8 +555,8 @@ export default function AccessControlPage() {
                   )}
                   <LoadMoreTrigger
                     hasNextPage={usersQuery.hasNextPage}
-                    isFetchingNextPage={usersQuery.isFetchingNextPage}
                     onLoadMore={() => usersQuery.fetchNextPage()}
+                    isFetchingNextPage={usersQuery.isFetchingNextPage}
                   />
                 </div>
               </CardContent>
@@ -633,13 +634,13 @@ function LoadMoreTrigger({
   isFetchingNextPage: boolean;
 }) {
   const { t } = useI18n();
+
   const onLoadMoreRef = useRef(onLoadMore);
   const triggerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     onLoadMoreRef.current = onLoadMore;
   }, [onLoadMore]);
-
   useEffect(() => {
     const trigger = triggerRef.current;
     if (!trigger || !hasNextPage || isFetchingNextPage) return;
@@ -660,8 +661,8 @@ function LoadMoreTrigger({
   return (
     <div
       ref={triggerRef}
-      className="text-muted-foreground py-3 text-center text-sm"
       aria-live="polite"
+      className="text-muted-foreground py-3 text-center text-sm"
     >
       {isFetchingNextPage ? t.accessControl.loadingMore : t.accessControl.scrollToLoadMore}
     </div>
@@ -702,13 +703,13 @@ function SummaryCard({
 
 function PermissionsPanel({
   catalog,
+  isSaving,
   onCreate,
   onDelete,
   onUpdate,
-  isSaving,
   canManage,
-  onLoadMore,
   isDeleting,
+  onLoadMore,
   hasNextPage,
   isFetchingNextPage,
 }: {
@@ -719,22 +720,23 @@ function PermissionsPanel({
   onLoadMore: () => void;
   catalog: RbacPermission[];
   isFetchingNextPage: boolean;
+  onCreate: (permission: PermissionFormValues, onSuccess: () => void) => void;
   onDelete: (permission: {
     id: string;
     action: string;
     resource: string;
-    description: string | null;
+    description: null | string;
   }) => void;
-  onCreate: (permission: PermissionFormValues, onSuccess: () => void) => void;
   onUpdate: (
-    permission: { id: string; resource: string; action: string; description: string | null },
+    permission: { id: string; action: string; resource: string; description: null | string },
     values: PermissionFormValues,
   ) => void;
 }) {
   const { t } = useI18n();
+
   const createForm = useForm<PermissionFormValues>({
+    defaultValues: { action: '', resource: '', description: '' },
     resolver: zodResolver(createPermissionSchema(t.accessControl)),
-    defaultValues: { resource: '', action: '', description: '' },
   });
 
   const groupedPermissions = catalog.reduce<Record<string, typeof catalog>>(
@@ -755,15 +757,15 @@ function PermissionsPanel({
         <CardContent className="p-4">
           <div className="flex flex-wrap gap-2">
             {Object.entries(groupedPermissions).map(([resource, resourcePermissions]) => (
-              <Badge key={resource} asChild variant="secondary" className="px-2.5 py-1">
+              <Badge asChild key={resource} variant="secondary" className="px-2.5 py-1">
                 <button
                   type="button"
-                  className="focus-visible:ring-ring/50 cursor-pointer focus-visible:ring-[3px] focus-visible:outline-none"
                   aria-label={t.accessControl.goToPermissions.replace('{resource}', resource)}
+                  className="focus-visible:ring-ring/50 cursor-pointer focus-visible:ring-[3px] focus-visible:outline-none"
                   onClick={() =>
                     document
                       .getElementById(permissionResourceId(resource))
-                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                      ?.scrollIntoView({ block: 'start', behavior: 'smooth' })
                   }
                 >
                   {resource}
@@ -788,13 +790,13 @@ function PermissionsPanel({
                 className="grid gap-3 md:grid-cols-[1fr_1fr_2fr_auto]"
                 onSubmit={createForm.handleSubmit((values) =>
                   onCreate(values, () =>
-                    createForm.reset({ resource: '', action: '', description: '' }),
+                    createForm.reset({ action: '', resource: '', description: '' }),
                   ),
                 )}
               >
                 <FormField
-                  control={createForm.control}
                   name="resource"
+                  control={createForm.control}
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel className="sr-only">{t.accessControl.resourceAriaLabel}</FormLabel>
@@ -811,8 +813,8 @@ function PermissionsPanel({
                   )}
                 />
                 <FormField
-                  control={createForm.control}
                   name="action"
+                  control={createForm.control}
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel className="sr-only">{t.accessControl.actionAriaLabel}</FormLabel>
@@ -829,8 +831,8 @@ function PermissionsPanel({
                   )}
                 />
                 <FormField
-                  control={createForm.control}
                   name="description"
+                  control={createForm.control}
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel className="sr-only">
@@ -861,8 +863,8 @@ function PermissionsPanel({
       {Object.entries(groupedPermissions).map(([resource, resourcePermissions]) => (
         <Card
           key={resource}
-          id={permissionResourceId(resource)}
           className="scroll-mt-24 gap-0 py-0"
+          id={permissionResourceId(resource)}
         >
           <CardHeader className="flex flex-row items-center justify-between border-b py-4">
             <div>
@@ -878,12 +880,12 @@ function PermissionsPanel({
           <CardContent className="divide-y p-0">
             {resourcePermissions.map((permission) => (
               <PermissionRow
-                key={permission.id}
-                permission={permission}
-                canManage={canManage}
                 isSaving={isSaving}
-                isDeleting={isDeleting}
+                key={permission.id}
                 onUpdate={onUpdate}
+                canManage={canManage}
+                isDeleting={isDeleting}
+                permission={permission}
                 onDelete={() => onDelete(permission)}
               />
             ))}
@@ -899,9 +901,9 @@ function PermissionsPanel({
         </Card>
       )}
       <LoadMoreTrigger
+        onLoadMore={onLoadMore}
         hasNextPage={hasNextPage}
         isFetchingNextPage={isFetchingNextPage}
-        onLoadMore={onLoadMore}
       />
     </div>
   );
@@ -909,19 +911,19 @@ function PermissionsPanel({
 
 function PermissionRow({
   isSaving,
-  onUpdate,
   onDelete,
+  onUpdate,
   canManage,
-  permission,
   isDeleting,
+  permission,
 }: {
   isSaving: boolean;
   canManage: boolean;
   isDeleting: boolean;
   onDelete: () => void;
-  permission: { id: string; resource: string; action: string; description: string | null };
+  permission: { id: string; action: string; resource: string; description: null | string };
   onUpdate: (
-    permission: { id: string; resource: string; action: string; description: string | null },
+    permission: { id: string; action: string; resource: string; description: null | string },
     values: PermissionFormValues,
   ) => void;
 }) {
@@ -942,12 +944,12 @@ function PermissionRow({
     <Form {...form}>
       <form
         noValidate
-        className="grid gap-3 p-4 md:grid-cols-[minmax(8rem,0.7fr)_minmax(8rem,0.7fr)_minmax(12rem,2fr)_auto]"
         onSubmit={form.handleSubmit((values) => onUpdate(permission, values))}
+        className="grid gap-3 p-4 md:grid-cols-[minmax(8rem,0.7fr)_minmax(8rem,0.7fr)_minmax(12rem,2fr)_auto]"
       >
         <FormField
-          control={form.control}
           name="resource"
+          control={form.control}
           render={({ field }) => (
             <FormItem>
               <FormLabel className="text-muted-foreground text-xs">
@@ -957,9 +959,9 @@ function PermissionRow({
                 <Input
                   {...field}
                   maxLength={50}
+                  className="font-mono"
                   aria-label={t.accessControl.resourceAriaLabel}
                   disabled={!canManage || isReservedSystemPermission}
-                  className="font-mono"
                 />
               </FormControl>
               <FormMessage />
@@ -967,8 +969,8 @@ function PermissionRow({
           )}
         />
         <FormField
-          control={form.control}
           name="action"
+          control={form.control}
           render={({ field }) => (
             <FormItem>
               <FormLabel className="text-muted-foreground text-xs">
@@ -978,9 +980,9 @@ function PermissionRow({
                 <Input
                   {...field}
                   maxLength={50}
+                  className="font-mono"
                   aria-label={t.accessControl.actionAriaLabel}
                   disabled={!canManage || isReservedSystemPermission}
-                  className="font-mono"
                 />
               </FormControl>
               <FormMessage />
@@ -988,8 +990,8 @@ function PermissionRow({
           )}
         />
         <FormField
-          control={form.control}
           name="description"
+          control={form.control}
           render={({ field }) => (
             <FormItem>
               <FormLabel className="text-muted-foreground text-xs">
@@ -999,9 +1001,9 @@ function PermissionRow({
                 <Input
                   {...field}
                   maxLength={200}
+                  placeholder={t.accessControl.noDescription}
                   aria-label={t.accessControl.descriptionAriaLabel}
                   disabled={!canManage || isReservedSystemPermission}
-                  placeholder={t.accessControl.noDescription}
                 />
               </FormControl>
               <FormMessage />
@@ -1016,22 +1018,22 @@ function PermissionRow({
           canManage && (
             <div className="flex items-end gap-2">
               <Button
-                type="submit"
                 size="icon"
+                type="submit"
                 variant="outline"
-                aria-label={t.accessControl.savePermission}
                 disabled={isSaving}
+                aria-label={t.accessControl.savePermission}
               >
                 <Save />
               </Button>
               <Button
-                type="button"
                 size="icon"
+                type="button"
                 variant="outline"
-                aria-label={t.accessControl.deletePermission}
-                disabled={isDeleting}
-                className="text-destructive hover:text-destructive"
                 onClick={onDelete}
+                disabled={isDeleting}
+                aria-label={t.accessControl.deletePermission}
+                className="text-destructive hover:text-destructive"
               >
                 <Trash2 />
               </Button>
@@ -1046,14 +1048,14 @@ function PermissionRow({
 function RoleEditor({
   role,
   onSave,
-  catalog,
   canSave,
+  catalog,
   mayEdit,
-  onDelete,
   isSaving,
+  onDelete,
   canDelete,
-  onLoadMore,
   isDeleting,
+  onLoadMore,
   hasNextPage,
   isFetchingNextPage,
 }: {
@@ -1064,13 +1066,14 @@ function RoleEditor({
   isDeleting: boolean;
   hasNextPage: boolean;
   onDelete: () => void;
-  role: RbacRole | null;
+  role: null | RbacRole;
   onLoadMore: () => void;
   catalog: RbacPermission[];
   isFetchingNextPage: boolean;
   onSave: (data: { name: string; description: string; permissionIds: string[] }) => void;
 }) {
   const { t } = useI18n();
+
   const form = useForm<RoleFormValues>({
     resolver: zodResolver(createRoleSchema(t.accessControl)),
     defaultValues: {
@@ -1097,7 +1100,7 @@ function RoleEditor({
         noValidate
         className="space-y-6"
         onSubmit={form.handleSubmit(({ name, description }) =>
-          onSave({ name, description: description.trim(), permissionIds }),
+          onSave({ name, permissionIds, description: description.trim() }),
         )}
       >
         {!mayEdit && role?.isSystem && (
@@ -1112,8 +1115,8 @@ function RoleEditor({
         )}
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField
-            control={form.control}
             name="name"
+            control={form.control}
             render={({ field }) => (
               <FormItem>
                 <FormLabel className="text-sm font-medium">{t.accessControl.roleName}</FormLabel>
@@ -1130,8 +1133,8 @@ function RoleEditor({
             )}
           />
           <FormField
-            control={form.control}
             name="description"
+            control={form.control}
             render={({ field }) => (
               <FormItem>
                 <FormLabel className="text-sm font-medium">
@@ -1151,7 +1154,7 @@ function RoleEditor({
           />
         </div>
 
-        <fieldset disabled={!canSave || !mayEdit} className="space-y-3">
+        <fieldset className="space-y-3" disabled={!canSave || !mayEdit}>
           <div className="flex items-end justify-between gap-3">
             <div>
               <legend className="font-medium">{t.accessControl.permissionsLegend}</legend>
@@ -1202,17 +1205,17 @@ function RoleEditor({
                   <div className="divide-y">
                     {resourcePermissions.map((permission) => (
                       <label
+                        key={permission.id}
                         className={`hover:bg-muted/30 flex items-start gap-3 px-3 py-3 ${
                           permission.resource === '*' && permission.action === '*'
                             ? 'cursor-not-allowed'
                             : 'cursor-pointer'
                         }`}
-                        key={permission.id}
                       >
                         <input
                           type="checkbox"
-                          className="accent-primary mt-1 size-4 shrink-0"
                           checked={permissionIds.includes(permission.id)}
+                          className="accent-primary mt-1 size-4 shrink-0"
                           disabled={permission.resource === '*' && permission.action === '*'}
                           onChange={(event) =>
                             setPermissionIds((current) =>
@@ -1244,9 +1247,9 @@ function RoleEditor({
               );
             })}
             <LoadMoreTrigger
+              onLoadMore={onLoadMore}
               hasNextPage={hasNextPage}
               isFetchingNextPage={isFetchingNextPage}
-              onLoadMore={onLoadMore}
             />
             {!catalog.length && (
               <p className="text-muted-foreground rounded-lg border border-dashed py-8 text-center text-sm">
@@ -1264,7 +1267,7 @@ function RoleEditor({
           </span>
           <div className="flex gap-2">
             {role && canDelete && (
-              <Button type="button" variant="destructive" disabled={isDeleting} onClick={onDelete}>
+              <Button type="button" onClick={onDelete} disabled={isDeleting} variant="destructive">
                 <Trash2 />
                 {t.accessControl.deleteRole}
               </Button>
@@ -1332,8 +1335,8 @@ function UserRoleAssignment({
             >
               <input
                 type="checkbox"
-                className="accent-primary mt-0.5 size-4 shrink-0"
                 checked={roleIds.includes(role.id)}
+                className="accent-primary mt-0.5 size-4 shrink-0"
                 onChange={(event) =>
                   setRoleIds((current) =>
                     event.target.checked
@@ -1346,7 +1349,7 @@ function UserRoleAssignment({
                 <span className="flex w-full items-center gap-1.5 font-medium">
                   {formatRoleName(role.name, t.accessControl)}
                   {role.isSystem && (
-                    <Badge className="ml-auto shrink-0" variant="outline">
+                    <Badge variant="outline" className="ml-auto shrink-0">
                       {t.accessControl.systemBadge}
                     </Badge>
                   )}
@@ -1363,8 +1366,8 @@ function UserRoleAssignment({
         </fieldset>
         <Button
           type="button"
-          disabled={isSaving || isProtectedSystemAdmin || !hasChanges}
           onClick={() => onSave(roleIds)}
+          disabled={isSaving || isProtectedSystemAdmin || !hasChanges}
         >
           <Save />
           {t.accessControl.save}

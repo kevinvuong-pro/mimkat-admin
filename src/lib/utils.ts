@@ -17,7 +17,7 @@ export function toggleListItem<T>(items: T[], item: T): T[] {
   return items.includes(item) ? items.filter((existing) => existing !== item) : [...items, item];
 }
 
-export function getUserInitials(name?: string | null, fallback?: string | null): string {
+export function getUserInitials(name?: null | string, fallback?: null | string): string {
   const source = (name || fallback || '').trim();
   if (!source) return '?';
   const parts = source.split(/\s+/).filter(Boolean);

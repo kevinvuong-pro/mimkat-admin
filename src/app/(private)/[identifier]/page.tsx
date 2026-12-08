@@ -6,7 +6,7 @@ import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useParams, useRouter } from 'next/navigation';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { X, Edit, Camera, Loader2, KeyRound, UserRound, ShieldCheck } from 'lucide-react';
 
 import {
@@ -34,11 +34,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
 import { hasPermission } from '@/lib/auth/permissions';
 import { User, ErrorResponse, ChangePasswordRequest } from '@/types';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { EditProfileDialog } from '@/components/profile/edit-profile-dialog';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
-import { changePassword, getProfileByIdentifier, uploadAvatar } from '@/services/users';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { uploadAvatar, changePassword, getProfileByIdentifier } from '@/services/users';
+import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
 function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -68,11 +68,11 @@ function createPasswordSchema(
   return z
     .object({
       currentPassword: z.string(),
+      confirmPassword: z.string().min(1, messages.confirmRequired),
       newPassword: z
         .string()
         .min(8, messages.minLength)
         .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/, messages.pattern),
-      confirmPassword: z.string().min(1, messages.confirmRequired),
     })
     .refine((values) => values.newPassword === values.confirmPassword, {
       path: ['confirmPassword'],
@@ -86,16 +86,56 @@ function createPasswordSchema(
 
 export default function ProfilePage() {
   const router = useRouter();
+
   const { t, locale } = useI18n();
+
   const queryClient = useQueryClient();
+
   const avatarInputRef = useRef<HTMLInputElement>(null);
+
   const { identifier } = useParams<{ identifier: string }>();
 
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
-  const [redirectingFromIdentifier, setRedirectingFromIdentifier] = useState<string | null>(null);
+  const [redirectingFromIdentifier, setRedirectingFromIdentifier] = useState<null | string>(null);
 
   const currentUser = useCurrentUserStore((state) => state.currentUser);
+
+  const { mutate: saveAvatar, isPending: isUploadingAvatar } = useMutation({
+    onError: (uploadError) => toast.error(uploadError.message),
+    mutationFn: (file: File) => uploadAvatar({ file }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['getMe'] });
+      toast.success(t.profile.avatarUpdated);
+    },
+  });
+  const { mutate: savePassword, isPending: isChangingPassword } = useMutation({
+    onError: (passwordError) => toast.error(passwordError.message),
+    mutationFn: changePassword,
+    onSuccess: () => {
+      setIsPasswordDialogOpen(false);
+      toast.success(t.profile.passwordChanged);
+      queryClient.clear();
+      router.replace('/login');
+    },
+  });
+
+  const passwordForm = useForm<z.infer<ReturnType<typeof createPasswordSchema>>>({
+    defaultValues: {
+      newPassword: '',
+      confirmPassword: '',
+      currentPassword: '',
+    },
+    resolver: zodResolver(
+      createPasswordSchema(currentUser?.hasPassword ?? false, {
+        pattern: t.profile.passwordPattern,
+        minLength: t.profile.passwordMinLength,
+        mismatch: t.profile.passwordsDoNotMatch,
+        confirmRequired: t.profile.confirmPasswordRequired,
+        currentRequired: t.profile.currentPasswordRequired,
+      }),
+    ),
+  });
 
   const accessLabel = hasPermission(currentUser?.permissions ?? [], '*', '*')
     ? t.profile.systemAdmin
@@ -119,44 +159,7 @@ export default function ProfilePage() {
     queryFn: () => getProfileByIdentifier({ identifier }),
   });
 
-  const { mutate: saveAvatar, isPending: isUploadingAvatar } = useMutation({
-    mutationFn: (file: File) => uploadAvatar({ file }),
-    onError: (uploadError) => toast.error(uploadError.message),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['getMe'] });
-      toast.success(t.profile.avatarUpdated);
-    },
-  });
-
-  const passwordForm = useForm<z.infer<ReturnType<typeof createPasswordSchema>>>({
-    resolver: zodResolver(
-      createPasswordSchema(currentUser?.hasPassword ?? false, {
-        pattern: t.profile.passwordPattern,
-        minLength: t.profile.passwordMinLength,
-        mismatch: t.profile.passwordsDoNotMatch,
-        confirmRequired: t.profile.confirmPasswordRequired,
-        currentRequired: t.profile.currentPasswordRequired,
-      }),
-    ),
-    defaultValues: {
-      newPassword: '',
-      confirmPassword: '',
-      currentPassword: '',
-    },
-  });
-
-  const { mutate: savePassword, isPending: isChangingPassword } = useMutation({
-    mutationFn: changePassword,
-    onSuccess: () => {
-      setIsPasswordDialogOpen(false);
-      toast.success(t.profile.passwordChanged);
-      queryClient.clear();
-      router.replace('/login');
-    },
-    onError: (passwordError) => toast.error(passwordError.message),
-  });
-
-  const displayUser = (showOwnProfile ? currentUser : publicProfile) as User | null | undefined;
+  const displayUser = (showOwnProfile ? currentUser : publicProfile) as null | User | undefined;
 
   const onAvatarChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -228,7 +231,7 @@ export default function ProfilePage() {
               <X className="text-muted-foreground size-8" />
             </div>
             <CardTitle>
-              {(error as ErrorResponse | null)?.statusCode === 404
+              {(error as null | ErrorResponse)?.statusCode === 404
                 ? t.profile.userNotFound
                 : t.profile.errorLoading}
             </CardTitle>
@@ -273,8 +276,8 @@ export default function ProfilePage() {
             <div className="mb-6 flex flex-col gap-4 rounded-lg border p-4 sm:flex-row sm:items-center">
               <Avatar className="size-20 rounded-xl">
                 <AvatarImage
-                  src={displayUser.avatar || DEFAULT_AVATAR_URL}
                   alt={displayUser.fullName || t.profile.photo}
+                  src={displayUser.avatar || DEFAULT_AVATAR_URL}
                 />
                 <AvatarFallback className="rounded-xl">
                   {displayUser.fullName?.slice(0, 2) || <UserRound />}
@@ -289,11 +292,11 @@ export default function ProfilePage() {
               {showOwnProfile && (
                 <>
                   <input
-                    ref={avatarInputRef}
                     type="file"
-                    accept="image/jpeg,image/png,image/webp,image/gif"
                     className="hidden"
+                    ref={avatarInputRef}
                     onChange={onAvatarChange}
+                    accept="image/jpeg,image/png,image/webp,image/gif"
                   />
                   <Button
                     type="button"
@@ -314,7 +317,7 @@ export default function ProfilePage() {
                 <InfoRow label={t.profile.username} value={displayUser.username || '—'} />
                 <InfoRow label={t.profile.email} value={currentUser?.email || '—'} />
                 <InfoRow label={t.profile.phoneNumber} value={currentUser?.phoneNumber || '—'} />
-                <InfoRow label={t.profile.role} value={accessLabel} />
+                <InfoRow value={accessLabel} label={t.profile.role} />
               </div>
             )}
           </CardContent>
@@ -385,9 +388,9 @@ export default function ProfilePage() {
                     onOpenChange={(open) => {
                       if (open) {
                         passwordForm.reset({
-                          currentPassword: '',
                           newPassword: '',
                           confirmPassword: '',
+                          currentPassword: '',
                         });
                       }
                       setIsPasswordDialogOpen(open);
@@ -420,8 +423,8 @@ export default function ProfilePage() {
                         >
                           {currentUser.hasPassword && (
                             <FormField
-                              control={passwordForm.control}
                               name="currentPassword"
+                              control={passwordForm.control}
                               render={({ field }) => (
                                 <FormItem>
                                   <FormLabel>{t.profile.currentPassword}</FormLabel>
@@ -438,8 +441,8 @@ export default function ProfilePage() {
                             />
                           )}
                           <FormField
-                            control={passwordForm.control}
                             name="newPassword"
+                            control={passwordForm.control}
                             render={({ field }) => (
                               <FormItem>
                                 <FormLabel>{t.profile.newPassword}</FormLabel>
@@ -495,6 +498,14 @@ export default function ProfilePage() {
           open={isEditDialogOpen}
           currentUser={currentUser}
           onOpenChange={setIsEditDialogOpen}
+          onProfileUpdated={({ username }) => {
+            if (username === undefined) return;
+
+            const nextIdentifier = username || currentUser.id;
+            if (nextIdentifier !== identifier) {
+              router.replace(`/${nextIdentifier}`);
+            }
+          }}
           onBeforeProfileRefresh={({ username }) => {
             if (username === undefined) return;
 
@@ -509,14 +520,6 @@ export default function ProfilePage() {
                 exact: true,
                 queryKey: ['getProfileByIdentifier', nextIdentifier],
               });
-            }
-          }}
-          onProfileUpdated={({ username }) => {
-            if (username === undefined) return;
-
-            const nextIdentifier = username || currentUser.id;
-            if (nextIdentifier !== identifier) {
-              router.replace(`/${nextIdentifier}`);
             }
           }}
         />

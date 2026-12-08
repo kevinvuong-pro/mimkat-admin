@@ -37,7 +37,7 @@ const getSupportedMessaging = async () => {
   const app =
     firebaseApp.getApps().find((existingApp) => existingApp.name === 'mimkat-admin-push') ??
     firebaseApp.initializeApp(firebaseConfig, 'mimkat-admin-push');
-  return { messaging: firebaseMessaging.getMessaging(app), firebaseMessaging };
+  return { firebaseMessaging, messaging: firebaseMessaging.getMessaging(app) };
 };
 
 const getServiceWorkerRegistration = async () => {
@@ -67,8 +67,8 @@ const requestPushToken = async () => {
     getServiceWorkerRegistration(),
   ]);
   const token = await firebaseMessaging.getToken(messaging, {
-    vapidKey: process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY,
     serviceWorkerRegistration: registration,
+    vapidKey: process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY,
   });
   if (!token) throw new Error('Firebase did not return a push token');
   return token;
@@ -84,8 +84,8 @@ const getExistingPushToken = async () => {
   ]);
   return (
     (await firebaseMessaging.getToken(messaging, {
-      vapidKey: process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY,
       serviceWorkerRegistration: registration,
+      vapidKey: process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY,
     })) || null
   );
 };

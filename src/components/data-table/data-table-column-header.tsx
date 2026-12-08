@@ -1,7 +1,7 @@
-import { cn } from '@/lib/utils';
 import type { Column } from '@tanstack/react-table';
 import { EyeOff, ArrowUp, ArrowDown, ChevronsUpDown } from 'lucide-react';
 
+import { cn } from '@/lib/utils';
 import {
   DropdownMenu,
   DropdownMenuItem,
@@ -17,7 +17,7 @@ interface DataTableColumnHeaderProps<TData, TValue> extends React.HTMLAttributes
   column: Column<TData, TValue>;
 }
 
-function getSortIcon(sort: 'asc' | 'desc' | false | undefined) {
+function getSortIcon(sort: 'asc' | false | 'desc' | undefined) {
   switch (sort) {
     case 'asc':
       return <ArrowUp />;
@@ -29,8 +29,8 @@ function getSortIcon(sort: 'asc' | 'desc' | false | undefined) {
 }
 
 export function DataTableColumnHeader<TData, TValue>({
-  column,
   title,
+  column,
   className,
 }: DataTableColumnHeaderProps<TData, TValue>) {
   const { t } = useI18n();
@@ -42,7 +42,7 @@ export function DataTableColumnHeader<TData, TValue>({
     <div className={cn('flex items-center space-x-2', className)}>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="sm" className="data-[state=open]:bg-accent -ml-3 h-8">
+          <Button size="sm" variant="ghost" className="data-[state=open]:bg-accent -ml-3 h-8">
             <span>{title}</span>
             {getSortIcon(column.getIsSorted())}
           </Button>

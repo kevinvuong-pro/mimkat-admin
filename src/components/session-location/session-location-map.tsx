@@ -20,9 +20,9 @@ function getOpenStreetMapEmbedUrl(latitude: number, longitude: number) {
   const minLat = Math.max(-90, latitude - delta);
   const maxLat = Math.min(90, latitude + delta);
   const params = new URLSearchParams({
-    bbox: `${minLon},${minLat},${maxLon},${maxLat}`,
     layer: 'mapnik',
     marker: `${latitude},${longitude}`,
+    bbox: `${minLon},${minLat},${maxLon},${maxLat}`,
   });
 
   return `https://www.openstreetmap.org/export/embed.html?${params.toString()}`;
@@ -30,6 +30,7 @@ function getOpenStreetMapEmbedUrl(latitude: number, longitude: number) {
 
 export function SessionLocationMap({ session }: { session: Session }) {
   const { t } = useI18n();
+
   const [isOpen, setIsOpen] = useState(false);
 
   const { latitude, longitude } = session;
@@ -67,8 +68,8 @@ export function SessionLocationMap({ session }: { session: Session }) {
             <DialogDescription>{`${latitude}, ${longitude}`}</DialogDescription>
           </DialogHeader>
           <iframe
-            src={embedUrl}
             loading="lazy"
+            src={embedUrl}
             referrerPolicy="no-referrer"
             className="h-[min(60vh,480px)] w-full rounded-md border"
             title={t.sessions.mapTitle.replace('{location}', location)}

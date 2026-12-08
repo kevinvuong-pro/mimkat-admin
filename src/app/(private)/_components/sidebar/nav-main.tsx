@@ -11,8 +11,8 @@ import {
   SidebarMenuSub,
   SidebarMenuItem,
   SidebarMenuBadge,
-  SidebarMenuButton,
   SidebarGroupLabel,
+  SidebarMenuButton,
   SidebarMenuSubItem,
   SidebarGroupContent,
   SidebarMenuSubButton,
@@ -146,12 +146,12 @@ const NavItemCollapsed = ({
             <ChevronRight />
           </SidebarMenuButton>
         </DropdownMenuTrigger>
-        <DropdownMenuContent className="w-50 space-y-1" side="right" align="start">
+        <DropdownMenuContent side="right" align="start" className="w-50 space-y-1">
           {item.subItems?.map((subItem) => (
-            <DropdownMenuItem key={subItem.title} asChild>
+            <DropdownMenuItem asChild key={subItem.title}>
               <SidebarMenuSubButton
-                key={subItem.title}
                 asChild
+                key={subItem.title}
                 className="focus-visible:ring-0"
                 isActive={isActive(subItem.url)}
                 aria-disabled={subItem.comingSoon}
@@ -209,13 +209,13 @@ export function NavMain({ items }: NavMainProps) {
                       <SidebarMenuItem key={item.title}>
                         <SidebarMenuButton
                           asChild
-                          aria-disabled={item.comingSoon}
                           tooltip={item.title}
+                          aria-disabled={item.comingSoon}
                           isActive={isItemActive(item.url)}
                         >
                           <Link
-                            prefetch={false}
                             href={item.url}
+                            prefetch={false}
                             target={item.newTab ? '_blank' : undefined}
                           >
                             {item.icon && <item.icon />}
@@ -226,13 +226,13 @@ export function NavMain({ items }: NavMainProps) {
                     );
                   }
                   // Otherwise, render the dropdown as before
-                  return <NavItemCollapsed key={item.title} item={item} isActive={isItemActive} />;
+                  return <NavItemCollapsed item={item} key={item.title} isActive={isItemActive} />;
                 }
                 // Expanded view
                 return (
                   <NavItemExpanded
-                    key={item.title}
                     item={item}
+                    key={item.title}
                     isActive={isItemActive}
                     onNavigate={handleNavigate}
                     isSubmenuOpen={isSubmenuOpen}

@@ -46,7 +46,7 @@ apiClient.interceptors.response.use(
       if (isRefreshing) {
         originalRequest._retry = true;
         return new Promise((resolve, reject) => {
-          refreshQueue.add({ resolve, reject });
+          refreshQueue.add({ reject, resolve });
         }).then(() => apiClient(originalRequest));
       }
 

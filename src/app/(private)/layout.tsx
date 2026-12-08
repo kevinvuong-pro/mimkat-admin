@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ReactNode } from 'react';
-import { cookies } from 'next/headers';
 import { Monitor } from 'lucide-react';
+import { cookies } from 'next/headers';
 
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -53,7 +53,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
                     </div>
                     <div className="flex flex-1 items-center justify-evenly md:hidden">
                       <Button asChild size="icon-sm" variant="ghost">
-                        <Link prefetch={false} href="/sessions" aria-label="Sessions">
+                        <Link href="/sessions" prefetch={false} aria-label="Sessions">
                           <Monitor />
                         </Link>
                       </Button>

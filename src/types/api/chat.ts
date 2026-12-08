@@ -30,10 +30,10 @@ interface ChatConversation {
   messages?: ChatMessage[];
   type: 'GROUP' | 'DIRECT';
   _count?: { members: number };
-  members: { userId: string; user: ChatUser }[];
+  members: { user: ChatUser; userId: string }[];
 }
 
-type ChatResponse<T> = SuccessResponse<T> & { data: T };
+type ChatResponse<T> = { data: T } & SuccessResponse<T>;
 
 // Request
 interface ChatListRequest {

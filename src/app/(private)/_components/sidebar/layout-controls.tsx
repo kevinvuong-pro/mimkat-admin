@@ -37,7 +37,9 @@ import { ThemeMode, ThemePreset, THEME_PRESET_OPTIONS } from '@/lib/preferences/
 
 export function LayoutControls() {
   const isMobile = useIsMobile();
+
   const { t, locale, setLocale } = useI18n();
+
   const font = usePreferencesStore((s) => s.font);
   const setFont = usePreferencesStore((s) => s.setFont);
   const themeMode = usePreferencesStore((s) => s.themeMode);
@@ -60,41 +62,41 @@ export function LayoutControls() {
     persistPreference('theme_preset', preset);
   };
 
-  const onThemeModeChange = async (mode: ThemeMode | '') => {
+  const onThemeModeChange = async (mode: '' | ThemeMode) => {
     if (!mode) return;
     setThemeMode(mode);
     persistPreference('theme_mode', mode);
   };
 
-  const onContentLayoutChange = async (layout: ContentLayout | '') => {
+  const onContentLayoutChange = async (layout: '' | ContentLayout) => {
     if (!layout) return;
     applyContentLayout(layout);
     setContentLayout(layout);
     persistPreference('content_layout', layout);
   };
 
-  const onNavbarStyleChange = async (style: NavbarStyle | '') => {
+  const onNavbarStyleChange = async (style: '' | NavbarStyle) => {
     if (!style) return;
     applyNavbarStyle(style);
     setNavbarStyle(style);
     persistPreference('navbar_style', style);
   };
 
-  const onSidebarStyleChange = async (value: SidebarVariant | '') => {
+  const onSidebarStyleChange = async (value: '' | SidebarVariant) => {
     if (!value) return;
     setSidebarVariant(value);
     applySidebarVariant(value);
     persistPreference('sidebar_variant', value);
   };
 
-  const onSidebarCollapseModeChange = async (value: SidebarCollapsible | '') => {
+  const onSidebarCollapseModeChange = async (value: '' | SidebarCollapsible) => {
     if (!value) return;
     setSidebarCollapsible(value);
     applySidebarCollapsible(value);
     persistPreference('sidebar_collapsible', value);
   };
 
-  const onFontChange = async (value: FontKey | '') => {
+  const onFontChange = async (value: '' | FontKey) => {
     if (!value) return;
     applyFont(value);
     setFont(value);
@@ -165,7 +167,7 @@ export function LayoutControls() {
                 </SelectTrigger>
                 <SelectContent>
                   {fontOptions.map((font) => (
-                    <SelectItem key={font.key} className="text-xs" value={font.key}>
+                    <SelectItem key={font.key} value={font.key} className="text-xs">
                       {font.label}
                     </SelectItem>
                   ))}
@@ -177,9 +179,9 @@ export function LayoutControls() {
               <Label className="text-xs font-medium">{t.preferences.themeMode}</Label>
               <ToggleGroup
                 size="sm"
-                variant="outline"
                 type="single"
                 value={themeMode}
+                variant="outline"
                 onValueChange={onThemeModeChange}
               >
                 <ToggleGroupItem value="light" aria-label={t.home.light}>
@@ -199,8 +201,8 @@ export function LayoutControls() {
                 <Label className="text-xs font-medium">{t.preferences.pageLayout}</Label>
                 <ToggleGroup
                   size="sm"
-                  variant="outline"
                   type="single"
+                  variant="outline"
                   value={contentLayout}
                   onValueChange={onContentLayoutChange}
                 >
@@ -218,8 +220,8 @@ export function LayoutControls() {
               <Label className="text-xs font-medium">{t.preferences.navbarBehavior}</Label>
               <ToggleGroup
                 size="sm"
-                variant="outline"
                 type="single"
+                variant="outline"
                 value={navbarStyle}
                 onValueChange={onNavbarStyleChange}
               >
@@ -238,9 +240,9 @@ export function LayoutControls() {
                   <Label className="text-xs font-medium">{t.preferences.sidebarStyle}</Label>
                   <ToggleGroup
                     size="sm"
-                    variant="outline"
                     type="single"
                     value={variant}
+                    variant="outline"
                     onValueChange={onSidebarStyleChange}
                   >
                     <ToggleGroupItem value="inset" aria-label={t.preferences.inset}>
@@ -259,8 +261,8 @@ export function LayoutControls() {
                   <Label className="text-xs font-medium">{t.preferences.sidebarCollapseMode}</Label>
                   <ToggleGroup
                     size="sm"
-                    variant="outline"
                     type="single"
+                    variant="outline"
                     value={collapsible}
                     onValueChange={onSidebarCollapseModeChange}
                   >
@@ -279,9 +281,9 @@ export function LayoutControls() {
               <Label className="text-xs font-medium">{t.home.language}</Label>
               <ToggleGroup
                 size="sm"
-                variant="outline"
                 type="single"
                 value={locale}
+                variant="outline"
                 onValueChange={(value) => {
                   if (!value) return;
 
@@ -298,8 +300,8 @@ export function LayoutControls() {
             </div>
 
             <Button
-              type="button"
               size="sm"
+              type="button"
               variant="outline"
               className="w-full"
               onClick={handleRestore}

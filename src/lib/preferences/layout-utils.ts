@@ -3,7 +3,7 @@ export function applyContentLayout(value: 'centered' | 'full-width') {
   root.setAttribute('data-content-layout', value);
 }
 
-export function applyNavbarStyle(value: 'sticky' | 'scroll') {
+export function applyNavbarStyle(value: 'scroll' | 'sticky') {
   const root = document.documentElement;
   root.setAttribute('data-navbar-style', value);
 }

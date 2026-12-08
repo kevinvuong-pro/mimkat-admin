@@ -8,7 +8,7 @@ export const collectSessionLocationAfterLogin = async (): Promise<void> => {
   if (typeof window === 'undefined' || hasCapturedSessionLocation() || !navigator.geolocation)
     return;
 
-  const position = await new Promise<GeolocationPosition | undefined>((resolve) => {
+  const position = await new Promise<undefined | GeolocationPosition>((resolve) => {
     navigator.geolocation.getCurrentPosition(resolve, () => resolve(undefined), {
       timeout: 8_000,
       maximumAge: 60_000,

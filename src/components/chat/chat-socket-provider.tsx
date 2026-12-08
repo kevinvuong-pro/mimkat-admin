@@ -19,11 +19,11 @@ import { useCurrentUserStore } from '@/stores/current-user/current-user-provider
 
 interface ChatSocketState {
   connected: boolean;
-  socket: Socket | null;
+  socket: null | Socket;
   connectionFailed: boolean;
 }
 
-const ChatSocketContext = createContext<ChatSocketState | null>(null);
+const ChatSocketContext = createContext<null | ChatSocketState>(null);
 
 const hasChatSocketPermission = (permissions: string[]) =>
   hasPermission(permissions, 'chat', 'read') ||
@@ -33,15 +33,16 @@ const hasChatSocketPermission = (permissions: string[]) =>
 
 function useChatSocketConnection(): ChatSocketState {
   const queryClient = useQueryClient();
+
   const currentUser = useCurrentUserStore((state) => state.currentUser);
+
+  const [connected, setConnected] = useState(false);
+  const [socket, setSocket] = useState<null | Socket>(null);
+  const [connectionFailed, setConnectionFailed] = useState(!process.env.NEXT_PUBLIC_API_URL);
 
   const currentUserId = currentUser?.id;
   const permissions = currentUser?.permissions ?? [];
   const canConnectChatSocket = Boolean(currentUserId) && hasChatSocketPermission(permissions);
-
-  const [connected, setConnected] = useState(false);
-  const [socket, setSocket] = useState<Socket | null>(null);
-  const [connectionFailed, setConnectionFailed] = useState(!process.env.NEXT_PUBLIC_API_URL);
 
   useEffect(() => {
     const apiUrl = process.env.NEXT_PUBLIC_API_URL;
@@ -113,8 +114,8 @@ function useChatSocketConnection(): ChatSocketState {
 
   return useMemo(
     () => ({
-      socket: canConnectChatSocket ? socket : null,
       connected: canConnectChatSocket && connected,
+      socket: canConnectChatSocket ? socket : null,
       connectionFailed:
         !process.env.NEXT_PUBLIC_API_URL || (canConnectChatSocket && connectionFailed),
     }),
@@ -124,11 +125,13 @@ function useChatSocketConnection(): ChatSocketState {
 
 export function ChatSocketProvider({ children }: { children: ReactNode }) {
   const state = useChatSocketConnection();
+
   return createElement(ChatSocketContext.Provider, { value: state }, children);
 }
 
 export function useChatSocket() {
   const state = useContext(ChatSocketContext);
+
   if (!state) throw new Error('useChatSocket must be used within ChatSocketProvider');
   return state;
 }

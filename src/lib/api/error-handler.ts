@@ -15,10 +15,10 @@ export const handleApiError = (error: unknown): ErrorResponse => {
 
   return {
     success: false,
-    statusCode: axios.isAxiosError(error) ? (error.response?.status ?? 500) : 500,
     error: 'Internal Server Error',
     timestamp: new Date().toISOString(),
     message: 'An unexpected error occurred. Please try again later.',
+    statusCode: axios.isAxiosError(error) ? (error.response?.status ?? 500) : 500,
     path: axios.isAxiosError(error) ? error.config?.url || error.request?.path || '' : '',
   };
 };

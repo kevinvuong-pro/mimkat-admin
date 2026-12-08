@@ -22,6 +22,7 @@ import { useI18n } from '@/providers/i18n-provider';
 
 export default function ForgotPasswordPage() {
   const { t } = useI18n();
+
   const { mutate, isPending } = useMutation({ mutationFn: forgotPassword });
 
   const formSchema = z.object({

@@ -1,6 +1,6 @@
 type FailedRequest = {
-  resolve: (value?: unknown) => void;
   reject: (reason?: unknown) => void;
+  resolve: (value?: unknown) => void;
 };
 
 class RefreshQueue {
@@ -22,7 +22,7 @@ class RefreshQueue {
     const requests = this.queue;
     this.queue = [];
 
-    requests.forEach(({ resolve, reject }) => {
+    requests.forEach(({ reject, resolve }) => {
       if (shouldReject) reject(error);
       else resolve();
     });

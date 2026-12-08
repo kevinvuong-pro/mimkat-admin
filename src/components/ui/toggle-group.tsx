@@ -8,32 +8,32 @@ import { cn } from '@/lib/utils';
 import { toggleVariants } from '@/components/ui/toggle';
 
 const ToggleGroupContext = React.createContext<
-  VariantProps<typeof toggleVariants> & {
+  {
     spacing?: number;
-  }
+  } & VariantProps<typeof toggleVariants>
 >({
+  spacing: 0,
   size: 'default',
   variant: 'default',
-  spacing: 0,
 });
 
 function ToggleGroup({
-  className,
-  variant,
   size,
-  spacing = 0,
+  variant,
   children,
+  className,
+  spacing = 0,
   ...props
-}: React.ComponentProps<typeof ToggleGroupPrimitive.Root> &
-  VariantProps<typeof toggleVariants> & {
-    spacing?: number;
-  }) {
+}: {
+  spacing?: number;
+} & VariantProps<typeof toggleVariants> &
+  React.ComponentProps<typeof ToggleGroupPrimitive.Root>) {
   return (
     <ToggleGroupPrimitive.Root
-      data-slot="toggle-group"
-      data-variant={variant}
       data-size={size}
       data-spacing={spacing}
+      data-variant={variant}
+      data-slot="toggle-group"
       style={{ '--gap': spacing } as React.CSSProperties}
       className={cn(
         'group/toggle-group flex w-fit items-center gap-[--spacing(var(--gap))] rounded-md data-[spacing=default]:data-[variant=outline]:shadow-xs',
@@ -41,7 +41,7 @@ function ToggleGroup({
       )}
       {...props}
     >
-      <ToggleGroupContext.Provider value={{ variant, size, spacing }}>
+      <ToggleGroupContext.Provider value={{ size, spacing, variant }}>
         {children}
       </ToggleGroupContext.Provider>
     </ToggleGroupPrimitive.Root>
@@ -49,24 +49,24 @@ function ToggleGroup({
 }
 
 function ToggleGroupItem({
-  className,
-  children,
-  variant,
   size,
+  variant,
+  children,
+  className,
   ...props
-}: React.ComponentProps<typeof ToggleGroupPrimitive.Item> & VariantProps<typeof toggleVariants>) {
+}: VariantProps<typeof toggleVariants> & React.ComponentProps<typeof ToggleGroupPrimitive.Item>) {
   const context = React.useContext(ToggleGroupContext);
 
   return (
     <ToggleGroupPrimitive.Item
       data-slot="toggle-group-item"
-      data-variant={context.variant || variant}
-      data-size={context.size || size}
       data-spacing={context.spacing}
+      data-size={context.size || size}
+      data-variant={context.variant || variant}
       className={cn(
         toggleVariants({
-          variant: context.variant || variant,
           size: context.size || size,
+          variant: context.variant || variant,
         }),
         'w-auto min-w-0 shrink-0 px-3 focus:z-10 focus-visible:z-10',
         'data-[spacing=0]:rounded-none data-[spacing=0]:shadow-none data-[spacing=0]:first:rounded-l-md data-[spacing=0]:last:rounded-r-md data-[spacing=0]:data-[variant=outline]:border-l-0 data-[spacing=0]:data-[variant=outline]:first:border-l',

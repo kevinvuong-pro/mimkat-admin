@@ -11,10 +11,10 @@ import {
 } from '@/lib/preferences/layout';
 import { FontKey, fontOptions } from '@/lib/fonts/font-options';
 import { THEME_MODE_VALUES, THEME_PRESET_VALUES } from '@/lib/preferences/theme';
-import { createPreferencesStore, type PreferencesState } from './preferences-store';
+import { type PreferencesState, createPreferencesStore } from './preferences-store';
 import { applyThemeMode, subscribeToSystemTheme } from '@/lib/preferences/theme-utils';
 
-const PreferencesStoreContext = createContext<StoreApi<PreferencesState> | null>(null);
+const PreferencesStoreContext = createContext<null | StoreApi<PreferencesState>>(null);
 
 function getSafeValue<T extends string>(raw: null | string, allowed: readonly T[]): T | undefined {
   if (!raw) return undefined;
@@ -30,18 +30,18 @@ function readDomState(): Partial<PreferencesState> {
   return {
     resolvedThemeMode: resolvedMode,
     themeMode: themeModeAttr ?? resolvedMode,
-    sidebarCollapsible: getSafeValue(
-      root.getAttribute('data-sidebar-collapsible'),
-      SIDEBAR_COLLAPSIBLE_VALUES,
-    ),
     navbarStyle: getSafeValue(root.getAttribute('data-navbar-style'), NAVBAR_STYLE_VALUES),
     themePreset: getSafeValue(root.getAttribute('data-theme-preset'), THEME_PRESET_VALUES),
+    contentLayout: getSafeValue(root.getAttribute('data-content-layout'), CONTENT_LAYOUT_VALUES),
+    sidebarVariant: getSafeValue(root.getAttribute('data-sidebar-variant'), SIDEBAR_VARIANT_VALUES),
     font: getSafeValue(
       root.getAttribute('data-font'),
       fontOptions.map(({ key }) => key) as FontKey[],
     ),
-    contentLayout: getSafeValue(root.getAttribute('data-content-layout'), CONTENT_LAYOUT_VALUES),
-    sidebarVariant: getSafeValue(root.getAttribute('data-sidebar-variant'), SIDEBAR_VARIANT_VALUES),
+    sidebarCollapsible: getSafeValue(
+      root.getAttribute('data-sidebar-collapsible'),
+      SIDEBAR_COLLAPSIBLE_VALUES,
+    ),
   };
 }
 
@@ -85,9 +85,8 @@ export const PreferencesStoreProvider = ({
       isSynced: true,
     }));
   }, [store]);
-
   useEffect(() => {
-    let unsubscribeMedia: (() => void) | undefined;
+    let unsubscribeMedia: undefined | (() => void);
 
     const applyFromMode = (mode: PreferencesState['themeMode']) => {
       unsubscribeMedia?.();
@@ -122,6 +121,7 @@ export const PreferencesStoreProvider = ({
 
 export const usePreferencesStore = <T,>(selector: (state: PreferencesState) => T): T => {
   const store = useContext(PreferencesStoreContext);
+
   if (!store) throw new Error('Missing PreferencesStoreProvider');
   return useStore(store, selector);
 };

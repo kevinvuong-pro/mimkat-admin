@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 
 import { getAccessToken } from '@/lib/auth/auth-token-storage';
 
-const resolveSameOriginPath = (rawUrl?: string): string | null => {
+const resolveSameOriginPath = (rawUrl?: string): null | string => {
   if (!rawUrl || typeof window === 'undefined') return null;
   try {
     const parsed = new URL(rawUrl, window.location.origin);
@@ -28,7 +28,7 @@ export function PwaServiceWorker() {
     });
 
     const handleMessage = (
-      event: MessageEvent<{ type?: string; title?: string; body?: string; url?: string }>,
+      event: MessageEvent<{ url?: string; body?: string; type?: string; title?: string }>,
     ) => {
       if (event.data?.type !== 'MIMKAT_PUSH_NOTIFICATION') return;
       if (!getAccessToken()) return;

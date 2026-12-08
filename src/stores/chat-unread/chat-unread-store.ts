@@ -8,17 +8,17 @@ export type ConversationUnreadEntry = {
 export type ChatUnreadState = {
   notificationUnreadCount: number;
   unreadConversationCount: number;
-  activeConversationId: string | null;
+  activeConversationId: null | string;
   incrementNotificationUnread: () => void;
   conversationUnreadCounts: ConversationUnreadEntry[];
   setNotificationUnreadCount: (count: number) => void;
+  markConversationRead: (conversationId: string) => void;
+  setActiveConversationId: (conversationId: null | string) => void;
+  setConversationUnread: (conversationId: string, unreadCount: number) => void;
   setUnreadSummary: (summary: {
     unreadConversationCount: number;
     conversationUnreadCounts: ConversationUnreadEntry[];
   }) => void;
-  markConversationRead: (conversationId: string) => void;
-  setActiveConversationId: (conversationId: string | null) => void;
-  setConversationUnread: (conversationId: string, unreadCount: number) => void;
 };
 
 function updateConversationUnread(
@@ -26,7 +26,7 @@ function updateConversationUnread(
   conversationId: string,
   unreadCount: number,
   createIfMissing: boolean,
-): Partial<ChatUnreadState> | ChatUnreadState {
+): ChatUnreadState | Partial<ChatUnreadState> {
   const existing = state.conversationUnreadCounts.find((c) => c.conversationId === conversationId);
   if (existing && existing.unreadCount === unreadCount) return state;
   if (!existing && (!createIfMissing || unreadCount === 0)) return state;
@@ -35,7 +35,7 @@ function updateConversationUnread(
     ? state.conversationUnreadCounts.map((c) =>
         c.conversationId === conversationId ? { ...c, unreadCount } : c,
       )
-    : [...state.conversationUnreadCounts, { conversationId, unreadCount }];
+    : [...state.conversationUnreadCounts, { unreadCount, conversationId }];
   return {
     conversationUnreadCounts: counts,
     unreadConversationCount: counts.filter((c) => c.unreadCount > 0).length,
@@ -45,20 +45,20 @@ function updateConversationUnread(
 export const createChatUnreadStore = (init?: Partial<ChatUnreadState>) =>
   createStore<ChatUnreadState>()((set) => ({
     activeConversationId: init?.activeConversationId ?? null,
-    unreadConversationCount: init?.unreadConversationCount ?? 0,
     notificationUnreadCount: init?.notificationUnreadCount ?? 0,
+    unreadConversationCount: init?.unreadConversationCount ?? 0,
     conversationUnreadCounts: init?.conversationUnreadCounts ?? [],
-    setUnreadSummary: (summary) =>
-      set({
-        conversationUnreadCounts: summary.conversationUnreadCounts,
-        unreadConversationCount: summary.unreadConversationCount,
-      }),
-    setConversationUnread: (conversationId, unreadCount) =>
-      set((state) => updateConversationUnread(state, conversationId, unreadCount, true)),
-    markConversationRead: (conversationId) =>
-      set((state) => updateConversationUnread(state, conversationId, 0, false)),
     setNotificationUnreadCount: (count) => set({ notificationUnreadCount: count }),
+    setActiveConversationId: (conversationId) => set({ activeConversationId: conversationId }),
     incrementNotificationUnread: () =>
       set((state) => ({ notificationUnreadCount: state.notificationUnreadCount + 1 })),
-    setActiveConversationId: (conversationId) => set({ activeConversationId: conversationId }),
+    markConversationRead: (conversationId) =>
+      set((state) => updateConversationUnread(state, conversationId, 0, false)),
+    setConversationUnread: (conversationId, unreadCount) =>
+      set((state) => updateConversationUnread(state, conversationId, unreadCount, true)),
+    setUnreadSummary: (summary) =>
+      set({
+        unreadConversationCount: summary.unreadConversationCount,
+        conversationUnreadCounts: summary.conversationUnreadCounts,
+      }),
   }));

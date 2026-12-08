@@ -1,16 +1,16 @@
 'use client';
 
-import { Locale, Messages, I18nContextType } from '@/types/i18n';
 import { useMemo, useState, useEffect, useContext, useCallback, createContext } from 'react';
 
 import en from '../i18n/locales/en.json';
 import vi from '../i18n/locales/vi.json';
+import { Locale, Messages, I18nContextType } from '@/types/i18n';
 
-const I18nContext = createContext<I18nContextType | undefined>(undefined);
+const I18nContext = createContext<undefined | I18nContextType>(undefined);
 
 const messages: Record<Locale, Messages> = { en, vi };
 
-const isValidLocale = (value: string | null): value is Locale =>
+const isValidLocale = (value: null | string): value is Locale =>
   value !== null && Object.prototype.hasOwnProperty.call(messages, value);
 
 export const getInitialLocale = (): Locale => {
@@ -39,7 +39,6 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     setLocaleState(getInitialLocale()); // Locale is initialized from browser storage after hydration to avoid server/client mismatches.
     setIsReady(true);
   }, []);
-
   useEffect(() => {
     if (typeof document !== 'undefined') {
       document.documentElement.lang = locale;

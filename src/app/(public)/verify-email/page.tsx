@@ -12,7 +12,9 @@ import { useI18n } from '@/providers/i18n-provider';
 
 function VerifyEmailContent() {
   const { t } = useI18n();
+
   const router = useRouter();
+
   const searchParams = useSearchParams();
 
   const [countdown, setCountdown] = useState(10);
@@ -44,7 +46,6 @@ function VerifyEmailContent() {
 
     return () => clearInterval(timer);
   }, [router, isSuccess]);
-
   useEffect(() => {
     if (countdown === 0) router.push('/login');
   }, [router, countdown]);

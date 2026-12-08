@@ -9,7 +9,9 @@ import { useCurrentUserStore } from '@/stores/current-user/current-user-provider
 
 export function MobileProfileLink() {
   const { t } = useI18n();
+
   const currentUser = useCurrentUserStore((s) => s.currentUser);
+
   const profileIdentifier = currentUser?.username || currentUser?.id;
   if (!profileIdentifier) return null;
 

@@ -42,16 +42,16 @@ interface CallSignal {
   candidate?: RTCIceCandidateInit;
   description?: RTCSessionDescriptionInit;
   kind: 'end' | 'offer' | 'answer' | 'ice-candidate';
-  sender?: { id: string; fullName: string | null; username: string | null };
+  sender?: { id: string; fullName: null | string; username: null | string };
 }
 
 interface ChatCallContextValue {
   callActive: boolean;
-  callConversationId: string | null;
+  callConversationId: null | string;
   startCall: (conversationId: string, peerLabel: string) => Promise<void>;
 }
 
-const ChatCallContext = createContext<ChatCallContextValue | null>(null);
+const ChatCallContext = createContext<null | ChatCallContextValue>(null);
 
 const AUDIO_CONSTRAINTS: MediaTrackConstraints = {
   autoGainControl: true,
@@ -128,7 +128,7 @@ function createPeerConnection(
 type CameraFacingMode = 'user' | 'environment';
 
 const resolveFacingMode = (
-  track: MediaStreamTrack | undefined,
+  track: undefined | MediaStreamTrack,
   fallback: CameraFacingMode = 'user',
 ): CameraFacingMode => {
   const mode = track?.getSettings?.().facingMode;
@@ -173,6 +173,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   const { t } = useI18n();
 
   const { socket, connected } = useChatSocket();
+
   const currentPermissions = useCurrentUserStore((state) => state.currentUser?.permissions);
 
   const callAttemptRef = useRef(0);
@@ -180,11 +181,11 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const remoteAudioRef = useRef<HTMLAudioElement>(null);
-  const peerRef = useRef<RTCPeerConnection | null>(null);
-  const localStreamRef = useRef<MediaStream | null>(null);
-  const callConversationIdRef = useRef<string | null>(null);
-  const remoteVideoStreamRef = useRef<MediaStream | null>(null);
-  const remoteAudioStreamRef = useRef<MediaStream | null>(null);
+  const peerRef = useRef<null | RTCPeerConnection>(null);
+  const localStreamRef = useRef<null | MediaStream>(null);
+  const callConversationIdRef = useRef<null | string>(null);
+  const remoteVideoStreamRef = useRef<null | MediaStream>(null);
+  const remoteAudioStreamRef = useRef<null | MediaStream>(null);
   const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
 
   const [callError, setCallError] = useState('');
@@ -197,23 +198,19 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   const [switchingCamera, setSwitchingCamera] = useState(false);
   const [remoteAudioMuted, setRemoteAudioMuted] = useState(false);
   const [hasMultipleCameras, setHasMultipleCameras] = useState(false);
-  const [localStream, setLocalStream] = useState<MediaStream | null>(null);
-  const [callConversationId, setCallConversationId] = useState<string | null>(null);
+  const [localStream, setLocalStream] = useState<null | MediaStream>(null);
+  const [callConversationId, setCallConversationId] = useState<null | string>(null);
   const [cameraFacingMode, setCameraFacingMode] = useState<CameraFacingMode>('user');
-  const [remoteAudioStream, setRemoteAudioStream] = useState<MediaStream | null>(null);
-  const [remoteVideoStream, setRemoteVideoStream] = useState<MediaStream | null>(null);
-  const [incomingOffer, setIncomingOffer] = useState<RTCSessionDescriptionInit | null>(null);
-
-  const text = t.chat;
-  const permissions = currentPermissions ?? [];
-  const canCall = hasPermission(permissions, 'chat', 'call');
+  const [remoteAudioStream, setRemoteAudioStream] = useState<null | MediaStream>(null);
+  const [remoteVideoStream, setRemoteVideoStream] = useState<null | MediaStream>(null);
+  const [incomingOffer, setIncomingOffer] = useState<null | RTCSessionDescriptionInit>(null);
 
   const finishCall = useCallback(
     (notifyPeer: boolean) => {
       callAttemptRef.current += 1;
       const conversationId = callConversationIdRef.current;
       if (notifyPeer && conversationId && socket) {
-        socket.emit('call:signal', { conversationId, kind: 'end' });
+        socket.emit('call:signal', { kind: 'end', conversationId });
       }
       const peer = peerRef.current;
       peerRef.current = null;
@@ -279,6 +276,10 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
     [socket],
   );
 
+  const text = t.chat;
+  const permissions = currentPermissions ?? [];
+  const canCall = hasPermission(permissions, 'chat', 'call');
+
   const showCallError = useCallback(() => {
     finishCall(false);
     setCallError(text.callError);
@@ -312,7 +313,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       if (signal.kind === 'offer' && signal.description) {
         const currentId = callConversationIdRef.current;
         if (currentId && currentId !== signal.conversationId) {
-          socket.emit('call:signal', { conversationId: signal.conversationId, kind: 'end' });
+          socket.emit('call:signal', { kind: 'end', conversationId: signal.conversationId });
           return;
         }
         if (currentId === signal.conversationId && (peerRef.current || localStreamRef.current)) {
@@ -516,7 +517,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       setCallDialogOpen(true);
       setCallBusy(true);
       setCallError('');
-      const acquiredStream: { current: MediaStream | null } = { current: null };
+      const acquiredStream: { current: null | MediaStream } = { current: null };
       try {
         const [{ iceServers }, stream] = await Promise.all([
           getIceServers(),
@@ -554,9 +555,9 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
         await peer.setLocalDescription(offer);
         if (callAttemptRef.current !== attemptId) return;
         socket.emit('call:signal', {
-          conversationId,
           kind: 'offer',
-          description: { type: offer.type, sdp: offer.sdp },
+          conversationId,
+          description: { sdp: offer.sdp, type: offer.type },
         });
         setCallActive(true);
         setCallBusy(false);
@@ -581,7 +582,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
     const attemptId = ++callAttemptRef.current;
     setCallBusy(true);
     setCallError('');
-    const acquiredStream: { current: MediaStream | null } = { current: null };
+    const acquiredStream: { current: null | MediaStream } = { current: null };
     try {
       const [{ iceServers }, stream] = await Promise.all([
         getIceServers(),
@@ -623,9 +624,9 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       await peer.setLocalDescription(answer);
       if (callAttemptRef.current !== attemptId) return;
       socket.emit('call:signal', {
-        conversationId: callConversationId,
         kind: 'answer',
-        description: { type: answer.type, sdp: answer.sdp },
+        conversationId: callConversationId,
+        description: { sdp: answer.sdp, type: answer.type },
       });
       setIncomingOffer(null);
       setCallActive(true);
@@ -739,14 +740,14 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   );
   const peerDisplayName = callPeerLabel || text.otherParticipant;
   const contextValue = useMemo<ChatCallContextValue>(
-    () => ({ callActive, callConversationId, startCall }),
+    () => ({ startCall, callActive, callConversationId }),
     [callActive, callConversationId, startCall],
   );
 
   return (
     <ChatCallContext.Provider value={contextValue}>
       {children}
-      <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
+      <audio autoPlay playsInline className="hidden" ref={remoteAudioRef} />
       <Dialog
         open={callDialogOpen}
         onOpenChange={(open) => {
@@ -791,10 +792,10 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
                   <div className="flex flex-col space-y-1">
                     <p className="text-muted-foreground text-xs font-medium">{peerDisplayName}</p>
                     <video
-                      ref={remoteVideoRef}
+                      muted
                       autoPlay
                       playsInline
-                      muted
+                      ref={remoteVideoRef}
                       onLoadedMetadata={attemptRemotePlayback}
                       className="bg-muted aspect-video w-full rounded-md object-cover"
                     />
@@ -802,10 +803,10 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
                   <div className="flex flex-col space-y-1">
                     <p className="text-muted-foreground text-xs font-medium">{text.you}</p>
                     <video
-                      ref={localVideoRef}
+                      muted
                       autoPlay
                       playsInline
-                      muted
+                      ref={localVideoRef}
                       className="bg-muted aspect-video w-full rounded-md object-cover"
                     />
                   </div>
@@ -823,18 +824,18 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
                     <>
                       <Button
                         type="button"
-                        variant={micMuted ? 'secondary' : 'outline'}
-                        aria-pressed={micMuted}
                         onClick={toggleMic}
+                        aria-pressed={micMuted}
+                        variant={micMuted ? 'secondary' : 'outline'}
                       >
                         {micMuted ? <MicOff /> : <Mic />}
                         {micMuted ? text.unmuteMic : text.muteMic}
                       </Button>
                       <Button
                         type="button"
-                        variant={remoteAudioMuted ? 'secondary' : 'outline'}
-                        aria-pressed={remoteAudioMuted}
                         onClick={toggleRemoteAudio}
+                        aria-pressed={remoteAudioMuted}
+                        variant={remoteAudioMuted ? 'secondary' : 'outline'}
                       >
                         {remoteAudioMuted ? <VolumeX /> : <Volume2 />}
                         {remoteAudioMuted ? text.unmuteSpeaker : text.muteSpeaker}
@@ -872,6 +873,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
 
 export function useChatCall() {
   const context = useContext(ChatCallContext);
+
   if (!context) throw new Error('useChatCall must be used within ChatCallProvider');
   return context;
 }

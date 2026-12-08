@@ -4,10 +4,10 @@ import { z } from 'zod';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { useForm } from 'react-hook-form';
-import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
-import { useState, Suspense, useEffect } from 'react';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Suspense, useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 
 import {
@@ -25,7 +25,9 @@ import { useI18n } from '@/providers/i18n-provider';
 
 function ResetPasswordContent() {
   const { t } = useI18n();
+
   const router = useRouter();
+
   const searchParams = useSearchParams();
 
   const [showPassword, setShowPassword] = useState({
@@ -44,11 +46,11 @@ function ResetPasswordContent() {
 
   const formSchema = z
     .object({
+      confirmPassword: z.string().min(1, t.resetPassword.confirmPasswordRequired),
       password: z
         .string()
         .min(8, t.resetPassword.passwordMinLength)
         .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/, t.resetPassword.passwordPattern),
-      confirmPassword: z.string().min(1, t.resetPassword.confirmPasswordRequired),
     })
     .refine((data) => data.password === data.confirmPassword, {
       path: ['confirmPassword'],
@@ -113,13 +115,13 @@ function ResetPasswordContent() {
                         />
                         <button
                           type="button"
+                          className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2 transition-colors"
                           onClick={() =>
                             setShowPassword((prev) => ({
                               ...prev,
                               new: !prev.new,
                             }))
                           }
-                          className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2 transition-colors"
                         >
                           {showPassword.new ? (
                             <EyeOff className="h-4 w-4" />
@@ -136,8 +138,8 @@ function ResetPasswordContent() {
                 )}
               />
               <FormField
-                name="confirmPassword"
                 control={form.control}
+                name="confirmPassword"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>{t.resetPassword.confirmPassword}</FormLabel>
@@ -150,13 +152,13 @@ function ResetPasswordContent() {
                         />
                         <button
                           type="button"
+                          className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2 transition-colors"
                           onClick={() =>
                             setShowPassword((prev) => ({
                               ...prev,
                               confirm: !prev.confirm,
                             }))
                           }
-                          className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2 transition-colors"
                         >
                           {showPassword.confirm ? (
                             <EyeOff className="h-4 w-4" />

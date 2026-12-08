@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 
 import { hasPermission } from '@/lib/auth/permissions';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
-import { isPushDisabledForUser, syncPushTokenForUser } from '@/lib/notifications/push-sync';
+import { syncPushTokenForUser, isPushDisabledForUser } from '@/lib/notifications/push-sync';
 import { isPushConfigured, getExistingPushToken } from '@/lib/notifications/firebase-messaging';
 
 export function PushTokenSync() {

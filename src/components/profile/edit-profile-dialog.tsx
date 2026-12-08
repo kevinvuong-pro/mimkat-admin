@@ -48,10 +48,12 @@ export function EditProfileDialog({
   onBeforeProfileRefresh,
 }: EditProfileDialogProps) {
   const { t } = useI18n();
+
   const queryClient = useQueryClient();
 
   const { mutate, isPending } = useMutation({
     onError: (err) => toast.error(err.message),
+    mutationFn: (data: UpdateProfileRequest) => updateProfile(data),
     onSuccess: async (_, updatedProfile) => {
       onBeforeProfileRefresh?.(updatedProfile);
       await queryClient.invalidateQueries({ queryKey: ['getMe'] });
@@ -59,10 +61,16 @@ export function EditProfileDialog({
       onProfileUpdated?.(updatedProfile);
       toast.success(t.editProfile.updateSuccess);
     },
-    mutationFn: (data: UpdateProfileRequest) => updateProfile(data),
   });
 
   const formSchema = z.object({
+    fullName: z.string().max(100),
+    phoneNumber: z
+      .string()
+      .refine(
+        (value) => !value || (value.length >= 10 && value.length <= 20 && phonePattern.test(value)),
+        { message: t.editProfile.phoneNumberPattern },
+      ),
     username: z
       .string()
       .refine(
@@ -70,13 +78,6 @@ export function EditProfileDialog({
           !value || (value.length >= 3 && value.length <= 20 && usernamePattern.test(value)),
         { message: t.editProfile.usernamePattern },
       ),
-    phoneNumber: z
-      .string()
-      .refine(
-        (value) => !value || (value.length >= 10 && value.length <= 20 && phonePattern.test(value)),
-        { message: t.editProfile.phoneNumberPattern },
-      ),
-    fullName: z.string().max(100),
   });
 
   const form = useForm<z.infer<typeof formSchema>>({

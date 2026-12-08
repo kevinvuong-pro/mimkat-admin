@@ -4,8 +4,8 @@ import {
   X,
   Send,
   Check,
-  Video,
   Users,
+  Video,
   Search,
   Ellipsis,
   UserPlus,
@@ -16,7 +16,6 @@ import {
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
-import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
 import { useRef, useMemo, useState, useEffect, useCallback, type FormEvent } from 'react';
 
@@ -65,8 +64,9 @@ import { prependChatMessageToCache } from '@/lib/chat/chat-cache';
 import { useChatCall } from '@/components/chat/chat-call-provider';
 import { useChatSocket } from '@/components/chat/chat-socket-provider';
 import type { ChatUser, ChatMessage, ChatConversation } from '@/types';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { useChatUnreadStore } from '@/stores/chat-unread/chat-unread-provider';
-import { DEFAULT_AVATAR_URL, getNextPageParam, toggleListItem } from '@/lib/utils';
+import { toggleListItem, getNextPageParam, DEFAULT_AVATAR_URL } from '@/lib/utils';
 
 const PAGE_SIZE = 20;
 
@@ -115,15 +115,15 @@ function ChatMessageComposer({
   return (
     <form onSubmit={handleSubmit} className="flex shrink-0 items-end gap-2 border-t p-3">
       <Input
-        value={messageText}
-        onChange={(event) => setMessageText(event.target.value)}
-        placeholder={placeholder}
         maxLength={4000}
+        value={messageText}
         aria-label={placeholder}
+        placeholder={placeholder}
+        onChange={(event) => setMessageText(event.target.value)}
       />
       <Button
-        type="submit"
         size="icon"
+        type="submit"
         aria-label={sendLabel}
         disabled={!messageText.trim() || isPending}
       >
@@ -141,27 +141,32 @@ export function ChatWorkspace({
   initialConversationId,
 }: ChatWorkspaceProps) {
   const { t } = useI18n();
+
   const router = useRouter();
+
   const pathname = usePathname();
+
   const queryClient = useQueryClient();
+
   const searchParams = useSearchParams();
 
   const { socket, connected, connectionFailed } = useChatSocket();
-  const { callActive, callConversationId, startCall } = useChatCall();
+
+  const { startCall, callActive, callConversationId } = useChatCall();
 
   const listRef = useRef<HTMLDivElement>(null);
   const membersRef = useRef<HTMLDivElement>(null);
   const contactsRef = useRef<HTMLDivElement>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
   const markingReadIdsRef = useRef<Set<string>>(new Set());
-  const scrolledConversationIdRef = useRef<string | null>(null);
-  const prependScrollAnchorRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null);
+  const scrolledConversationIdRef = useRef<null | string>(null);
+  const prependScrollAnchorRef = useRef<null | { scrollTop: number; scrollHeight: number }>(null);
 
   const [notice, setNotice] = useState('');
   const [search, setSearch] = useState('');
   const [groupTitle, setGroupTitle] = useState('');
   const [activeDialog, setActiveDialog] = useState<
-    'create-group' | 'find-conversations' | 'members' | null
+    null | 'members' | 'create-group' | 'find-conversations'
   >(null);
   const [groupTitleDraft, setGroupTitleDraft] = useState('');
   const [submittedSearch, setSubmittedSearch] = useState('');
@@ -171,7 +176,7 @@ export function ChatWorkspace({
   const [prevInitialId, setPrevInitialId] = useState(initialConversationId);
   const [selection, setSelection] = useState<{
     hasUserSelection: boolean;
-    conversation: ChatConversation | null;
+    conversation: null | ChatConversation;
   }>({
     conversation: null,
     hasUserSelection: false,
@@ -182,15 +187,15 @@ export function ChatWorkspace({
     setPrevInitialId(initialConversationId);
     if (selection.hasUserSelection) {
       setSelection((current) => ({
+        hasUserSelection: false,
         conversation:
           current.conversation?.id === initialConversationId ? current.conversation : null,
-        hasUserSelection: false,
       }));
     }
   }
 
   const syncConversationUrl = useCallback(
-    (conversationId: string | null) => {
+    (conversationId: null | string) => {
       const params = new URLSearchParams(searchParams.toString());
       if (conversationId) {
         params.set('conversation', conversationId);
@@ -209,7 +214,7 @@ export function ChatWorkspace({
   );
 
   const setSelectedConversation = useCallback(
-    (conversation: ChatConversation | null) => {
+    (conversation: null | ChatConversation) => {
       setSelection({
         conversation,
         hasUserSelection: true,
@@ -278,9 +283,9 @@ export function ChatWorkspace({
     enabled: hasSubmittedContactSearch && activeDialog === 'find-conversations',
     queryFn: ({ pageParam }) =>
       listConversations({
+        type: 'GROUP',
         page: pageParam,
         limit: PAGE_SIZE,
-        type: 'GROUP',
         ...(submittedSearch && { search: submittedSearch }),
       }),
     getNextPageParam,
@@ -306,13 +311,13 @@ export function ChatWorkspace({
   const messagesQuery = useInfiniteQuery({
     initialPageParam: 1,
     enabled: Boolean(activeConversationId),
+    queryKey: ['chat', 'messages', activeConversationId],
     queryFn: ({ pageParam }) =>
       listChatMessages({
-        conversationId: activeConversationId!,
         page: pageParam,
         limit: PAGE_SIZE,
+        conversationId: activeConversationId!,
       }),
-    queryKey: ['chat', 'messages', activeConversationId],
     getNextPageParam,
   });
   const messages = useMemo(() => {
@@ -482,7 +487,7 @@ export function ChatWorkspace({
     }
 
     if (prependScrollAnchorRef.current) {
-      const { scrollHeight, scrollTop } = prependScrollAnchorRef.current;
+      const { scrollTop, scrollHeight } = prependScrollAnchorRef.current;
       prependScrollAnchorRef.current = null;
       element.scrollTop = scrollTop + (element.scrollHeight - scrollHeight);
       return;
@@ -526,8 +531,8 @@ export function ChatWorkspace({
       const targetConversationId = activeConversation.id;
       try {
         const message = await sendMessageMutation.mutateAsync({
-          conversationId: targetConversationId,
           content,
+          conversationId: targetConversationId,
         });
         if (!addMessage(queryClient, targetConversationId, message)) {
           void queryClient.invalidateQueries({
@@ -577,13 +582,13 @@ export function ChatWorkspace({
     try {
       const updated = isMember
         ? (await removeMemberMutation.mutateAsync({
-            conversationId: activeConversation.id,
             memberId: contact.id,
+            conversationId: activeConversation.id,
           }),
           null)
         : await addMembersMutation.mutateAsync({
-            conversationId: activeConversation.id,
             memberIds: [contact.id],
+            conversationId: activeConversation.id,
           });
       if (updated) {
         setSelectedConversation(updated);
@@ -605,8 +610,8 @@ export function ChatWorkspace({
     if (!activeConversation || !groupTitleDraft.trim()) return;
     try {
       const updated = await updateGroupMutation.mutateAsync({
-        conversationId: activeConversation.id,
         title: groupTitleDraft.trim(),
+        conversationId: activeConversation.id,
       });
       setSelectedConversation(updated);
       void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
@@ -645,8 +650,8 @@ export function ChatWorkspace({
         if (scrolledConversationIdRef.current !== currentId) return;
         if (element.scrollHeight <= element.clientHeight || element.scrollTop > 80) return;
         prependScrollAnchorRef.current = {
-          scrollHeight: element.scrollHeight,
           scrollTop: element.scrollTop,
+          scrollHeight: element.scrollHeight,
         };
         void fetchMoreMessages().catch(() => {
           prependScrollAnchorRef.current = null;
@@ -686,7 +691,7 @@ export function ChatWorkspace({
     return () => observer.disconnect();
   }, [activeConversation?.members.length, activeDialog, visibleMemberCount, activeConversation]);
 
-  const renderContactPicker = (mode: 'group' | 'add') => {
+  const renderContactPicker = (mode: 'add' | 'group') => {
     const visibleContacts =
       mode === 'add'
         ? contacts.filter(
@@ -709,8 +714,8 @@ export function ChatWorkspace({
                   {mode === 'group' ? (
                     <button
                       type="button"
-                      onClick={() => toggleMember(contact.id)}
                       aria-pressed={isSelected}
+                      onClick={() => toggleMember(contact.id)}
                       className="flex min-w-0 flex-1 items-center gap-2 py-2 text-left text-sm"
                     >
                       <span className="border-input flex size-4 shrink-0 items-center justify-center rounded border">
@@ -718,8 +723,8 @@ export function ChatWorkspace({
                       </span>
                       <Avatar className="ml-1 size-6 shrink-0">
                         <AvatarImage
-                          src={contact.avatar || '/images/default-avatar.png'}
                           alt={displayUser(contact)}
+                          src={contact.avatar || '/images/default-avatar.png'}
                         />
                         <AvatarFallback>
                           {contact.fullName?.[0] || contact.username?.[0] || '?'}
@@ -735,8 +740,8 @@ export function ChatWorkspace({
                     >
                       <Avatar className="mr-1 size-6 shrink-0">
                         <AvatarImage
-                          src={contact.avatar || '/images/default-avatar.png'}
                           alt={displayUser(contact)}
+                          src={contact.avatar || '/images/default-avatar.png'}
                         />
                         <AvatarFallback>
                           {contact.fullName?.[0] || contact.username?.[0] || '?'}
@@ -751,7 +756,7 @@ export function ChatWorkspace({
             })}
           </div>
         )}
-        {hasMoreContacts && <div data-chat-list-sentinel className="-mt-1 h-1" />}
+        {hasMoreContacts && <div className="-mt-1 h-1" data-chat-list-sentinel />}
         {fetchingMoreContacts && (
           <LoaderCircle className="text-muted-foreground mx-auto my-2 size-4 animate-spin" />
         )}
@@ -786,12 +791,12 @@ export function ChatWorkspace({
                 >
                   <button
                     type="button"
+                    className="flex min-w-0 flex-1 items-center gap-2 py-2 text-left text-sm"
                     onClick={() => {
                       void selectConversation(group);
                       closeDialog();
                       setNotice('');
                     }}
-                    className="flex min-w-0 flex-1 items-center gap-2 py-2 text-left text-sm"
                   >
                     <div className="bg-muted mr-1 flex size-6 shrink-0 items-center justify-center rounded-full">
                       <Users className="size-4" />
@@ -841,8 +846,8 @@ export function ChatWorkspace({
                 >
                   <Avatar className="mr-1 size-6 shrink-0">
                     <AvatarImage
-                      src={contact.avatar || '/images/default-avatar.png'}
                       alt={displayUser(contact)}
+                      src={contact.avatar || '/images/default-avatar.png'}
                     />
                     <AvatarFallback>
                       {contact.fullName?.[0] || contact.username?.[0] || '?'}
@@ -858,7 +863,7 @@ export function ChatWorkspace({
 
         {canSendMessages && (
           <>
-            {hasMoreContacts && <div data-chat-list-sentinel className="-mt-1 h-1" />}
+            {hasMoreContacts && <div className="-mt-1 h-1" data-chat-list-sentinel />}
             {fetchingMoreContacts && (
               <LoaderCircle className="text-muted-foreground mx-auto my-2 size-4 animate-spin" />
             )}
@@ -873,13 +878,13 @@ export function ChatWorkspace({
   };
 
   const renderSearchInput = (placeholder: string) => (
-    <form className="flex items-center gap-2" onSubmit={submitContactSearch}>
+    <form onSubmit={submitContactSearch} className="flex items-center gap-2">
       <Input
         value={search}
+        className="h-9"
         aria-label={placeholder}
         placeholder={placeholder}
         onChange={(event) => setSearch(event.target.value)}
-        className="h-9"
       />
     </form>
   );
@@ -892,7 +897,7 @@ export function ChatWorkspace({
           <p className="text-muted-foreground mt-1 text-sm">{text.description}</p>
         </div>
         {connected ? null : (
-          <span className="text-muted-foreground flex items-center gap-2 text-sm" role="status">
+          <span role="status" className="text-muted-foreground flex items-center gap-2 text-sm">
             <span className="size-2 rounded-full bg-amber-500" />
             {connectionFailed ? text.connectionFailed : text.reconnecting}
           </span>
@@ -922,7 +927,7 @@ export function ChatWorkspace({
             <h2 className="truncate font-semibold">{text.conversations}</h2>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button type="button" size="icon" variant="ghost" aria-label={text.moreActions}>
+                <Button size="icon" type="button" variant="ghost" aria-label={text.moreActions}>
                   <Ellipsis />
                 </Button>
               </DropdownMenuTrigger>
@@ -957,10 +962,10 @@ export function ChatWorkspace({
               const label = conversationLabel(conversation);
               return (
                 <button
-                  type="button"
-                  key={conversation.id}
                   title={label}
+                  type="button"
                   aria-label={label}
+                  key={conversation.id}
                   onClick={() => {
                     selectConversation(conversation);
                     setNotice('');
@@ -1009,7 +1014,7 @@ export function ChatWorkspace({
                 </button>
               );
             })}
-            {hasMoreConversations && <div data-chat-list-sentinel className="-mt-1 h-1" />}
+            {hasMoreConversations && <div className="-mt-1 h-1" data-chat-list-sentinel />}
             {fetchingMoreConversations && (
               <LoaderCircle className="text-muted-foreground mx-auto my-2 size-4 animate-spin" />
             )}
@@ -1036,8 +1041,8 @@ export function ChatWorkspace({
                     size="icon-sm"
                     variant="ghost"
                     className="shrink-0 md:hidden"
-                    aria-label={text.backToConversations}
                     title={text.backToConversations}
+                    aria-label={text.backToConversations}
                     onClick={() => setSelectedConversation(null)}
                   >
                     <ArrowLeft />
@@ -1087,11 +1092,11 @@ export function ChatWorkspace({
                       <div className="bg-background absolute right-0 z-10 mt-2 w-72 rounded-lg border p-3 shadow-lg">
                         <form className="flex gap-2" onSubmit={submitGroupTitle}>
                           <Input
-                            value={groupTitleDraft}
-                            onChange={(event) => setGroupTitleDraft(event.target.value)}
-                            aria-label={text.groupName}
-                            maxLength={100}
                             required
+                            maxLength={100}
+                            value={groupTitleDraft}
+                            aria-label={text.groupName}
+                            onChange={(event) => setGroupTitleDraft(event.target.value)}
                           />
                           <Button
                             size="icon"
@@ -1102,12 +1107,12 @@ export function ChatWorkspace({
                           </Button>
                         </form>
                         <Button
+                          size="sm"
                           type="button"
                           variant="destructive"
-                          size="sm"
                           className="mt-3 w-full"
-                          onClick={() => setDeleteGroupDialogOpen(true)}
                           disabled={deleteGroupMutation.isPending}
+                          onClick={() => setDeleteGroupDialogOpen(true)}
                         >
                           {text.deleteGroup}
                         </Button>
@@ -1119,8 +1124,8 @@ export function ChatWorkspace({
                     !callActive &&
                     !callConversationId && (
                       <Button
-                        type="button"
                         size="sm"
+                        type="button"
                         variant="outline"
                         disabled={!connected}
                         onClick={() =>
@@ -1138,7 +1143,7 @@ export function ChatWorkspace({
               </header>
 
               <div ref={messagesRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
-                <div data-chat-messages-sentinel className="h-1" />
+                <div className="h-1" data-chat-messages-sentinel />
                 {fetchingMoreMessages && (
                   <LoaderCircle className="text-muted-foreground mx-auto size-4 animate-spin" />
                 )}
@@ -1152,8 +1157,8 @@ export function ChatWorkspace({
                       {!ownMessage && (
                         <Avatar className="mr-1 size-5 shrink-0">
                           <AvatarImage
-                            src={message.sender.avatar || '/images/default-avatar.png'}
                             alt={displayUser(message.sender)}
+                            src={message.sender.avatar || '/images/default-avatar.png'}
                           />
                           <AvatarFallback>
                             {message.sender.fullName?.[0] || message.sender.username?.[0] || '?'}
@@ -1189,9 +1194,9 @@ export function ChatWorkspace({
               </div>
               {canSendMessages && (
                 <ChatMessageComposer
-                  key={activeConversation.id}
-                  sendLabel={text.send}
                   onSend={sendMessage}
+                  sendLabel={text.send}
+                  key={activeConversation.id}
                   placeholder={text.messagePlaceholder}
                   isPending={sendMessageMutation.isPending}
                 />
@@ -1216,11 +1221,11 @@ export function ChatWorkspace({
             <DialogDescription>{text.createGroupDescription}</DialogDescription>
           </DialogHeader>
           <Input
-            value={groupTitle}
-            onChange={(event) => setGroupTitle(event.target.value)}
-            placeholder={text.groupName}
-            aria-label={text.groupName}
             maxLength={100}
+            value={groupTitle}
+            aria-label={text.groupName}
+            placeholder={text.groupName}
+            onChange={(event) => setGroupTitle(event.target.value)}
           />
           {renderSearchInput(text.searchPeople)}
           {hasSubmittedContactSearch && renderContactPicker('group')}
@@ -1255,8 +1260,8 @@ export function ChatWorkspace({
       </Dialog>
 
       <Dialog
-        open={activeDialog === 'members' && activeConversation?.type === 'GROUP'}
         onOpenChange={(open) => !open && closeDialog()}
+        open={activeDialog === 'members' && activeConversation?.type === 'GROUP'}
       >
         <DialogContent>
           <DialogHeader>
@@ -1281,8 +1286,8 @@ export function ChatWorkspace({
                 >
                   <Avatar className="mr-1 size-6 shrink-0">
                     <AvatarImage
-                      src={member.user.avatar || '/images/default-avatar.png'}
                       alt={displayUser(member.user)}
+                      src={member.user.avatar || '/images/default-avatar.png'}
                     />
                     <AvatarFallback>
                       {member.user.fullName?.[0] || member.user.username?.[0] || '?'}
@@ -1297,10 +1302,10 @@ export function ChatWorkspace({
                       type="button"
                       size="icon-sm"
                       variant="ghost"
-                      aria-label={text.removeMember}
                       title={text.removeMember}
-                      disabled={member.userId === currentUserId || removeMemberMutation.isPending}
+                      aria-label={text.removeMember}
                       onClick={() => void manageMember(member.user)}
+                      disabled={member.userId === currentUserId || removeMemberMutation.isPending}
                     >
                       <X />
                     </Button>
@@ -1310,7 +1315,7 @@ export function ChatWorkspace({
             </div>
 
             {activeConversation && visibleMemberCount < activeConversation.members.length && (
-              <div data-member-list-sentinel className="-mt-1 h-1" />
+              <div className="-mt-1 h-1" data-member-list-sentinel />
             )}
 
             {!visibleMembers.length && (
@@ -1332,11 +1337,11 @@ export function ChatWorkspace({
             </AlertDialogCancel>
             <AlertDialogAction
               disabled={deleteGroupMutation.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={(event) => {
                 event.preventDefault();
                 void removeGroup();
               }}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {deleteGroupMutation.isPending && <LoaderCircle className="animate-spin" />}
               {text.deleteGroup}

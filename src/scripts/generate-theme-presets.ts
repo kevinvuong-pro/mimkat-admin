@@ -42,8 +42,8 @@ const presets = files.map((file) => {
   );
 
   const primary = {
-    light: lightPrimaryMatch?.[1]?.trim() ?? '',
     dark: darkPrimaryMatch?.[1]?.trim() ?? '',
+    light: lightPrimaryMatch?.[1]?.trim() ?? '',
   };
 
   if (!lightPrimaryMatch || !darkPrimaryMatch) {
@@ -71,8 +71,8 @@ const defaultLightPrimaryMatch = defaultLightPrimaryRegex.exec(globalContent);
 const defaultDarkPrimaryMatch = defaultDarkPrimaryRegex.exec(globalContent);
 
 const defaultPrimary = {
-  light: defaultLightPrimaryMatch?.[1]?.trim() ?? '',
   dark: defaultDarkPrimaryMatch?.[1]?.trim() ?? '',
+  light: defaultLightPrimaryMatch?.[1]?.trim() ?? '',
 };
 
 presets.unshift({ label: 'Default', value: 'default', primary: defaultPrimary });

@@ -14,8 +14,8 @@ interface UserRole {
 interface CurrentUser extends User {
   email: string;
   isActive: boolean;
-  updatedAt: string;
   roles: UserRole[];
+  updatedAt: string;
   hasPassword: boolean;
   phoneNumber?: string;
   permissions: string[];

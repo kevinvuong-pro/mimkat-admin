@@ -60,17 +60,17 @@ export function DataTablePagination<TData>({ table }: DataTablePaginationProps<T
         <div className="ml-auto flex items-center gap-2 lg:ml-0">
           <Button
             variant="outline"
-            className="hidden h-8 w-8 p-0 lg:flex"
             onClick={() => table.setPageIndex(0)}
+            className="hidden h-8 w-8 p-0 lg:flex"
             disabled={!table.getCanPreviousPage()}
           >
             <span className="sr-only">{t.table.firstPage}</span>
             <ChevronsLeft />
           </Button>
           <Button
+            size="icon"
             variant="outline"
             className="size-8"
-            size="icon"
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
           >
@@ -78,9 +78,9 @@ export function DataTablePagination<TData>({ table }: DataTablePaginationProps<T
             <ChevronLeft />
           </Button>
           <Button
+            size="icon"
             variant="outline"
             className="size-8"
-            size="icon"
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
           >
@@ -88,11 +88,11 @@ export function DataTablePagination<TData>({ table }: DataTablePaginationProps<T
             <ChevronRight />
           </Button>
           <Button
+            size="icon"
             variant="outline"
             className="hidden size-8 lg:flex"
-            size="icon"
-            onClick={() => table.setPageIndex(table.getPageCount() - 1)}
             disabled={!table.getCanNextPage()}
+            onClick={() => table.setPageIndex(table.getPageCount() - 1)}
           >
             <span className="sr-only">{t.table.lastPage}</span>
             <ChevronsRight />

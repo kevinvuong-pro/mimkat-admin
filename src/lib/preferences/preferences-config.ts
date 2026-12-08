@@ -14,7 +14,7 @@ import type { ThemeMode, ThemePreset } from './theme';
 import type { FontKey } from '@/lib/fonts/font-options';
 import type { NavbarStyle, ContentLayout, SidebarVariant, SidebarCollapsible } from './layout';
 
-export type PreferencePersistence = 'none' | 'client-cookie' | 'localStorage';
+export type PreferencePersistence = 'none' | 'localStorage' | 'client-cookie';
 
 /**
  * All available preference keys and their value types.
@@ -55,9 +55,9 @@ type LayoutCriticalPersistence = Exclude<PreferencePersistence, 'localStorage'>;
  * - non-critical keys → can use any persistence
  */
 type PreferencePersistenceConfig = {
-  [K in LayoutCriticalKey]: LayoutCriticalPersistence;
-} & {
   [K in NonCriticalKey]: PreferencePersistence;
+} & {
+  [K in LayoutCriticalKey]: LayoutCriticalPersistence;
 };
 
 /**

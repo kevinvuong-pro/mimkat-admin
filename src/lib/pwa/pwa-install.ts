@@ -5,7 +5,7 @@ const IN_APP_USER_AGENT =
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
+  userChoice: Promise<{ platform: string; outcome: 'accepted' | 'dismissed' }>;
 };
 
 const getUserAgent = (userAgent?: string): string => {

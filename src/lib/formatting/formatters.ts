@@ -26,7 +26,7 @@ function getNumberFormatter(locale: Locale): Intl.NumberFormat {
   return formatter;
 }
 
-export function formatDate(value: string | number | Date, locale: Locale): string {
+export function formatDate(value: Date | number | string, locale: Locale): string {
   return getDateFormatter(locale).format(new Date(value));
 }
 

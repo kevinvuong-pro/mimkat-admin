@@ -20,9 +20,9 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { getSessions } from '@/services/sessions';
-import { logoutAllDevices } from '@/services/users';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
+import { logoutAllDevices } from '@/services/users';
 import { Card, CardContent } from '@/components/ui/card';
 import { getSessionsColumns } from './_components/columns';
 import { DataTable } from '@/components/data-table/data-table';
@@ -34,7 +34,9 @@ const EMPTY_SESSIONS: Session[] = [];
 
 export default function SessionsPage() {
   const router = useRouter();
+
   const { t, locale } = useI18n();
+
   const queryClient = useQueryClient();
 
   const [isLogoutAllOpen, setIsLogoutAllOpen] = useState(false);
@@ -43,9 +45,9 @@ export default function SessionsPage() {
     pageSize: 10,
   });
 
-  const { data: sessionsData, isLoading } = useQuery({
+  const { isLoading, data: sessionsData } = useQuery({
     queryKey: ['sessions', pagination.pageIndex, pagination.pageSize],
-    queryFn: () => getSessions({ page: pagination.pageIndex + 1, limit: pagination.pageSize }),
+    queryFn: () => getSessions({ limit: pagination.pageSize, page: pagination.pageIndex + 1 }),
   });
 
   useEffect(() => {
@@ -57,8 +59,8 @@ export default function SessionsPage() {
   }, [sessionsData?.meta.totalPages, pagination.pageIndex]);
 
   const { mutate: logoutAllMutation, isPending: isLogoutAllPending } = useMutation({
-    mutationFn: () => logoutAllDevices(),
     onError: (error) => toast.error(error.message),
+    mutationFn: () => logoutAllDevices(),
     onSuccess: () => {
       toast.success(t.sessions.logoutAllSuccess);
       setIsLogoutAllOpen(false);
@@ -90,9 +92,9 @@ export default function SessionsPage() {
           <div className="flex items-center gap-2">
             {(sessionsData?.meta.total ?? 0) > 1 && (
               <Button
+                size="sm"
                 type="button"
                 variant="destructive"
-                size="sm"
                 aria-label={t.sessions.logoutAll}
                 onClick={() => setIsLogoutAllOpen(true)}
               >
@@ -174,11 +176,11 @@ export default function SessionsPage() {
             <AlertDialogCancel disabled={isLogoutAllPending}>{t.sessions.cancel}</AlertDialogCancel>
             <AlertDialogAction
               disabled={isLogoutAllPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={(event) => {
                 event.preventDefault();
                 logoutAllMutation();
               }}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {isLogoutAllPending ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

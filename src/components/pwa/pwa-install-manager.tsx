@@ -24,9 +24,7 @@ export function PwaInstallManager() {
 
   const [state, setState] = useState<ManagerState>('hidden');
   const [showInstructions, setShowInstructions] = useState(false);
-  const [prompt, setPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-
-  const isBrowserAction = state === 'browser';
+  const [prompt, setPrompt] = useState<null | BeforeInstallPromptEvent>(null);
 
   useEffect(() => {
     const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : '';
@@ -86,6 +84,8 @@ export function PwaInstallManager() {
       window.removeEventListener('appinstalled', handleAppInstalled);
     };
   }, []);
+
+  const isBrowserAction = state === 'browser';
 
   if (!isMobileBrowser(typeof navigator !== 'undefined' ? navigator.userAgent : '')) return null;
   if (isStandalone()) return null;
@@ -166,9 +166,9 @@ export function PwaInstallManager() {
             : t.pwa.installTitle}
       </Button>
       <Button
-        aria-label={t.pwa.close}
         size="icon"
         variant="ghost"
+        aria-label={t.pwa.close}
         onClick={() => setState('hidden')}
       >
         <X />
@@ -177,7 +177,7 @@ export function PwaInstallManager() {
         <div className="bg-background absolute bottom-full left-1/2 mb-2 w-[400px] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-xl border p-4 text-sm shadow-lg">
           <p className="font-semibold">{t.pwa.howTo}</p>
           <p className="mt-2">{instructions}</p>
-          <Button className="mt-3" size="sm" onClick={() => setShowInstructions(false)}>
+          <Button size="sm" className="mt-3" onClick={() => setShowInstructions(false)}>
             {t.pwa.gotIt}
           </Button>
         </div>

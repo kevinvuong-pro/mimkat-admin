@@ -5,8 +5,8 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import { useForm } from 'react-hook-form';
 import { useState, useEffect } from 'react';
-import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
 
 import {
@@ -32,20 +32,27 @@ export function RegisterForm() {
   const { mutate: registerMutate, isPending: isRegisterPending } = useMutation({
     mutationFn: register,
   });
-
   const { mutate: resendVerificationMutate, isPending: isResendVerificationPending } = useMutation({
     mutationFn: resendVerification,
   });
 
+  useEffect(() => {
+    if (countdown > 0) {
+      const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
+
+      return () => clearTimeout(timer);
+    }
+  }, [countdown]);
+
   const FormSchema = z
     .object({
-      email: z.string().min(1, t.register.emailRequired).email(t.register.emailInvalid),
       password: z.string().min(8, t.register.passwordMinLength),
       confirmPassword: z.string().min(1, t.register.confirmPasswordRequired),
+      email: z.string().min(1, t.register.emailRequired).email(t.register.emailInvalid),
     })
     .refine((data) => data.password === data.confirmPassword, {
-      message: t.register.passwordsDoNotMatch,
       path: ['confirmPassword'],
+      message: t.register.passwordsDoNotMatch,
     });
 
   const form = useForm<z.infer<typeof FormSchema>>({
@@ -67,6 +74,7 @@ export function RegisterForm() {
     registerMutate(
       { email: data.email, password: data.password },
       {
+        onError: (err) => toast.error(err.message),
         onSuccess: () => {
           form.reset();
 
@@ -75,7 +83,6 @@ export function RegisterForm() {
 
           toast.success(t.register.successMessage);
         },
-        onError: (err) => toast.error(err.message),
       },
     );
   };
@@ -84,29 +91,21 @@ export function RegisterForm() {
     resendVerificationMutate(
       { email: registeredEmail },
       {
+        onError: (err) => toast.error(err.message),
         onSuccess: () => {
           setCountdown(300);
           toast.success(t.register.resendSuccess);
         },
-        onError: (err) => toast.error(err.message),
       },
     );
   };
 
-  useEffect(() => {
-    if (countdown > 0) {
-      const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
-
-      return () => clearTimeout(timer);
-    }
-  }, [countdown]);
-
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+      <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)}>
         <FormField
-          control={form.control}
           name="email"
+          control={form.control}
           render={({ field }) => (
             <FormItem>
               <FormLabel>{t.register.email}</FormLabel>
@@ -115,8 +114,8 @@ export function RegisterForm() {
                   <Input
                     id="email"
                     type="email"
-                    placeholder={t.register.email}
                     autoComplete="email"
+                    placeholder={t.register.email}
                     {...field}
                   />
                 </div>
@@ -126,8 +125,8 @@ export function RegisterForm() {
           )}
         />
         <FormField
-          control={form.control}
           name="password"
+          control={form.control}
           render={({ field }) => (
             <FormItem>
               <FormLabel>{t.register.password}</FormLabel>
@@ -135,9 +134,9 @@ export function RegisterForm() {
                 <div className="relative">
                   <Input
                     id="password"
-                    type={showPassword ? 'text' : 'password'}
-                    placeholder={t.register.password}
                     autoComplete="new-password"
+                    placeholder={t.register.password}
+                    type={showPassword ? 'text' : 'password'}
                     {...field}
                   />
                   <button
@@ -163,9 +162,9 @@ export function RegisterForm() {
                 <div className="relative">
                   <Input
                     id="confirmPassword"
-                    type={showPassword ? 'text' : 'password'}
-                    placeholder={t.register.confirmPassword}
                     autoComplete="new-password"
+                    placeholder={t.register.confirmPassword}
+                    type={showPassword ? 'text' : 'password'}
                     {...field}
                   />
                   <button
@@ -181,7 +180,7 @@ export function RegisterForm() {
             </FormItem>
           )}
         />
-        <Button className="w-full" type="submit" disabled={isRegisterPending}>
+        <Button type="submit" className="w-full" disabled={isRegisterPending}>
           {isRegisterPending ? <Loader2 className="h-4 w-4 animate-spin" /> : t.register.submit}
         </Button>
 

@@ -3,7 +3,7 @@ const REFRESH_TOKEN_KEY = 'refreshToken';
 const SYNCED_PUSH_TOKEN_KEY = 'mimkat-admin-synced-push-token';
 const SESSION_LOCATION_CAPTURED_KEY = 'sessionLocationCaptured';
 
-const safeGetItem = (key: string): string | null => {
+const safeGetItem = (key: string): null | string => {
   if (typeof window === 'undefined') return null;
   try {
     return window.localStorage.getItem(key);

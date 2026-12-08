@@ -24,7 +24,7 @@ export function DataTableViewOptions<TData>({ table }: DataTableViewOptionsProps
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="ml-auto flex h-8">
+        <Button size="sm" variant="outline" className="ml-auto flex h-8">
           <Settings2 />
           {t.table.view}
         </Button>
@@ -36,7 +36,7 @@ export function DataTableViewOptions<TData>({ table }: DataTableViewOptionsProps
           .getAllColumns()
           .filter((column) => column.getCanHide())
           .map((column) => {
-            const meta = column.columnDef.meta as { title?: string } | undefined;
+            const meta = column.columnDef.meta as undefined | { title?: string };
 
             return (
               <DropdownMenuCheckboxItem

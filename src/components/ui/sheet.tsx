@@ -39,13 +39,13 @@ function SheetOverlay({
 }
 
 function SheetContent({
-  className,
   children,
+  className,
   side = 'right',
   ...props
-}: React.ComponentProps<typeof SheetPrimitive.Content> & {
-  side?: 'top' | 'right' | 'bottom' | 'left';
-}) {
+}: {
+  side?: 'top' | 'left' | 'right' | 'bottom';
+} & React.ComponentProps<typeof SheetPrimitive.Content>) {
   return (
     <SheetPortal>
       <SheetOverlay />

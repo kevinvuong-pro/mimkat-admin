@@ -1,12 +1,12 @@
 import {
   Geist,
   Inter,
-  Outfit,
   Nunito,
+  Outfit,
   Roboto,
   DM_Sans,
-  Poppins,
   Manrope,
+  Poppins,
   Gabriela,
   Geist_Mono,
   Great_Vibes,
@@ -25,8 +25,8 @@ const jakarta = Plus_Jakarta_Sans({
 
 const roboto = Roboto({
   subsets: ['latin'],
-  weight: ['400', '500', '700'],
   variable: '--font-roboto',
+  weight: ['400', '500', '700'],
 });
 
 const geist = Geist({
@@ -36,8 +36,8 @@ const geist = Geist({
 
 const poppins = Poppins({
   subsets: ['latin'],
-  weight: ['400', '500', '600'],
   variable: '--font-poppins',
+  weight: ['400', '500', '600'],
 });
 
 const outfit = Outfit({
@@ -72,8 +72,8 @@ const manrope = Manrope({
 });
 
 const greatVibes = Great_Vibes({
-  subsets: ['latin'],
   weight: '400',
+  subsets: ['latin'],
   variable: '--font-great-vibes',
 });
 
@@ -90,25 +90,25 @@ const fontRegistry = {
     font: nunito,
     label: 'Nunito',
   },
+  outfit: {
+    font: outfit,
+    label: 'Outfit',
+  },
   roboto: {
     font: roboto,
     label: 'Roboto',
   },
-  poppins: {
-    font: poppins,
-    label: 'Poppins',
-  },
-  outfit: {
-    font: outfit,
-    label: 'Outfit',
+  dmSans: {
+    font: dmSans,
+    label: 'DM Sans',
   },
   manrope: {
     font: manrope,
     label: 'Manrope',
   },
-  dmSans: {
-    font: dmSans,
-    label: 'DM Sans',
+  poppins: {
+    font: poppins,
+    label: 'Poppins',
   },
   gabriela: {
     font: gabriela,

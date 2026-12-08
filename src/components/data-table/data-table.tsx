@@ -17,8 +17,8 @@ import { flexRender, type ColumnDef, type Table as TanStackTable } from '@tansta
 import {
   Table,
   TableRow,
-  TableCell,
   TableBody,
+  TableCell,
   TableHead,
   TableHeader,
 } from '@/components/ui/table';
@@ -59,7 +59,7 @@ function renderTableBody<TData, TValue>({
     return (
       <SortableContext items={dataIds} strategy={verticalListSortingStrategy}>
         {table.getRowModel().rows.map((row) => (
-          <DraggableRow key={row.id} row={row} />
+          <DraggableRow row={row} key={row.id} />
         ))}
       </SortableContext>
     );
@@ -83,6 +83,7 @@ export function DataTable<TData, TValue>({
   dndEnabled = false,
 }: DataTableProps<TData, TValue>) {
   const { t } = useI18n();
+
   const sortableId = React.useId();
 
   const sensors = useSensors(
@@ -96,7 +97,7 @@ export function DataTable<TData, TValue>({
     .rows.map((row) => Number(row.id) as UniqueIdentifier);
 
   function handleDragEnd(event: DragEndEvent) {
-    const { active, over } = event;
+    const { over, active } = event;
     if (active && over && active.id !== over.id && onReorder) {
       const oldIndex = dataIds.indexOf(active.id);
       const newIndex = dataIds.indexOf(over.id);
@@ -125,7 +126,7 @@ export function DataTable<TData, TValue>({
         ))}
       </TableHeader>
       <TableBody className="**:data-[slot=table-cell]:first:w-8">
-        {renderTableBody({ table, columns, dndEnabled, dataIds, noResultsText: t.table.noResults })}
+        {renderTableBody({ table, columns, dataIds, dndEnabled, noResultsText: t.table.noResults })}
       </TableBody>
     </Table>
   );

@@ -1,4 +1,4 @@
-import { vi, it, expect, describe } from 'vitest';
+import { it, vi, expect, describe } from 'vitest';
 
 import {
   RefreshQueue,
@@ -14,7 +14,7 @@ describe('api-client helpers', () => {
     const second = vi.fn();
 
     queue.add({ resolve: first, reject: vi.fn() });
-    queue.add({ resolve: second, reject: vi.fn() });
+    queue.add({ reject: vi.fn(), resolve: second });
     queue.resolve();
     queue.resolve();
 

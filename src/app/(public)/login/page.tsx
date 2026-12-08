@@ -60,12 +60,12 @@ export default function LoginV1() {
                 </span>
               </div>
             </div>
-            <GoogleButton className="w-full" variant="outline" />
+            <GoogleButton variant="outline" className="w-full" />
             <p className="text-muted-foreground border-border border-t pt-4 text-center text-sm">
               {t.login.noAccount}{' '}
               <Link
-                prefetch={false}
                 href="/register"
+                prefetch={false}
                 className="text-primary font-medium hover:underline"
               >
                 {t.login.register}

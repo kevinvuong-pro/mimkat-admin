@@ -1,10 +1,10 @@
 interface UserAgentData {
   getHighEntropyValues: (
     hints: string[],
-  ) => Promise<{ model?: string; platform?: string; mobile?: boolean }>;
+  ) => Promise<{ model?: string; mobile?: boolean; platform?: string }>;
 }
 
-let cachedDeviceHeadersPromise: Promise<Record<string, string>> | null = null;
+let cachedDeviceHeadersPromise: null | Promise<Record<string, string>> = null;
 
 const getDeviceHeaders = (): Promise<Record<string, string>> => {
   if (typeof navigator === 'undefined') return Promise.resolve({});

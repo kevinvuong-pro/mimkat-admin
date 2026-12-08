@@ -14,14 +14,14 @@ import {
   getUnreadNotificationCount,
 } from '@/services/notifications';
 import {
-  registerWebPushToken,
   clearSyncedPushToken,
+  registerWebPushToken,
   syncPushTokenForUser,
   isPushDisabledForUser,
   setPushDisabledForUser,
 } from '@/lib/notifications/push-sync';
-import { toggleListItem } from '@/lib/utils';
 import { listUsers } from '@/services/rbac';
+import { toggleListItem } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import {
@@ -38,12 +38,15 @@ import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/com
 
 export function NotificationCenter() {
   const router = useRouter();
+
   const { t, locale } = useI18n();
+
   const queryClient = useQueryClient();
 
   const setNotificationUnreadCount = useChatUnreadStore(
     (state) => state.setNotificationUnreadCount,
   );
+
   const currentUser = useCurrentUserStore((state) => state.currentUser);
 
   const [url, setUrl] = useState('');
@@ -60,38 +63,21 @@ export function NotificationCenter() {
     typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'default',
   );
 
-  const currentUserId = currentUser?.id;
-  const permissions = currentUser?.permissions ?? [];
-
-  const configured = isPushConfigured();
-  const canReadUsers = hasPermission(permissions, 'users', 'read');
-  const canSend = hasPermission(permissions, 'notifications', 'create');
-  const canReadNotifications = hasPermission(permissions, 'notifications', 'read');
-  const canManageDevices = hasPermission(permissions, 'notifications', 'manage_devices');
-
-  const notificationsQuery = useQuery({
-    enabled: canReadNotifications,
-    queryKey: ['notifications', page],
-    queryFn: () => listNotifications({ page, limit: 10 }),
-  });
-
   const recipientsSearchMutation = useMutation({
     mutationFn: (searchTerm: string) =>
-      listUsers({ page: 1, limit: 100, search: searchTerm, isActive: true }),
+      listUsers({ page: 1, limit: 100, isActive: true, search: searchTerm }),
   });
-
   const markReadMutation = useMutation({
-    mutationFn: markNotificationRead,
     onError: (error) => toast.error(error.message),
+    mutationFn: markNotificationRead,
     onSuccess: async () => {
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
       await refreshNotificationUnreadCount();
     },
   });
-
   const sendMutation = useMutation({
-    mutationFn: createNotification,
     onError: (error) => toast.error(error.message),
+    mutationFn: createNotification,
     onSuccess: async (result) => {
       toast.success(t.notifications.savedForUsers.replace('{count}', String(result.created)));
       setSendToAll(false);
@@ -112,6 +98,21 @@ export function NotificationCenter() {
       // swallow lỗi mạng, badge sẽ được khôi phục sau lần kết nối lại
     }
   }, [setNotificationUnreadCount]);
+
+  const currentUserId = currentUser?.id;
+  const permissions = currentUser?.permissions ?? [];
+
+  const configured = isPushConfigured();
+  const canReadUsers = hasPermission(permissions, 'users', 'read');
+  const canSend = hasPermission(permissions, 'notifications', 'create');
+  const canReadNotifications = hasPermission(permissions, 'notifications', 'read');
+  const canManageDevices = hasPermission(permissions, 'notifications', 'manage_devices');
+
+  const notificationsQuery = useQuery({
+    enabled: canReadNotifications,
+    queryKey: ['notifications', page],
+    queryFn: () => listNotifications({ page, limit: 10 }),
+  });
 
   const searchRecipients = recipientsSearchMutation.mutate;
 
@@ -196,10 +197,10 @@ export function NotificationCenter() {
     event.preventDefault();
     if (!sendToAll && selectedUserIds.length === 0) return;
     sendMutation.mutate({
+      sendToAll,
       body: body.trim(),
       type: type.trim(),
       title: title.trim(),
-      sendToAll,
       userIds: sendToAll ? [] : selectedUserIds,
       ...(url.trim() && { url: url.trim() }),
     });
@@ -270,7 +271,7 @@ export function NotificationCenter() {
               <form className="space-y-4" onSubmit={submitNotification}>
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label htmlFor="notification-recipient-search" className="text-sm font-medium">
+                    <label className="text-sm font-medium" htmlFor="notification-recipient-search">
                       {t.notifications.recipients}
                     </label>
                     <label className="flex cursor-pointer items-center gap-2 text-sm">
@@ -285,15 +286,15 @@ export function NotificationCenter() {
                   {!sendToAll && (
                     <>
                       <Input
-                        id="notification-recipient-search"
                         value={search}
+                        id="notification-recipient-search"
+                        placeholder={t.notifications.searchPlaceholder}
                         onChange={(event) => setSearch(event.target.value)}
                         onKeyDown={(event) => {
                           if (event.key !== 'Enter') return;
                           event.preventDefault();
                           searchRecipients(search.trim());
                         }}
-                        placeholder={t.notifications.searchPlaceholder}
                       />
                       {recipientsSearchMutation.isPending && (
                         <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2">
@@ -326,8 +327,8 @@ export function NotificationCenter() {
                                 >
                                   <input
                                     type="checkbox"
-                                    checked={selectedUserIds.includes(user.id)}
                                     onChange={() => toggleRecipient(user.id)}
+                                    checked={selectedUserIds.includes(user.id)}
                                   />
                                   <span>{user.fullName || user.username || user.email}</span>
                                   <span className="text-muted-foreground ml-auto">
@@ -353,41 +354,41 @@ export function NotificationCenter() {
                   <label className="space-y-2 text-sm font-medium">
                     {t.notifications.fieldTitle}
                     <Input
-                      value={title}
-                      onChange={(event) => setTitle(event.target.value)}
-                      maxLength={120}
                       required
+                      value={title}
+                      maxLength={120}
+                      onChange={(event) => setTitle(event.target.value)}
                     />
                   </label>
                   <label className="space-y-2 text-sm font-medium">
                     {t.notifications.fieldType}
                     <Input
-                      value={type}
-                      onChange={(event) => setType(event.target.value)}
-                      pattern="[a-z0-9._\-]{1,60}"
-                      maxLength={60}
                       required
+                      value={type}
+                      maxLength={60}
+                      pattern="[a-z0-9._\-]{1,60}"
+                      onChange={(event) => setType(event.target.value)}
                     />
                   </label>
                 </div>
                 <label className="block space-y-2 text-sm font-medium">
                   {t.notifications.fieldMessage}
                   <textarea
-                    className="border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 min-h-24 w-full rounded-md border px-3 py-2 text-sm outline-none focus-visible:ring-[3px]"
-                    value={body}
-                    onChange={(event) => setBody(event.target.value)}
-                    maxLength={4000}
                     required
+                    value={body}
+                    maxLength={4000}
+                    onChange={(event) => setBody(event.target.value)}
+                    className="border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 min-h-24 w-full rounded-md border px-3 py-2 text-sm outline-none focus-visible:ring-[3px]"
                   />
                 </label>
                 <label className="block space-y-2 text-sm font-medium">
                   {t.notifications.fieldUrl}
                   <Input
                     value={url}
-                    onChange={(event) => setUrl(event.target.value)}
+                    maxLength={256}
                     placeholder="/home"
                     pattern="/(?![\\/]).*"
-                    maxLength={256}
+                    onChange={(event) => setUrl(event.target.value)}
                   />
                 </label>
                 <Button
@@ -441,8 +442,8 @@ export function NotificationCenter() {
             )}
             {pageData?.items.map((notification) => (
               <button
-                key={notification.id}
                 type="button"
+                key={notification.id}
                 className={`hover:bg-muted/50 w-full rounded-lg border p-4 text-left transition-colors ${
                   !notification.readAt ? 'border-primary/25 bg-primary/[0.03]' : ''
                 }`}
@@ -465,8 +466,8 @@ export function NotificationCenter() {
                   <span className="font-medium">{notification.title}</span>
                   {!notification.readAt && (
                     <span
-                      className="bg-primary mt-1 size-2 shrink-0 rounded-full"
                       aria-label={t.notifications.unread}
+                      className="bg-primary mt-1 size-2 shrink-0 rounded-full"
                     />
                   )}
                 </div>
@@ -487,18 +488,18 @@ export function NotificationCenter() {
                 </span>
                 <div className="flex gap-2">
                   <Button
+                    size="sm"
                     type="button"
                     variant="outline"
-                    size="sm"
                     disabled={!pageData.meta.hasPreviousPage}
                     onClick={() => setPage((current) => current - 1)}
                   >
                     {t.notifications.previous}
                   </Button>
                   <Button
+                    size="sm"
                     type="button"
                     variant="outline"
-                    size="sm"
                     disabled={!pageData.meta.hasNextPage}
                     onClick={() => setPage((current) => current + 1)}
                   >

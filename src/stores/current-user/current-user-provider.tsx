@@ -5,7 +5,7 @@ import { Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { StoreApi, useStore } from 'zustand';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, useContext, useEffect, createContext } from 'react';
+import { useState, useEffect, useContext, createContext } from 'react';
 
 import { getMe } from '@/services/users';
 import { CurrentUserState } from '@/types';
@@ -14,7 +14,7 @@ import { useI18n } from '@/providers/i18n-provider';
 import { createCurrentUserStore } from './current-user-store';
 import { clearTokens, getAccessToken } from '@/lib/auth/auth-token-storage';
 
-const CurrentUserStoreContext = createContext<StoreApi<CurrentUserState> | null>(null);
+const CurrentUserStoreContext = createContext<null | StoreApi<CurrentUserState>>(null);
 
 const isAuthError = (error: unknown): boolean => {
   if (!error) return false;
@@ -27,9 +27,13 @@ const isAuthError = (error: unknown): boolean => {
 
 export const CurrentUserStoreProvider = ({ children }: { children: React.ReactNode }) => {
   const router = useRouter();
+
   const queryClient = useQueryClient();
+
   const { t } = useI18n();
+
   const [store] = useState(() => createCurrentUserStore({ currentUser: undefined }));
+
   const syncedUser = useStore(store, (state) => state.currentUser);
 
   const {
@@ -38,9 +42,9 @@ export const CurrentUserStoreProvider = ({ children }: { children: React.ReactNo
     isLoading,
     data: currentUser,
   } = useQuery({
-    queryFn: getMe,
     staleTime: 60_000,
     queryKey: ['getMe'],
+    queryFn: getMe,
   });
 
   useEffect(() => {
@@ -86,6 +90,7 @@ export const CurrentUserStoreProvider = ({ children }: { children: React.ReactNo
 
 export const useCurrentUserStore = <T,>(selector: (state: CurrentUserState) => T): T => {
   const store = useContext(CurrentUserStoreContext);
+
   if (!store) throw new Error('Missing CurrentUserStoreProvider');
   return useStore(store, selector);
 };

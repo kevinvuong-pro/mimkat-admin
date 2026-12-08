@@ -1,5 +1,4 @@
 import * as React from 'react';
-
 import {
   useReactTable,
   type ColumnDef,
@@ -68,6 +67,8 @@ export function useDataTableInstance<TData, TValue>({
     onColumnVisibilityChange: setColumnVisibility,
     getPaginationRowModel: getPaginationRowModel(),
     getFacetedUniqueValues: getFacetedUniqueValues(),
+    onPaginationChange: onPaginationChange ?? setPagination,
+    getRowId: getRowId ?? ((row) => (row as any).id.toString()),
     state: {
       sorting,
       rowSelection,
@@ -75,8 +76,6 @@ export function useDataTableInstance<TData, TValue>({
       columnVisibility,
       pagination: controlledPagination ?? pagination,
     },
-    onPaginationChange: onPaginationChange ?? setPagination,
-    getRowId: getRowId ?? ((row) => (row as any).id.toString()),
   });
 
   return table;

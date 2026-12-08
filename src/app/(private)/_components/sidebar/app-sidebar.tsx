@@ -25,13 +25,16 @@ import { useCurrentUserStore } from '@/stores/current-user/current-user-provider
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { t } = useI18n();
+
   const { sidebarVariant, sidebarCollapsible } = usePreferencesStore(
     useShallow((s) => ({
       sidebarVariant: s.sidebarVariant,
       sidebarCollapsible: s.sidebarCollapsible,
     })),
   );
+
   const currentPermissions = useCurrentUserStore((state) => state.currentUser?.permissions);
+
   const unreadConversationCount = useChatUnreadStore((state) => state.unreadConversationCount);
   const notificationUnreadCount = useChatUnreadStore((state) => state.notificationUnreadCount);
 
@@ -45,12 +48,12 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild>
-              <Link prefetch={false} href="/home">
+              <Link href="/home" prefetch={false}>
                 <Image
-                  src="/images/logo.png"
-                  alt="Mimkat"
                   width={20}
                   height={20}
+                  alt="Mimkat"
+                  src="/images/logo.png"
                   className="size-5 shrink-0 rounded-sm object-contain"
                 />
                 <span className="text-base font-semibold">Mimkat Admin</span>
@@ -68,8 +71,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               items: [
                 {
                   url: '/home',
-                  title: t.sidebar.home,
                   icon: LayoutDashboard,
+                  title: t.sidebar.home,
                 },
                 ...(hasPermission(permissions, 'chat', 'read')
                   ? [
