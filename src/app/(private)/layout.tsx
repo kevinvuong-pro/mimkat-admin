@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ReactNode } from 'react';
-import { Monitor } from 'lucide-react';
 import { cookies } from 'next/headers';
+import { Monitor, LayoutDashboard } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -52,6 +52,11 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
                       <SidebarTrigger className="-ml-1" />
                     </div>
                     <div className="flex flex-1 items-center justify-evenly md:hidden">
+                      <Button asChild size="icon-sm" variant="ghost">
+                        <Link href="/home" prefetch={false} aria-label="Home">
+                          <LayoutDashboard />
+                        </Link>
+                      </Button>
                       <Button asChild size="icon-sm" variant="ghost">
                         <Link href="/sessions" prefetch={false} aria-label="Sessions">
                           <Monitor />
