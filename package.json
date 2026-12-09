@@ -69,8 +69,8 @@
     "format": "prettier --write .",
     "generate:presets": "tsx src/scripts/generate-theme-presets.ts",
     "lint": "eslint \"src/**/*.{js,jsx,ts,tsx}\" --ext .js,.jsx,.ts,.tsx",
-    "format:beauty:file": "eslint --config eslint.format.config.cjs --quiet --fix",
-    "lint:fix": "eslint \"src/**/*.{js,jsx,ts,tsx}\" --ext .js,.jsx,.ts,.tsx --fix",
-    "format:beauty": "eslint --config eslint.format.config.cjs --quiet --fix \"src/**/*.{js,jsx,ts,tsx}\""
+    "format:beauty": "eslint --config eslint.format.config.mjs --quiet --fix .",
+    "format:beauty:file": "eslint --config eslint.format.config.mjs --quiet --fix",
+    "lint:fix": "eslint \"src/**/*.{js,jsx,ts,tsx}\" --ext .js,.jsx,.ts,.tsx --fix"
   }
 }

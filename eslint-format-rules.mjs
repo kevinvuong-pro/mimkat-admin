@@ -1,6 +1,18 @@
-'use strict';
-
 const HOOK_NAME_REGEX = /^use[A-Z0-9]/;
+
+const NON_HOISTABLE_TYPES = new Set([
+  'ExpressionStatement',
+  'IfStatement',
+  'ReturnStatement',
+  'ThrowStatement',
+  'SwitchStatement',
+  'TryStatement',
+  'ForStatement',
+  'ForInStatement',
+  'ForOfStatement',
+  'WhileStatement',
+  'DoWhileStatement',
+]);
 
 function unwrapExpression(node) {
   let current = node;
@@ -152,22 +164,8 @@ function dependsOnStatements(targetStmt, priorStmts) {
   return false;
 }
 
-const CONTROL_FLOW_TYPES = new Set([
-  'ExpressionStatement',
-  'IfStatement',
-  'ReturnStatement',
-  'ThrowStatement',
-  'SwitchStatement',
-  'TryStatement',
-  'ForStatement',
-  'ForInStatement',
-  'ForOfStatement',
-  'WhileStatement',
-  'DoWhileStatement',
-]);
-
-function hasControlFlowStatement(stmts) {
-  return stmts.some((s) => CONTROL_FLOW_TYPES.has(s.type));
+function hasNonHoistableStatement(stmts) {
+  return stmts.some((s) => NON_HOISTABLE_TYPES.has(s.type));
 }
 
 function getStatementStartWithComments(stmt, sourceCode, prevStmt) {
@@ -247,7 +245,7 @@ const reactHooksOrderRule = {
       const hasAnyHook = hookInfos.some((info) => info.hookName !== null);
       if (!hasAnyHook) return;
 
-      // 1. Check if any hooks appear after a non-hook statement and hoist all safe ones in a single pass
+      // 1. Hoist all safe hooks appearing after a non-hook statement in a single pass
       let firstNonHookIndex = -1;
       const hoistableHooks = [];
       const nonHoistedAfterAnchor = [];
@@ -260,7 +258,7 @@ const reactHooksOrderRule = {
         }
         if (firstNonHookIndex !== -1) {
           if (
-            hasControlFlowStatement(nonHoistedAfterAnchor) ||
+            hasNonHoistableStatement(nonHoistedAfterAnchor) ||
             dependsOnStatements(info.stmt, nonHoistedAfterAnchor)
           ) {
             nonHoistedAfterAnchor.push(info.stmt);
@@ -312,14 +310,13 @@ const reactHooksOrderRule = {
 
       const topHooks = firstNonHookIndex === -1 ? hookInfos : hookInfos.slice(0, firstNonHookIndex);
 
-      // 2. Check if hooks of the same type are split across non-adjacent groups
+      // 2. Group hooks of the same type if split across non-adjacent groups
       const lastSeenIndexByHook = new Map();
       for (let i = 0; i < topHooks.length; i++) {
         const current = topHooks[i];
         const prevIndex = lastSeenIndexByHook.get(current.hookName);
         if (prevIndex !== undefined && prevIndex < i - 1) {
           const betweenStmts = topHooks.slice(prevIndex + 1, i).map((h) => h.stmt);
-          // Only enforce/move if it does not depend on any intermediate hook's bindings
           if (!dependsOnStatements(current.stmt, betweenStmts)) {
             const prevOfCurrent = topHooks[i - 1].stmt;
             context.report({
@@ -395,10 +392,7 @@ const reactHooksOrderRule = {
             node: firstNonHook,
             message: 'Expected 1 blank line after React hooks.',
             fix(fixer) {
-              return fixer.replaceTextRange(
-                [lastHookEnd, nextStartNode.range[0]],
-                `\n\n${indent}`,
-              );
+              return fixer.replaceTextRange([lastHookEnd, nextStartNode.range[0]], `\n\n${indent}`);
             },
           });
         }
@@ -478,9 +472,11 @@ const importsFirstRule = {
   },
 };
 
-module.exports = {
+const rules = {
   rules: {
     'imports-first': importsFirstRule,
     'react-hooks-order': reactHooksOrderRule,
   },
 };
+
+export default rules;

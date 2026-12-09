@@ -5,15 +5,15 @@ module.exports = [
   {
     files: ['**/*.{js,jsx,ts,tsx}'],
     settings: { react: { version: 'detect' } },
+    plugins: { prettier: require('eslint-plugin-prettier') },
     languageOptions: {
+      parser: require('@typescript-eslint/parser'),
       parserOptions: {
         ecmaVersion: 2021,
         sourceType: 'module',
         ecmaFeatures: { jsx: true },
       },
-      parser: require('@typescript-eslint/parser'),
     },
-    plugins: { prettier: require('eslint-plugin-prettier') },
     rules: {
       'prettier/prettier': 'error',
       'react/react-in-jsx-scope': 'off',
