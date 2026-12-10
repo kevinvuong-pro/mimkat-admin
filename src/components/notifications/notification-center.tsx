@@ -63,10 +63,6 @@ export function NotificationCenter() {
     typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'default',
   );
 
-  const recipientsSearchMutation = useMutation({
-    mutationFn: (searchTerm: string) =>
-      listUsers({ page: 1, limit: 100, isActive: true, search: searchTerm }),
-  });
   const markReadMutation = useMutation({
     onError: (error) => toast.error(error.message),
     mutationFn: markNotificationRead,
@@ -74,6 +70,10 @@ export function NotificationCenter() {
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
       await refreshNotificationUnreadCount();
     },
+  });
+  const recipientsSearchMutation = useMutation({
+    mutationFn: (searchTerm: string) =>
+      listUsers({ page: 1, limit: 100, isActive: true, search: searchTerm }),
   });
   const sendMutation = useMutation({
     onError: (error) => toast.error(error.message),

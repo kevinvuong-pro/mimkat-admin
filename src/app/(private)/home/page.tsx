@@ -28,8 +28,8 @@ export default function HomePage() {
 
   const currentUser = useCurrentUserStore((state) => state.currentUser);
 
-  const unreadConversationCount = useChatUnreadStore((state) => state.unreadConversationCount);
   const notificationUnreadCount = useChatUnreadStore((state) => state.notificationUnreadCount);
+  const unreadConversationCount = useChatUnreadStore((state) => state.unreadConversationCount);
 
   const { data: sessionsData, isLoading: loadingSessions } = useQuery({
     staleTime: 60_000,

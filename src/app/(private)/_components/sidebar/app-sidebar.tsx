@@ -35,8 +35,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   const currentPermissions = useCurrentUserStore((state) => state.currentUser?.permissions);
 
-  const unreadConversationCount = useChatUnreadStore((state) => state.unreadConversationCount);
   const notificationUnreadCount = useChatUnreadStore((state) => state.notificationUnreadCount);
+  const unreadConversationCount = useChatUnreadStore((state) => state.unreadConversationCount);
 
   const permissions = currentPermissions ?? [];
 

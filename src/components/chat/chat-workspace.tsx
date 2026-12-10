@@ -164,6 +164,13 @@ export function ChatWorkspace({
 
   const [notice, setNotice] = useState('');
   const [search, setSearch] = useState('');
+  const [selection, setSelection] = useState<{
+    hasUserSelection: boolean;
+    conversation: null | ChatConversation;
+  }>({
+    conversation: null,
+    hasUserSelection: false,
+  });
   const [groupTitle, setGroupTitle] = useState('');
   const [activeDialog, setActiveDialog] = useState<
     null | 'members' | 'create-group' | 'find-conversations'
@@ -174,13 +181,6 @@ export function ChatWorkspace({
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const [deleteGroupDialogOpen, setDeleteGroupDialogOpen] = useState(false);
   const [prevInitialId, setPrevInitialId] = useState(initialConversationId);
-  const [selection, setSelection] = useState<{
-    hasUserSelection: boolean;
-    conversation: null | ChatConversation;
-  }>({
-    conversation: null,
-    hasUserSelection: false,
-  });
   const [hasSubmittedContactSearch, setHasSubmittedContactSearch] = useState(false);
 
   if (prevInitialId !== initialConversationId) {

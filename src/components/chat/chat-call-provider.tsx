@@ -179,13 +179,13 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   const callAttemptRef = useRef(0);
   const remoteAudioMutedRef = useRef(false);
   const localVideoRef = useRef<HTMLVideoElement>(null);
-  const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const remoteAudioRef = useRef<HTMLAudioElement>(null);
+  const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const peerRef = useRef<null | RTCPeerConnection>(null);
   const localStreamRef = useRef<null | MediaStream>(null);
   const callConversationIdRef = useRef<null | string>(null);
-  const remoteVideoStreamRef = useRef<null | MediaStream>(null);
   const remoteAudioStreamRef = useRef<null | MediaStream>(null);
+  const remoteVideoStreamRef = useRef<null | MediaStream>(null);
   const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
 
   const [callError, setCallError] = useState('');

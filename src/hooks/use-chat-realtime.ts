@@ -53,6 +53,11 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
     activeConversationIdRef.current = activeConversationId;
   }, [activeConversationId]);
 
+  // Thông báo mới (sidebar badge + làm mới danh sách inbox nếu đang mở)
+  const handleNotificationNew = useCallback(() => {
+    incrementNotificationUnread();
+    void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+  }, [incrementNotificationUnread, queryClient]);
   const refreshChatUnreadSummary = useCallback(() => {
     void getUnreadSummary()
       .then((summary: any) => {
@@ -64,18 +69,10 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
       })
       .catch(() => {});
   }, [setUnreadSummary]);
-
-  // Thông báo mới (sidebar badge + làm mới danh sách inbox nếu đang mở)
-  const handleNotificationNew = useCallback(() => {
-    incrementNotificationUnread();
-    void queryClient.invalidateQueries({ queryKey: ['notifications'] });
-  }, [incrementNotificationUnread, queryClient]);
-
   // Cập nhật thông tin cuộc hội thoại (đổi tên nhóm, thêm/xoá thành viên)
   const handleConversationUpdated = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
   }, [queryClient]);
-
   // Xóa / rời khỏi cuộc hội thoại
   const handleConversationChange = useCallback(
     (payload: { conversationId: string }) => {
