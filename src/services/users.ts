@@ -7,8 +7,6 @@ import {
   ChangePasswordRequest,
   UpdateProfileResponse,
   ChangePasswordResponse,
-  LogoutAllDevicesRequest,
-  LogoutAllDevicesResponse,
   GetProfileByIdentifierRequest,
   GetProfileByIdentifierResponse,
 } from '@/types';
@@ -48,25 +46,9 @@ const changePassword = async (data: ChangePasswordRequest) => {
   return result;
 };
 
-const logoutAllDevices = async (_data?: LogoutAllDevicesRequest) => {
-  const result = await executeRequest<LogoutAllDevicesResponse['data']>(() =>
-    apiClient.delete('/users/sessions'),
-  );
-  clearTokens();
-  return result;
-};
-
 const getProfileByIdentifier = (data: GetProfileByIdentifierRequest) =>
   executeRequest<GetProfileByIdentifierResponse['data']>(() =>
     apiClient.get(`/users/${data.identifier}`),
   );
 
-export {
-  getMe,
-  logoutDevice,
-  uploadAvatar,
-  updateProfile,
-  changePassword,
-  logoutAllDevices,
-  getProfileByIdentifier,
-};
+export { getMe, logoutDevice, uploadAvatar, updateProfile, changePassword, getProfileByIdentifier };

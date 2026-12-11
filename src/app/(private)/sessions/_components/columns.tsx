@@ -67,7 +67,7 @@ function SessionActions({ session }: { session: Session }) {
           <Button
             size="icon"
             variant="ghost"
-            disabled={session.isCurrent || isPending}
+            disabled={isPending}
             className="text-muted-foreground flex size-8"
           >
             <EllipsisVertical />

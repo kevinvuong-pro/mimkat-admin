@@ -66,6 +66,7 @@ import { useChatSocket } from '@/components/chat/chat-socket-provider';
 import type { ChatUser, ChatMessage, ChatConversation } from '@/types';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { useChatUnreadStore } from '@/stores/chat-unread/chat-unread-provider';
+import { Tabs, TabsList, TabsContent, TabsTrigger } from '@/components/ui/tabs';
 import { toggleListItem, getNextPageParam, DEFAULT_AVATAR_URL } from '@/lib/utils';
 
 const PAGE_SIZE = 20;
@@ -158,6 +159,7 @@ export function ChatWorkspace({
   const membersRef = useRef<HTMLDivElement>(null);
   const contactsRef = useRef<HTMLDivElement>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
+  const groupSearchRef = useRef<HTMLDivElement>(null);
   const markingReadIdsRef = useRef<Set<string>>(new Set());
   const scrolledConversationIdRef = useRef<null | string>(null);
   const prependScrollAnchorRef = useRef<null | { scrollTop: number; scrollHeight: number }>(null);
@@ -182,6 +184,8 @@ export function ChatWorkspace({
   const [deleteGroupDialogOpen, setDeleteGroupDialogOpen] = useState(false);
   const [prevInitialId, setPrevInitialId] = useState(initialConversationId);
   const [hasSubmittedContactSearch, setHasSubmittedContactSearch] = useState(false);
+  const [membersDialogTab, setMembersDialogTab] = useState<'add' | 'members'>('members');
+  const [searchResultsTab, setSearchResultsTab] = useState<'groups' | 'people'>('people');
 
   if (prevInitialId !== initialConversationId) {
     setPrevInitialId(initialConversationId);
@@ -359,6 +363,11 @@ export function ChatWorkspace({
     isFetchingNextPage: fetchingMoreContacts,
   } = contactsQuery;
   const {
+    hasNextPage: hasMoreSearchedGroups,
+    fetchNextPage: fetchMoreSearchedGroups,
+    isFetchingNextPage: fetchingMoreSearchedGroups,
+  } = groupConversationsQuery;
+  const {
     isLoading: loadingConversations,
     hasNextPage: hasMoreConversations,
     fetchNextPage: fetchMoreConversations,
@@ -446,10 +455,37 @@ export function ChatWorkspace({
   }, [
     activeDialog,
     contacts.length,
+    membersDialogTab,
+    searchResultsTab,
     hasSubmittedContactSearch,
     hasMoreContacts,
     fetchingMoreContacts,
     fetchMoreContacts,
+  ]);
+
+  useEffect(() => {
+    const element = groupSearchRef.current;
+    if (!element || !hasMoreSearchedGroups) return;
+    const sentinel = element.querySelector('[data-group-search-sentinel]');
+    if (!sentinel) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting && !fetchingMoreSearchedGroups) {
+          void fetchMoreSearchedGroups();
+        }
+      },
+      { root: element },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [
+    activeDialog,
+    searchResultsTab,
+    searchedGroups.length,
+    hasSubmittedContactSearch,
+    hasMoreSearchedGroups,
+    fetchingMoreSearchedGroups,
+    fetchMoreSearchedGroups,
   ]);
 
   useEffect(() => {
@@ -562,12 +598,16 @@ export function ChatWorkspace({
     setHasSubmittedContactSearch(false);
     setSelectedMemberIds([]);
     setGroupTitle('');
+    setMembersDialogTab('members');
+    setSearchResultsTab('people');
   };
 
   const openDialog = (dialog: NonNullable<typeof activeDialog>) => {
     setSearch('');
     setSubmittedSearch('');
     setHasSubmittedContactSearch(false);
+    setMembersDialogTab('members');
+    setSearchResultsTab('people');
     if (dialog === 'create-group') {
       setGroupTitle('');
       setSelectedMemberIds([]);
@@ -689,7 +729,13 @@ export function ChatWorkspace({
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [activeConversation?.members.length, activeDialog, visibleMemberCount, activeConversation]);
+  }, [
+    activeConversation?.members.length,
+    activeDialog,
+    membersDialogTab,
+    visibleMemberCount,
+    activeConversation,
+  ]);
 
   const renderContactPicker = (mode: 'add' | 'group') => {
     const visibleContacts =
@@ -730,13 +776,21 @@ export function ChatWorkspace({
                           {contact.fullName?.[0] || contact.username?.[0] || '?'}
                         </AvatarFallback>
                       </Avatar>
-                      <span className="truncate">{displayUser(contact)}</span>
+                      <div className="min-w-0 flex-1">
+                        <span className="truncate">{displayUser(contact)}</span>
+                        {contact.fullName && contact.username && (
+                          <p className="text-muted-foreground truncate text-xs">
+                            @{contact.username}
+                          </p>
+                        )}
+                      </div>
                     </button>
                   ) : (
                     <button
                       type="button"
+                      disabled={addMembersMutation.isPending}
                       onClick={() => void manageMember(contact)}
-                      className="flex min-w-0 flex-1 items-center gap-2 py-2 text-left text-sm"
+                      className="flex min-w-0 flex-1 items-center gap-2 py-2 text-left text-sm disabled:opacity-50"
                     >
                       <Avatar className="mr-1 size-6 shrink-0">
                         <AvatarImage
@@ -747,7 +801,14 @@ export function ChatWorkspace({
                           {contact.fullName?.[0] || contact.username?.[0] || '?'}
                         </AvatarFallback>
                       </Avatar>
-                      <span className="truncate">{displayUser(contact)}</span>
+                      <div className="min-w-0 flex-1">
+                        <span className="truncate">{displayUser(contact)}</span>
+                        {contact.fullName && contact.username && (
+                          <p className="text-muted-foreground truncate text-xs">
+                            @{contact.username}
+                          </p>
+                        )}
+                      </div>
                       <UserPlus className="text-muted-foreground ml-auto size-4 shrink-0" />
                     </button>
                   )}
@@ -771,109 +832,137 @@ export function ChatWorkspace({
   };
 
   const renderConversationSearchResults = () => {
-    const isLoadingResults =
-      (groupConversationsQuery.isLoading && !searchedGroups.length) ||
-      (canSendMessages && contactsQuery.isLoading && !contacts.length);
-    const hasResults = searchedGroups.length > 0 || (canSendMessages && contacts.length > 0);
+    const peopleTotal = contactsQuery.data?.pages[0]?.meta.total;
+    const groupsTotal = groupConversationsQuery.data?.pages[0]?.meta.total;
 
-    return (
-      <div ref={contactsRef} className="h-fit max-h-64 overflow-y-auto rounded-md border">
+    const renderGroupsList = () => (
+      <div ref={groupSearchRef} className="h-fit max-h-64 overflow-y-auto rounded-md border">
         {searchedGroups.length > 0 && (
           <div>
-            <p className="text-muted-foreground bg-muted/40 border-b px-3 py-1.5 text-xs font-medium">
-              {text.groups}
-            </p>
-            <div>
-              {searchedGroups.map((group) => (
-                <div
-                  key={group.id}
-                  className="hover:bg-muted/50 flex items-center gap-1 border-b px-2 last:border-b-0"
-                >
-                  <button
-                    type="button"
-                    className="flex min-w-0 flex-1 items-center gap-2 py-2 text-left text-sm"
-                    onClick={() => {
-                      void selectConversation(group);
-                      closeDialog();
-                      setNotice('');
-                    }}
-                  >
-                    <div className="bg-muted mr-1 flex size-6 shrink-0 items-center justify-center rounded-full">
-                      <Users className="size-4" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate">{conversationLabel(group)}</p>
-                      <p className="text-muted-foreground truncate text-xs">
-                        {group.members.length} {text.members}
-                      </p>
-                    </div>
-                    <MessageCircle className="text-muted-foreground ml-auto size-4 shrink-0" />
-                  </button>
-                </div>
-              ))}
-            </div>
-            {groupConversationsQuery.hasNextPage && (
-              <button
-                type="button"
-                disabled={groupConversationsQuery.isFetchingNextPage}
-                onClick={() => void groupConversationsQuery.fetchNextPage()}
-                className="text-muted-foreground hover:bg-muted/50 flex w-full items-center justify-center border-t py-2 text-xs"
-              >
-                {groupConversationsQuery.isFetchingNextPage ? (
-                  <LoaderCircle className="size-4 animate-spin" />
-                ) : (
-                  text.loadMore
-                )}
-              </button>
-            )}
-          </div>
-        )}
-
-        {canSendMessages && contacts.length > 0 && (
-          <div>
-            <p className="text-muted-foreground bg-muted/40 border-y px-3 py-1.5 text-xs font-medium first:border-t-0">
-              {text.people}
-            </p>
-            {contacts.map((contact) => (
+            {searchedGroups.map((group) => (
               <div
-                key={contact.id}
+                key={group.id}
                 className="hover:bg-muted/50 flex items-center gap-1 border-b px-2 last:border-b-0"
               >
                 <button
                   type="button"
-                  onClick={() => void openDirect(contact)}
                   className="flex min-w-0 flex-1 items-center gap-2 py-2 text-left text-sm"
+                  onClick={() => {
+                    void selectConversation(group);
+                    closeDialog();
+                    setNotice('');
+                  }}
                 >
-                  <Avatar className="mr-1 size-6 shrink-0">
-                    <AvatarImage
-                      alt={displayUser(contact)}
-                      src={contact.avatar || '/images/default-avatar.png'}
-                    />
-                    <AvatarFallback>
-                      {contact.fullName?.[0] || contact.username?.[0] || '?'}
-                    </AvatarFallback>
-                  </Avatar>
-                  <span className="truncate">{displayUser(contact)}</span>
+                  <div className="bg-muted mr-1 flex size-6 shrink-0 items-center justify-center rounded-full">
+                    <Users className="size-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate">{conversationLabel(group)}</p>
+                    <p className="text-muted-foreground truncate text-xs">
+                      {group.members.length} {text.members}
+                    </p>
+                  </div>
                   <MessageCircle className="text-muted-foreground ml-auto size-4 shrink-0" />
                 </button>
               </div>
             ))}
           </div>
         )}
+        {hasMoreSearchedGroups && <div className="-mt-1 h-1" data-group-search-sentinel />}
+        {fetchingMoreSearchedGroups && (
+          <LoaderCircle className="text-muted-foreground mx-auto my-2 size-4 animate-spin" />
+        )}
+        {groupConversationsQuery.isLoading && !searchedGroups.length && (
+          <p className="text-muted-foreground p-3 text-sm">{text.loading}</p>
+        )}
+        {!searchedGroups.length &&
+          !groupConversationsQuery.isLoading &&
+          !fetchingMoreSearchedGroups && (
+            <p className="text-muted-foreground p-3 text-sm">{text.noConversationsFound}</p>
+          )}
+      </div>
+    );
 
-        {canSendMessages && (
-          <>
+    if (!canSendMessages) {
+      return renderGroupsList();
+    }
+
+    return (
+      <Tabs
+        value={searchResultsTab}
+        onValueChange={(value) => setSearchResultsTab(value as 'groups' | 'people')}
+      >
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="people">
+            <span>{text.people}</span>
+            {peopleTotal !== undefined && (
+              <Badge variant="secondary" className="h-5 min-w-5 px-1.5 text-[11px]">
+                {peopleTotal}
+              </Badge>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="groups">
+            <span>{text.groups}</span>
+            {groupsTotal !== undefined && (
+              <Badge variant="secondary" className="h-5 min-w-5 px-1.5 text-[11px]">
+                {groupsTotal}
+              </Badge>
+            )}
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="people">
+          <div ref={contactsRef} className="h-fit max-h-64 overflow-y-auto rounded-md border">
+            {contacts.length > 0 && (
+              <div>
+                {contacts.map((contact) => (
+                  <div
+                    key={contact.id}
+                    className="hover:bg-muted/50 flex items-center gap-1 border-b px-2 last:border-b-0"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => void openDirect(contact)}
+                      className="flex min-w-0 flex-1 items-center gap-2 py-2 text-left text-sm"
+                    >
+                      <Avatar className="mr-1 size-6 shrink-0">
+                        <AvatarImage
+                          alt={displayUser(contact)}
+                          src={contact.avatar || '/images/default-avatar.png'}
+                        />
+                        <AvatarFallback>
+                          {contact.fullName?.[0] || contact.username?.[0] || '?'}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0 flex-1">
+                        <span className="truncate">{displayUser(contact)}</span>
+                        {contact.fullName && contact.username && (
+                          <p className="text-muted-foreground truncate text-xs">
+                            @{contact.username}
+                          </p>
+                        )}
+                      </div>
+                      <MessageCircle className="text-muted-foreground ml-auto size-4 shrink-0" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
             {hasMoreContacts && <div className="-mt-1 h-1" data-chat-list-sentinel />}
             {fetchingMoreContacts && (
               <LoaderCircle className="text-muted-foreground mx-auto my-2 size-4 animate-spin" />
             )}
-          </>
-        )}
-        {isLoadingResults && <p className="text-muted-foreground p-3 text-sm">{text.loading}</p>}
-        {!hasResults && !isLoadingResults && (
-          <p className="text-muted-foreground p-3 text-sm">{text.noConversationsFound}</p>
-        )}
-      </div>
+            {contactsQuery.isLoading && !contacts.length && (
+              <p className="text-muted-foreground p-3 text-sm">{text.loading}</p>
+            )}
+            {!contacts.length && !contactsQuery.isLoading && !fetchingMoreContacts && (
+              <p className="text-muted-foreground p-3 text-sm">{text.noPeople}</p>
+            )}
+          </div>
+        </TabsContent>
+
+        <TabsContent value="groups">{renderGroupsList()}</TabsContent>
+      </Tabs>
     );
   };
 
@@ -1229,7 +1318,7 @@ export function ChatWorkspace({
           />
           {renderSearchInput(text.searchPeople)}
           {hasSubmittedContactSearch && renderContactPicker('group')}
-          <DialogFooter>
+          <DialogFooter className="flex-row justify-end">
             <Button type="button" variant="outline" onClick={closeDialog}>
               {text.cancel}
             </Button>
@@ -1265,63 +1354,108 @@ export function ChatWorkspace({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{text.groupMembers}</DialogTitle>
-            <DialogDescription>
+            <DialogTitle>
               {activeConversation ? conversationLabel(activeConversation) : text.members}
-            </DialogDescription>
+            </DialogTitle>
+            <DialogDescription>{`${activeConversation?.members.length ?? 0} ${text.members}`}</DialogDescription>
           </DialogHeader>
-          {canManageGroups && (
-            <>
-              <p className="text-sm font-medium">{text.addMember}</p>
-              {renderSearchInput(text.searchPeople)}
-              {hasSubmittedContactSearch && renderContactPicker('add')}
-            </>
-          )}
-          <div ref={membersRef} className="h-fit max-h-56 overflow-y-auto rounded-md border">
-            <div>
-              {visibleMembers.map((member) => (
-                <div
-                  key={member.userId}
-                  className="hover:bg-muted/50 flex items-center gap-2 border-b px-3 py-2 last:border-b-0"
-                >
-                  <Avatar className="mr-1 size-6 shrink-0">
-                    <AvatarImage
-                      alt={displayUser(member.user)}
-                      src={member.user.avatar || '/images/default-avatar.png'}
-                    />
-                    <AvatarFallback>
-                      {member.user.fullName?.[0] || member.user.username?.[0] || '?'}
-                    </AvatarFallback>
-                  </Avatar>
-                  <span className="min-w-0 flex-1 truncate text-sm">
-                    {displayUser(member.user)}
-                  </span>
+          {(() => {
+            const renderMembersList = () => (
+              <div ref={membersRef} className="h-fit max-h-72 overflow-y-auto rounded-md border">
+                <div>
+                  {visibleMembers.map((member) => {
+                    const isSelf = member.userId === currentUserId;
+                    return (
+                      <div
+                        key={member.userId}
+                        className="hover:bg-muted/50 flex items-center gap-2.5 border-b px-3 py-2 last:border-b-0"
+                      >
+                        <Avatar className="size-7 shrink-0">
+                          <AvatarImage
+                            alt={displayUser(member.user)}
+                            src={member.user.avatar || '/images/default-avatar.png'}
+                          />
+                          <AvatarFallback>
+                            {member.user.fullName?.[0] || member.user.username?.[0] || '?'}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate text-sm font-medium">
+                              {displayUser(member.user)}
+                            </span>
+                            {isSelf && (
+                              <Badge
+                                variant="secondary"
+                                className="h-4 shrink-0 px-1.5 text-[10px]"
+                              >
+                                {text.you}
+                              </Badge>
+                            )}
+                          </div>
+                          {member.user.fullName && member.user.username && (
+                            <p className="text-muted-foreground truncate text-xs">
+                              @{member.user.username}
+                            </p>
+                          )}
+                        </div>
 
-                  {canManageGroups && (
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant="ghost"
-                      title={text.removeMember}
-                      aria-label={text.removeMember}
-                      onClick={() => void manageMember(member.user)}
-                      disabled={member.userId === currentUserId || removeMemberMutation.isPending}
-                    >
-                      <X />
-                    </Button>
-                  )}
+                        {canManageGroups && !isSelf && (
+                          <Button
+                            type="button"
+                            size="icon-sm"
+                            variant="ghost"
+                            title={text.removeMember}
+                            aria-label={text.removeMember}
+                            disabled={removeMemberMutation.isPending}
+                            onClick={() => void manageMember(member.user)}
+                            className="text-muted-foreground hover:text-destructive shrink-0"
+                          >
+                            <X />
+                          </Button>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
-              ))}
-            </div>
 
-            {activeConversation && visibleMemberCount < activeConversation.members.length && (
-              <div className="-mt-1 h-1" data-member-list-sentinel />
-            )}
+                {activeConversation && visibleMemberCount < activeConversation.members.length && (
+                  <div className="-mt-1 h-1" data-member-list-sentinel />
+                )}
 
-            {!visibleMembers.length && (
-              <p className="text-muted-foreground p-3 text-sm">{text.noPeople}</p>
-            )}
-          </div>
+                {!visibleMembers.length && (
+                  <p className="text-muted-foreground p-3 text-sm">{text.noPeople}</p>
+                )}
+              </div>
+            );
+
+            if (!canManageGroups) return renderMembersList();
+
+            return (
+              <Tabs
+                value={membersDialogTab}
+                onValueChange={(value) => setMembersDialogTab(value as 'add' | 'members')}
+              >
+                <TabsList className="grid w-full grid-cols-2">
+                  <TabsTrigger value="members">
+                    <Users />
+                    <span>{text.groupMembers}</span>
+                  </TabsTrigger>
+                  <TabsTrigger value="add">
+                    <UserPlus />
+                    <span>{text.addMember}</span>
+                  </TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="members">{renderMembersList()}</TabsContent>
+
+                <TabsContent value="add" className="space-y-3">
+                  {renderSearchInput(text.searchPeople)}
+                  {hasSubmittedContactSearch && renderContactPicker('add')}
+                </TabsContent>
+              </Tabs>
+            );
+          })()}
         </DialogContent>
       </Dialog>
 

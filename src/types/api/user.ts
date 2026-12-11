@@ -16,8 +16,6 @@ interface ChangePasswordRequest {
   currentPassword?: string;
 }
 
-interface LogoutAllDevicesRequest {}
-
 interface GetProfileByIdentifierRequest {
   identifier: string;
 }
@@ -31,8 +29,6 @@ interface UpdateProfileResponse extends SuccessResponse<null> {}
 
 interface ChangePasswordResponse extends SuccessResponse<null> {}
 
-interface LogoutAllDevicesResponse extends SuccessResponse<null> {}
-
 interface GetProfileByIdentifierResponse extends SuccessResponse<User> {}
 
 export type {
@@ -40,7 +36,6 @@ export type {
   UploadAvatarRequest,
   UpdateProfileRequest,
   ChangePasswordRequest,
-  LogoutAllDevicesRequest,
   GetProfileByIdentifierRequest,
 
   // Responses
@@ -48,6 +43,5 @@ export type {
   UploadAvatarResponse,
   UpdateProfileResponse,
   ChangePasswordResponse,
-  LogoutAllDevicesResponse,
   GetProfileByIdentifierResponse,
 };

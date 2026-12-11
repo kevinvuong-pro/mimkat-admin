@@ -3,8 +3,8 @@
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 import { Bell, BellOff, Loader2 } from 'lucide-react';
-import { useState, useEffect, useCallback } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useRef, useState, useEffect, useCallback } from 'react';
+import { useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
 
 import {
   revokeFcmToken,
@@ -32,6 +32,7 @@ import {
 } from '@/lib/notifications/firebase-messaging';
 import { useI18n } from '@/providers/i18n-provider';
 import { hasPermission } from '@/lib/auth/permissions';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { useChatUnreadStore } from '@/stores/chat-unread/chat-unread-provider';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
@@ -50,12 +51,11 @@ export function NotificationCenter() {
   const currentUser = useCurrentUserStore((state) => state.currentUser);
 
   const [url, setUrl] = useState('');
-  const [page, setPage] = useState(1);
   const [body, setBody] = useState('');
   const [title, setTitle] = useState('');
   const [search, setSearch] = useState('');
+  const [sendToAll, setSendToAll] = useState(true);
   const [type, setType] = useState('announcement');
-  const [sendToAll, setSendToAll] = useState(false);
   const [pushEnabled, setPushEnabled] = useState(false);
   const [isPushUpdating, setIsPushUpdating] = useState(false);
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
@@ -99,6 +99,9 @@ export function NotificationCenter() {
     }
   }, [setNotificationUnreadCount]);
 
+  const loadMoreRef = useRef<HTMLDivElement>(null);
+  const inboxScrollRef = useRef<HTMLDivElement>(null);
+
   const currentUserId = currentUser?.id;
   const permissions = currentUser?.permissions ?? [];
 
@@ -108,11 +111,31 @@ export function NotificationCenter() {
   const canReadNotifications = hasPermission(permissions, 'notifications', 'read');
   const canManageDevices = hasPermission(permissions, 'notifications', 'manage_devices');
 
-  const notificationsQuery = useQuery({
+  const notificationsQuery = useInfiniteQuery({
+    initialPageParam: 1,
+    queryKey: ['notifications'],
     enabled: canReadNotifications,
-    queryKey: ['notifications', page],
-    queryFn: () => listNotifications({ page, limit: 10 }),
+    queryFn: ({ pageParam }) => listNotifications({ limit: 10, page: pageParam }),
+    getNextPageParam: (lastPage) =>
+      lastPage.meta.hasNextPage ? lastPage.meta.page + 1 : undefined,
   });
+
+  const { hasNextPage, fetchNextPage, isFetchingNextPage } = notificationsQuery;
+
+  useEffect(() => {
+    const trigger = loadMoreRef.current;
+    if (!trigger || !hasNextPage || isFetchingNextPage) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) void fetchNextPage();
+      },
+      { rootMargin: '120px', root: inboxScrollRef.current },
+    );
+    observer.observe(trigger);
+
+    return () => observer.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const searchRecipients = recipientsSearchMutation.mutate;
 
@@ -206,55 +229,58 @@ export function NotificationCenter() {
     });
   };
 
-  const pageData = notificationsQuery.data;
+  const notifications = Array.from(
+    new Map(
+      (notificationsQuery.data?.pages.flatMap(({ items }) => items) ?? []).map((item) => [
+        item.id,
+        item,
+      ]),
+    ).values(),
+  );
   const recipientItems = recipientsSearchMutation.data?.items.filter(
     (user) => user.id !== currentUserId,
   );
 
   return (
     <main className="@container/main flex w-full flex-col gap-6">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{t.notifications.title}</h1>
-        <p className="text-muted-foreground text-sm">{t.notifications.description}</p>
-      </header>
+      <header className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold tracking-tight">{t.notifications.title}</h1>
+          <p className="text-muted-foreground text-sm">{t.notifications.description}</p>
+        </div>
 
-      {canManageDevices && (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t.notifications.pushTitle}</CardTitle>
-            <CardDescription>{t.notifications.pushDescription}</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col items-start gap-3">
-            {!configured && (
-              <p className="text-muted-foreground text-sm">{t.notifications.notConfigured}</p>
+        {canManageDevices && (
+          <Button
+            type="button"
+            className="ml-auto shrink-0"
+            variant={pushEnabled ? 'outline' : 'default'}
+            onClick={() => void (pushEnabled ? disablePush() : enablePush())}
+            disabled={isPushUpdating || !configured || permission === 'denied'}
+            title={
+              !configured
+                ? t.notifications.notConfigured
+                : permission === 'denied'
+                  ? t.notifications.blocked
+                  : undefined
+            }
+          >
+            {isPushUpdating ? (
+              <Loader2 className="animate-spin" />
+            ) : pushEnabled ? (
+              <BellOff />
+            ) : (
+              <Bell />
             )}
-            {permission === 'denied' && (
-              <p className="text-muted-foreground text-sm">{t.notifications.blocked}</p>
-            )}
-            <Button
-              type="button"
-              variant={pushEnabled ? 'outline' : 'default'}
-              onClick={() => void (pushEnabled ? disablePush() : enablePush())}
-              disabled={isPushUpdating || !configured || permission === 'denied'}
-            >
-              {isPushUpdating ? (
-                <Loader2 className="animate-spin" />
-              ) : pushEnabled ? (
-                <BellOff />
-              ) : (
-                <Bell />
-              )}
-              {isPushUpdating
-                ? pushEnabled
-                  ? t.notifications.disablingPush
-                  : t.notifications.enablingPush
-                : pushEnabled
-                  ? t.notifications.disablePush
-                  : t.notifications.enablePush}
-            </Button>
-          </CardContent>
-        </Card>
-      )}
+            {isPushUpdating
+              ? pushEnabled
+                ? t.notifications.disablingPush
+                : t.notifications.enablingPush
+              : pushEnabled
+                ? t.notifications.disablePush
+                : t.notifications.enablePush}
+          </Button>
+        )}
+      </header>
 
       {canSend && (
         <Card>
@@ -319,7 +345,7 @@ export function NotificationCenter() {
                           </div>
                         ) : (
                           <>
-                            <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2">
+                            <div className="max-h-60 space-y-1 overflow-y-auto rounded-md border p-2">
                               {recipientItems.map((user) => (
                                 <label
                                   key={user.id}
@@ -330,6 +356,17 @@ export function NotificationCenter() {
                                     onChange={() => toggleRecipient(user.id)}
                                     checked={selectedUserIds.includes(user.id)}
                                   />
+                                  <Avatar className="size-6 shrink-0">
+                                    <AvatarImage
+                                      src={user.avatar || '/images/default-avatar.png'}
+                                      alt={user.fullName || user.username || user.email}
+                                    />
+                                    <AvatarFallback>
+                                      {(user.fullName ||
+                                        user.username ||
+                                        user.email)[0]?.toUpperCase() || '?'}
+                                    </AvatarFallback>
+                                  </Avatar>
                                   <span>{user.fullName || user.username || user.email}</span>
                                   <span className="text-muted-foreground ml-auto">
                                     {user.email}
@@ -350,7 +387,7 @@ export function NotificationCenter() {
                     </>
                   )}
                 </div>
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-4 sm:grid-cols-3">
                   <label className="space-y-2 text-sm font-medium">
                     {t.notifications.fieldTitle}
                     <Input
@@ -370,6 +407,16 @@ export function NotificationCenter() {
                       onChange={(event) => setType(event.target.value)}
                     />
                   </label>
+                  <label className="space-y-2 text-sm font-medium">
+                    {t.notifications.fieldUrl}
+                    <Input
+                      value={url}
+                      maxLength={256}
+                      placeholder="/home"
+                      pattern="/(?![\\/]).*"
+                      onChange={(event) => setUrl(event.target.value)}
+                    />
+                  </label>
                 </div>
                 <label className="block space-y-2 text-sm font-medium">
                   {t.notifications.fieldMessage}
@@ -379,16 +426,6 @@ export function NotificationCenter() {
                     maxLength={4000}
                     onChange={(event) => setBody(event.target.value)}
                     className="border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 min-h-24 w-full rounded-md border px-3 py-2 text-sm outline-none focus-visible:ring-[3px]"
-                  />
-                </label>
-                <label className="block space-y-2 text-sm font-medium">
-                  {t.notifications.fieldUrl}
-                  <Input
-                    value={url}
-                    maxLength={256}
-                    placeholder="/home"
-                    pattern="/(?![\\/]).*"
-                    onChange={(event) => setUrl(event.target.value)}
                   />
                 </label>
                 <Button
@@ -418,12 +455,12 @@ export function NotificationCenter() {
       )}
 
       {canReadNotifications && (
-        <Card>
+        <Card className="max-h-[720px]">
           <CardHeader>
             <CardTitle>{t.notifications.inboxTitle}</CardTitle>
             <CardDescription>{t.notifications.inboxDescription}</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent ref={inboxScrollRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto">
             {notificationsQuery.isPending && (
               <div className="text-muted-foreground flex items-center gap-2 text-sm">
                 <Loader2 className="size-4 animate-spin" /> {t.notifications.loadingInbox}
@@ -434,13 +471,15 @@ export function NotificationCenter() {
                 {notificationsQuery.error.message}
               </p>
             )}
-            {pageData?.items.length === 0 && (
-              <div className="flex flex-col items-center justify-center gap-2 py-8 text-center">
-                <Bell className="text-muted-foreground/50 size-8" />
-                <p className="text-muted-foreground text-sm">{t.notifications.emptyInbox}</p>
-              </div>
-            )}
-            {pageData?.items.map((notification) => (
+            {!notificationsQuery.isPending &&
+              !notificationsQuery.isError &&
+              notifications.length === 0 && (
+                <div className="flex flex-col items-center justify-center gap-2 py-8 text-center">
+                  <Bell className="text-muted-foreground/50 size-8" />
+                  <p className="text-muted-foreground text-sm">{t.notifications.emptyInbox}</p>
+                </div>
+              )}
+            {notifications.map((notification) => (
               <button
                 type="button"
                 key={notification.id}
@@ -479,33 +518,18 @@ export function NotificationCenter() {
                 </time>
               </button>
             ))}
-            {pageData && (
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground text-sm">
-                  {t.notifications.pageOf
-                    .replace('{page}', String(pageData.meta.page))
-                    .replace('{total}', String(pageData.meta.totalPages || 1))}
-                </span>
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    type="button"
-                    variant="outline"
-                    disabled={!pageData.meta.hasPreviousPage}
-                    onClick={() => setPage((current) => current - 1)}
-                  >
-                    {t.notifications.previous}
-                  </Button>
-                  <Button
-                    size="sm"
-                    type="button"
-                    variant="outline"
-                    disabled={!pageData.meta.hasNextPage}
-                    onClick={() => setPage((current) => current + 1)}
-                  >
-                    {t.notifications.next}
-                  </Button>
-                </div>
+            {(hasNextPage || isFetchingNextPage) && (
+              <div
+                ref={loadMoreRef}
+                aria-live="polite"
+                className="text-muted-foreground flex items-center justify-center gap-2 py-3 text-sm"
+              >
+                {isFetchingNextPage && (
+                  <>
+                    <Loader2 className="size-4 animate-spin" />
+                    {t.notifications.loadingInbox}
+                  </>
+                )}
               </div>
             )}
           </CardContent>

@@ -259,13 +259,18 @@ export default function ProfilePage() {
           className={showOwnProfile && currentUser ? 'min-w-0' : 'mx-auto w-full max-w-2xl min-w-0'}
         >
           <CardHeader>
-            <div className="flex flex-col items-start justify-between gap-4 sm:flex-row">
-              <div className="space-y-2">
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0 flex-1 space-y-2">
                 <CardTitle>{t.profile.contact}</CardTitle>
                 <CardDescription>{t.profile.contactDescription}</CardDescription>
               </div>
               {showOwnProfile && (
-                <Button type="button" variant="outline" onClick={() => setIsEditDialogOpen(true)}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="shrink-0"
+                  onClick={() => setIsEditDialogOpen(true)}
+                >
                   <Edit />
                   {t.profile.edit}
                 </Button>
@@ -273,21 +278,25 @@ export default function ProfilePage() {
             </div>
           </CardHeader>
           <CardContent>
-            <div className="mb-6 flex flex-col gap-4 rounded-lg border p-4 sm:flex-row sm:items-center">
-              <Avatar className="size-20 rounded-xl">
-                <AvatarImage
-                  alt={displayUser.fullName || t.profile.photo}
-                  src={displayUser.avatar || DEFAULT_AVATAR_URL}
-                />
-                <AvatarFallback className="rounded-xl">
-                  {displayUser.fullName?.slice(0, 2) || <UserRound />}
-                </AvatarFallback>
-              </Avatar>
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{displayUser.fullName || t.profile.photo}</p>
-                {displayUser.username && (
-                  <p className="text-muted-foreground truncate text-sm">@{displayUser.username}</p>
-                )}
+            <div className="mb-6 flex items-center justify-between gap-4 rounded-lg border p-4">
+              <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+                <Avatar className="size-20 shrink-0 rounded-xl">
+                  <AvatarImage
+                    alt={displayUser.fullName || t.profile.photo}
+                    src={displayUser.avatar || DEFAULT_AVATAR_URL}
+                  />
+                  <AvatarFallback className="rounded-xl">
+                    {displayUser.fullName?.slice(0, 2) || <UserRound />}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">{displayUser.fullName || t.profile.photo}</p>
+                  {displayUser.username && (
+                    <p className="text-muted-foreground truncate text-sm">
+                      @{displayUser.username}
+                    </p>
+                  )}
+                </div>
               </div>
               {showOwnProfile && (
                 <>
@@ -301,11 +310,12 @@ export default function ProfilePage() {
                   <Button
                     type="button"
                     variant="outline"
+                    className="shrink-0"
                     disabled={isUploadingAvatar}
                     onClick={() => avatarInputRef.current?.click()}
                   >
                     {isUploadingAvatar ? <Loader2 className="animate-spin" /> : <Camera />}
-                    {isUploadingAvatar ? t.profile.uploading : t.profile.updatePhoto}
+                    {isUploadingAvatar ? t.profile.uploading : t.profile.upload}
                   </Button>
                 </>
               )}
@@ -352,6 +362,10 @@ export default function ProfilePage() {
                     }
                   />
                   <InfoRow
+                    label={t.profile.memberSince}
+                    value={formatMemberSince(currentUser.createdAt, locale)}
+                  />
+                  <InfoRow
                     label={t.profile.signInMethod}
                     value={
                       [
@@ -362,132 +376,122 @@ export default function ProfilePage() {
                         .join(', ') || t.profile.notSet
                     }
                   />
-                  <InfoRow
-                    label={t.profile.memberSince}
-                    value={formatMemberSince(currentUser.createdAt, locale)}
-                  />
                 </div>
               </CardContent>
             </Card>
             <Card className="order-2 flex-1">
               <CardHeader>
-                <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-                  <div className="space-y-2">
-                    <CardTitle className="flex items-center gap-2">
-                      <KeyRound className="size-5" />
-                      {t.profile.password}
-                    </CardTitle>
-                    <CardDescription>
-                      {currentUser.hasPassword
-                        ? t.profile.passwordDescription
-                        : t.profile.setPasswordDescription}
-                    </CardDescription>
-                  </div>
-                  <Dialog
-                    open={isPasswordDialogOpen}
-                    onOpenChange={(open) => {
-                      if (open) {
-                        passwordForm.reset({
-                          newPassword: '',
-                          confirmPassword: '',
-                          currentPassword: '',
-                        });
-                      }
-                      setIsPasswordDialogOpen(open);
-                    }}
-                  >
-                    <DialogTrigger asChild>
-                      <Button type="button" variant="outline">
-                        <KeyRound />
+                <CardTitle className="flex items-center gap-2">
+                  <KeyRound className="size-5" />
+                  {t.profile.password}
+                </CardTitle>
+                <CardDescription>
+                  {currentUser.hasPassword
+                    ? t.profile.passwordDescription
+                    : t.profile.setPasswordDescription}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex justify-center">
+                <Dialog
+                  open={isPasswordDialogOpen}
+                  onOpenChange={(open) => {
+                    if (open) {
+                      passwordForm.reset({
+                        newPassword: '',
+                        confirmPassword: '',
+                        currentPassword: '',
+                      });
+                    }
+                    setIsPasswordDialogOpen(open);
+                  }}
+                >
+                  <DialogTrigger asChild>
+                    <Button type="button" variant="outline">
+                      <KeyRound />
+                      {currentUser.hasPassword ? t.profile.changePassword : t.profile.setPassword}
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>
+                        {currentUser.hasPassword ? t.profile.changePassword : t.profile.setPassword}
+                      </DialogTitle>
+                      <DialogDescription>
+                        {currentUser.hasPassword
+                          ? t.profile.changePasswordDescription
+                          : t.profile.setPasswordDescription}
+                      </DialogDescription>
+                    </DialogHeader>
+                    <Form {...passwordForm}>
+                      <form
+                        id="password-form"
+                        className="space-y-4"
+                        onSubmit={passwordForm.handleSubmit(onPasswordSubmit)}
+                      >
+                        {currentUser.hasPassword && (
+                          <FormField
+                            name="currentPassword"
+                            control={passwordForm.control}
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>{t.profile.currentPassword}</FormLabel>
+                                <FormControl>
+                                  <Input
+                                    type="password"
+                                    autoComplete="current-password"
+                                    {...field}
+                                  />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        )}
+                        <FormField
+                          name="newPassword"
+                          control={passwordForm.control}
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>{t.profile.newPassword}</FormLabel>
+                              <FormControl>
+                                <Input type="password" autoComplete="new-password" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          name="confirmPassword"
+                          control={passwordForm.control}
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>{t.profile.confirmNewPassword}</FormLabel>
+                              <FormControl>
+                                <Input type="password" autoComplete="new-password" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </form>
+                    </Form>
+                    <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={isChangingPassword}
+                        onClick={() => setIsPasswordDialogOpen(false)}
+                      >
+                        {t.profile.cancel}
+                      </Button>
+                      <Button type="submit" form="password-form" disabled={isChangingPassword}>
+                        {isChangingPassword && <Loader2 className="animate-spin" />}
                         {currentUser.hasPassword ? t.profile.changePassword : t.profile.setPassword}
                       </Button>
-                    </DialogTrigger>
-                    <DialogContent>
-                      <DialogHeader>
-                        <DialogTitle>
-                          {currentUser.hasPassword
-                            ? t.profile.changePassword
-                            : t.profile.setPassword}
-                        </DialogTitle>
-                        <DialogDescription>
-                          {currentUser.hasPassword
-                            ? t.profile.changePasswordDescription
-                            : t.profile.setPasswordDescription}
-                        </DialogDescription>
-                      </DialogHeader>
-                      <Form {...passwordForm}>
-                        <form
-                          id="password-form"
-                          className="space-y-4"
-                          onSubmit={passwordForm.handleSubmit(onPasswordSubmit)}
-                        >
-                          {currentUser.hasPassword && (
-                            <FormField
-                              name="currentPassword"
-                              control={passwordForm.control}
-                              render={({ field }) => (
-                                <FormItem>
-                                  <FormLabel>{t.profile.currentPassword}</FormLabel>
-                                  <FormControl>
-                                    <Input
-                                      type="password"
-                                      autoComplete="current-password"
-                                      {...field}
-                                    />
-                                  </FormControl>
-                                  <FormMessage />
-                                </FormItem>
-                              )}
-                            />
-                          )}
-                          <FormField
-                            name="newPassword"
-                            control={passwordForm.control}
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>{t.profile.newPassword}</FormLabel>
-                                <FormControl>
-                                  <Input type="password" autoComplete="new-password" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                          <FormField
-                            name="confirmPassword"
-                            control={passwordForm.control}
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>{t.profile.confirmNewPassword}</FormLabel>
-                                <FormControl>
-                                  <Input type="password" autoComplete="new-password" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                        </form>
-                      </Form>
-                      <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          disabled={isChangingPassword}
-                          onClick={() => setIsPasswordDialogOpen(false)}
-                        >
-                          {t.profile.cancel}
-                        </Button>
-                        <Button type="submit" form="password-form" disabled={isChangingPassword}>
-                          {isChangingPassword && <Loader2 className="animate-spin" />}
-                          {currentUser.hasPassword
-                            ? t.profile.changePassword
-                            : t.profile.setPassword}
-                        </Button>
-                      </DialogFooter>
-                    </DialogContent>
-                  </Dialog>
-                </div>
-              </CardHeader>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+              </CardContent>
             </Card>
           </div>
         )}

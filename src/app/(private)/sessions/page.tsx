@@ -1,28 +1,13 @@
 'use client';
 
-import { toast } from 'sonner';
-import { useRouter } from 'next/navigation';
-import { LogOut, Loader2 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState, useEffect } from 'react';
 import type { PaginationState } from '@tanstack/react-table';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { Session } from '@/types';
-import {
-  AlertDialog,
-  AlertDialogTitle,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogContent,
-  AlertDialogDescription,
-} from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
 import { getSessions } from '@/services/sessions';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
-import { logoutAllDevices } from '@/services/users';
 import { Card, CardContent } from '@/components/ui/card';
 import { getSessionsColumns } from './_components/columns';
 import { DataTable } from '@/components/data-table/data-table';
@@ -33,13 +18,8 @@ import { DataTableViewOptions } from '@/components/data-table/data-table-view-op
 const EMPTY_SESSIONS: Session[] = [];
 
 export default function SessionsPage() {
-  const router = useRouter();
-
   const { t, locale } = useI18n();
 
-  const queryClient = useQueryClient();
-
-  const [isLogoutAllOpen, setIsLogoutAllOpen] = useState(false);
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: 10,
@@ -58,17 +38,6 @@ export default function SessionsPage() {
     }
   }, [sessionsData?.meta.totalPages, pagination.pageIndex]);
 
-  const { mutate: logoutAllMutation, isPending: isLogoutAllPending } = useMutation({
-    onError: (error) => toast.error(error.message),
-    mutationFn: () => logoutAllDevices(),
-    onSuccess: () => {
-      toast.success(t.sessions.logoutAllSuccess);
-      setIsLogoutAllOpen(false);
-      queryClient.clear();
-      router.replace('/login');
-    },
-  });
-
   const columns = useMemo(() => getSessionsColumns(t, locale), [t, locale]);
 
   const table = useDataTableInstance({
@@ -82,115 +51,69 @@ export default function SessionsPage() {
   });
 
   return (
-    <>
-      <div className="@container/main flex max-w-full min-w-0 flex-col gap-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">{t.sessions.title}</h1>
-            <p className="text-muted-foreground mt-1 text-sm">{t.sessions.description}</p>
-          </div>
-          <div className="flex items-center gap-2">
-            {(sessionsData?.meta.total ?? 0) > 1 && (
-              <Button
-                size="sm"
-                type="button"
-                variant="destructive"
-                aria-label={t.sessions.logoutAll}
-                onClick={() => setIsLogoutAllOpen(true)}
-              >
-                <LogOut />
-                <span className="hidden sm:inline">{t.sessions.logoutAll}</span>
-              </Button>
-            )}
+    <div className="@container/main flex max-w-full min-w-0 flex-col gap-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">{t.sessions.title}</h1>
+        <p className="text-muted-foreground mt-1 text-sm">{t.sessions.description}</p>
+      </div>
+      <Card className="max-w-full min-w-0">
+        <CardContent className="flex max-w-full min-w-0 flex-col gap-4 overflow-x-auto px-4 sm:px-6">
+          <div className="flex items-center justify-end gap-2">
             <DataTableViewOptions table={table} />
           </div>
-        </div>
-        <Card className="max-w-full min-w-0">
-          <CardContent className="flex max-w-full min-w-0 flex-col gap-4 overflow-x-auto px-4 pt-6 sm:px-6">
-            {isLoading ? (
-              <div className="max-w-full min-w-0 space-y-4">
-                <div className="max-w-full overflow-x-auto rounded-md border">
-                  {/* Table Header */}
-                  <div className="bg-muted/50 border-b p-4">
-                    <div className="flex items-center gap-4">
-                      <Skeleton className="h-9 w-12" />
-                      <Skeleton className="h-9 w-32" />
-                      <Skeleton className="h-9 w-24" />
-                      <Skeleton className="h-9 w-28" />
-                      <Skeleton className="h-9 flex-1" />
-                      <Skeleton className="h-9 w-24" />
-                      <Skeleton className="h-9 w-8" />
-                    </div>
-                  </div>
-                  {/* Table Rows */}
-                  <div className="divide-y">
-                    {Array.from({ length: 5 }).map((_, i) => (
-                      <div key={i} className="p-4">
-                        <div className="flex items-center gap-4">
-                          <Skeleton className="h-8 w-12" />
-                          <Skeleton className="h-8 w-32" />
-                          <Skeleton className="h-8 w-24" />
-                          <Skeleton className="h-8 w-28" />
-                          <Skeleton className="h-8 flex-1" />
-                          <Skeleton className="h-8 w-24" />
-                          <Skeleton className="h-8 w-8" />
-                        </div>
-                      </div>
-                    ))}
+          {isLoading ? (
+            <div className="max-w-full min-w-0 space-y-4">
+              <div className="max-w-full overflow-x-auto rounded-md border">
+                {/* Table Header */}
+                <div className="bg-muted/50 border-b p-4">
+                  <div className="flex items-center gap-4">
+                    <Skeleton className="h-9 w-12" />
+                    <Skeleton className="h-9 w-32" />
+                    <Skeleton className="h-9 w-24" />
+                    <Skeleton className="h-9 w-28" />
+                    <Skeleton className="h-9 flex-1" />
+                    <Skeleton className="h-9 w-24" />
+                    <Skeleton className="h-9 w-8" />
                   </div>
                 </div>
-                {/* Pagination */}
-                <div className="flex items-center justify-between">
-                  <Skeleton className="h-9 w-40" />
-                  <div className="flex items-center gap-2">
-                    <Skeleton className="h-9 w-24" />
-                    <Skeleton className="h-9 w-20" />
-                    <Skeleton className="h-9 w-16" />
-                    <Skeleton className="h-9 w-16" />
-                  </div>
+                {/* Table Rows */}
+                <div className="divide-y">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <div key={i} className="p-4">
+                      <div className="flex items-center gap-4">
+                        <Skeleton className="h-8 w-12" />
+                        <Skeleton className="h-8 w-32" />
+                        <Skeleton className="h-8 w-24" />
+                        <Skeleton className="h-8 w-28" />
+                        <Skeleton className="h-8 flex-1" />
+                        <Skeleton className="h-8 w-24" />
+                        <Skeleton className="h-8 w-8" />
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
-            ) : (
-              <>
-                <div className="max-w-full overflow-x-auto rounded-md border">
-                  <DataTable table={table} columns={columns} />
+              {/* Pagination */}
+              <div className="flex items-center justify-between">
+                <Skeleton className="h-9 w-40" />
+                <div className="flex items-center gap-2">
+                  <Skeleton className="h-9 w-24" />
+                  <Skeleton className="h-9 w-20" />
+                  <Skeleton className="h-9 w-16" />
+                  <Skeleton className="h-9 w-16" />
                 </div>
-                <DataTablePagination table={table} />
-              </>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      <AlertDialog open={isLogoutAllOpen} onOpenChange={setIsLogoutAllOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="text-destructive">
-              {t.sessions.logoutAllConfirmTitle}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t.sessions.logoutAllConfirmDescription}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isLogoutAllPending}>{t.sessions.cancel}</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={isLogoutAllPending}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={(event) => {
-                event.preventDefault();
-                logoutAllMutation();
-              }}
-            >
-              {isLogoutAllPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                t.sessions.confirm
-              )}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="max-w-full overflow-x-auto rounded-md border">
+                <DataTable table={table} columns={columns} />
+              </div>
+              <DataTablePagination table={table} />
+            </>
+          )}
+        </CardContent>
+      </Card>
+    </div>
   );
 }

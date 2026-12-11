@@ -17,6 +17,7 @@ export interface RbacRole {
 export interface RbacUser {
   id: string;
   email: string;
+  avatar: null | string;
   fullName: null | string;
   username: null | string;
   roles: { role: Pick<RbacRole, 'id' | 'name' | 'isSystem'> }[];
