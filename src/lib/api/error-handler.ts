@@ -10,7 +10,16 @@ export const handleApiError = (error: unknown): ErrorResponse => {
     'message' in error.response.data &&
     typeof (error.response.data as { message?: unknown }).message === 'string'
   ) {
-    return error.response.data as ErrorResponse;
+    const apiError = error.response.data as ErrorResponse;
+    const firstValidationMessage =
+      apiError.message === 'Validation failed' &&
+      Array.isArray(apiError.errors) &&
+      typeof apiError.errors[0]?.message === 'string' &&
+      apiError.errors[0].message.trim()
+        ? apiError.errors[0].message
+        : undefined;
+
+    return firstValidationMessage ? { ...apiError, message: firstValidationMessage } : apiError;
   }
 
   return {

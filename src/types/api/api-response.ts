@@ -8,19 +8,21 @@ interface ErrorResponse {
   errors?: ValidationError[];
 }
 
-interface PaginatedData<T> {
-  items: T[];
-  meta: {
-    page: number;
-    total: number;
-    perPage: number;
-    totalPages: number;
-    hasNextPage: boolean;
-    hasPreviousPage: boolean;
-  };
+interface PaginationMeta {
+  page: number;
+  total: number;
+  perPage: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
 }
 
-interface SuccessResponse<T = any> {
+interface PaginatedData<T> {
+  items: T[];
+  meta: PaginationMeta;
+}
+
+interface SuccessResponse<T = unknown> {
   data: T;
   path: string;
   message: string;
@@ -30,10 +32,10 @@ interface SuccessResponse<T = any> {
 }
 
 interface ValidationError {
-  value?: any;
   field: string;
   message: string;
+  value?: unknown;
   constraint: string;
 }
 
-export type { ErrorResponse, PaginatedData, SuccessResponse, ValidationError };
+export type { ErrorResponse, PaginatedData, PaginationMeta, SuccessResponse, ValidationError };

@@ -28,6 +28,16 @@ type UseDataTableInstanceProps<TData, TValue> = {
   onPaginationChange?: OnChangeFn<PaginationState>;
 };
 
+function getDefaultRowId<TData>(row: TData, index: number): string {
+  if (typeof row === 'object' && row !== null && 'id' in row) {
+    const id = (row as { id?: unknown }).id;
+    if (typeof id === 'string' || typeof id === 'number') {
+      return String(id);
+    }
+  }
+  return String(index);
+}
+
 export function useDataTableInstance<TData, TValue>({
   data,
   columns,
@@ -59,6 +69,7 @@ export function useDataTableInstance<TData, TValue>({
     enableRowSelection,
     onSortingChange: setSorting,
     getCoreRowModel: getCoreRowModel(),
+    getRowId: getRowId ?? getDefaultRowId,
     onRowSelectionChange: setRowSelection,
     getSortedRowModel: getSortedRowModel(),
     onColumnFiltersChange: setColumnFilters,
@@ -68,7 +79,6 @@ export function useDataTableInstance<TData, TValue>({
     getPaginationRowModel: getPaginationRowModel(),
     getFacetedUniqueValues: getFacetedUniqueValues(),
     onPaginationChange: onPaginationChange ?? setPagination,
-    getRowId: getRowId ?? ((row) => (row as any).id.toString()),
     state: {
       sorting,
       rowSelection,

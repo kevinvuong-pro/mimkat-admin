@@ -8,6 +8,7 @@ import {
   Trash2,
   Loader2,
   KeyRound,
+  RotateCcw,
   UsersRound,
   ChevronDown,
   LockKeyhole,
@@ -39,9 +40,9 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/providers/i18n-provider';
 import type { RbacRole, RbacPermission } from '@/types/rbac';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 import { formatRoleName, createRoleSchema, type RoleFormValues } from './shared';
+import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 
 const LG_MEDIA_QUERY = '(min-width: 1024px)';
 
@@ -60,26 +61,26 @@ function useIsDesktopLg() {
 }
 
 interface RolesTabProps {
-  roles: RbacRole[];
   isSaving: boolean;
-  isDeleting: boolean;
+  roles: RbacRole[];
   canCreate: boolean;
-  canUpdate: boolean;
   canDelete: boolean;
+  canUpdate: boolean;
+  isDeleting: boolean;
   isSystemAdmin: boolean;
   selectedRoleId: string;
   isCreatingRole: boolean;
   catalog: RbacPermission[];
   hasNextRolesPage: boolean;
-  isFetchingNextRoles: boolean;
-  hasNextPermissionsPage: boolean;
-  isFetchingNextPermissions: boolean;
   onLoadMoreRoles: () => void;
-  onLoadMorePermissions: () => void;
-  onSelectRole: (roleId: string) => void;
+  isFetchingNextRoles: boolean;
   onStartCreateRole: () => void;
+  hasNextPermissionsPage: boolean;
   onCloseMobileEditor: () => void;
+  onLoadMorePermissions: () => void;
+  isFetchingNextPermissions: boolean;
   onDeleteRole: (role: RbacRole) => void;
+  onSelectRole: (roleId: string) => void;
   onSaveRole: (data: {
     id?: string;
     name: string;
@@ -93,25 +94,26 @@ export function RolesTab({
   catalog,
   isSaving,
   canCreate,
-  canUpdate,
   canDelete,
+  canUpdate,
   isDeleting,
   onSaveRole,
   onDeleteRole,
   onSelectRole,
   isSystemAdmin,
-  selectedRoleId,
   isCreatingRole,
+  selectedRoleId,
   onLoadMoreRoles,
   hasNextRolesPage,
   onStartCreateRole,
-  onCloseMobileEditor,
   isFetchingNextRoles,
+  onCloseMobileEditor,
   onLoadMorePermissions,
   hasNextPermissionsPage,
   isFetchingNextPermissions,
 }: RolesTabProps) {
   const { t } = useI18n();
+
   const isDesktopLg = useIsDesktopLg();
 
   const [roleSearch, setRoleSearch] = useState('');
@@ -120,7 +122,6 @@ export function RolesTab({
     () => roles.find((role) => role.id === selectedRoleId) ?? null,
     [roles, selectedRoleId],
   );
-
   const filteredRoles = useMemo(() => {
     const query = roleSearch.trim().toLowerCase();
     if (!query) return roles;
@@ -160,21 +161,21 @@ export function RolesTab({
     catalog,
     isSaving,
     isDeleting,
-    role: isCreatingRole ? null : selectedRole,
-    hasNextPage: hasNextPermissionsPage,
     onLoadMore: onLoadMorePermissions,
+    hasNextPage: hasNextPermissionsPage,
+    role: isCreatingRole ? null : selectedRole,
     isFetchingNextPage: isFetchingNextPermissions,
     canDelete: canDelete && !selectedRole?.isSystem,
     canSave: isCreatingRole ? canCreate : canUpdate,
+    onDelete: () => {
+      if (selectedRole) onDeleteRole(selectedRole);
+    },
     mayEdit: !selectedRole?.isSystem || (isSystemAdmin && selectedRole?.name !== 'system-admin'),
     onSave: (data: { name: string; description: string; permissionIds: string[] }) =>
       onSaveRole({
         ...data,
         id: isCreatingRole ? undefined : selectedRole?.id,
       }),
-    onDelete: () => {
-      if (selectedRole) onDeleteRole(selectedRole);
-    },
   };
 
   return (
@@ -191,7 +192,7 @@ export function RolesTab({
                 </CardDescription>
               </div>
               {canCreate && (
-                <Button size="sm" onClick={onStartCreateRole} className="shrink-0">
+                <Button size="sm" className="shrink-0" onClick={onStartCreateRole}>
                   <Plus className="size-4" />
                   {t.accessControl.newRole}
                 </Button>
@@ -208,8 +209,8 @@ export function RolesTab({
               {roleSearch && (
                 <button
                   type="button"
-                  aria-label={t.accessControl.clearSearch}
                   onClick={() => setRoleSearch('')}
+                  aria-label={t.accessControl.clearSearch}
                   className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 rounded-xs p-0.5"
                 >
                   <X className="size-3.5" />
@@ -385,13 +386,12 @@ function RoleEditor({
     [role],
   );
 
-  const [permissionIds, setPermissionIds] = useState<string[]>(initialPermissionIds);
   const [permSearch, setPermSearch] = useState('');
   const [showSelectedOnly, setShowSelectedOnly] = useState(false);
+  const [permissionIds, setPermissionIds] = useState<string[]>(initialPermissionIds);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
 
   const permissionIdSet = useMemo(() => new Set(permissionIds), [permissionIds]);
-
   const permissionsByResource = useMemo(() => {
     const query = permSearch.trim().toLowerCase();
     const groups: Record<string, RbacPermission[]> = {};
@@ -465,8 +465,8 @@ function RoleEditor({
                       {...field}
                       maxLength={50}
                       className="h-9 text-sm"
-                      disabled={!canSave || !mayEdit || Boolean(role?.isSystem)}
                       placeholder={t.accessControl.roleNamePlaceholder}
+                      disabled={!canSave || !mayEdit || Boolean(role?.isSystem)}
                     />
                   </FormControl>
                   {role?.isSystem && mayEdit && (
@@ -520,14 +520,14 @@ function RoleEditor({
                   disabled={false}
                   value={permSearch}
                   className="h-8 pr-7 pl-8 text-xs sm:text-sm"
-                  placeholder={t.accessControl.searchPermissionsPlaceholder}
                   onChange={(event) => setPermSearch(event.target.value)}
+                  placeholder={t.accessControl.searchPermissionsPlaceholder}
                 />
                 {permSearch && (
                   <button
                     type="button"
-                    aria-label={t.accessControl.clearSearch}
                     onClick={() => setPermSearch('')}
+                    aria-label={t.accessControl.clearSearch}
                     className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 rounded-xs p-0.5"
                   >
                     <X className="size-3.5" />
@@ -563,8 +563,8 @@ function RoleEditor({
                   <Button
                     size="sm"
                     type="button"
-                    variant="outline"
                     disabled={false}
+                    variant="outline"
                     onClick={toggleAllGroups}
                     className="h-7 px-2 text-xs"
                   >
@@ -593,12 +593,12 @@ function RoleEditor({
 
                 return (
                   <Collapsible
-                    key={resource}
                     open={isOpen}
+                    key={resource}
+                    className="overflow-hidden rounded-lg border"
                     onOpenChange={(open) =>
                       setCollapsedGroups((prev) => ({ ...prev, [resource]: !open }))
                     }
-                    className="overflow-hidden rounded-lg border"
                   >
                     <div className="bg-muted/40 flex items-center justify-between gap-2 px-3 py-2">
                       <CollapsibleTrigger asChild>
@@ -712,8 +712,8 @@ function RoleEditor({
                     size="sm"
                     type="button"
                     variant="outline"
-                    disabled={isFetchingNextPage}
                     onClick={onLoadMore}
+                    disabled={isFetchingNextPage}
                   >
                     {isFetchingNextPage && <Loader2 className="size-3.5 animate-spin" />}
                     {isFetchingNextPage ? t.accessControl.loadingMore : t.accessControl.loadMore}
@@ -739,6 +739,24 @@ function RoleEditor({
             )}
           </div>
           <div className="ml-auto flex items-center gap-2">
+            {hasUnsavedChanges && canSave && mayEdit && (
+              <Button
+                size="sm"
+                type="button"
+                variant="ghost"
+                disabled={isSaving}
+                onClick={() => {
+                  form.reset({
+                    name: role?.name ?? '',
+                    description: role?.description ?? '',
+                  });
+                  setPermissionIds(initialPermissionIds);
+                }}
+              >
+                <RotateCcw className="size-3.5" />
+                {t.shell.discardChanges}
+              </Button>
+            )}
             {role && canDelete && (
               <Button
                 size="sm"

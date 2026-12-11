@@ -2,6 +2,7 @@
 
 import { toast } from 'sonner';
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { ColumnDef } from '@tanstack/react-table';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { LogOut, Tablet, Monitor, Smartphone, EllipsisVertical } from 'lucide-react';
@@ -29,6 +30,7 @@ import { logoutDevice } from '@/services/users';
 import { useI18n } from '@/providers/i18n-provider';
 import type { Locale, Messages } from '@/types/i18n';
 import { formatDate } from '@/lib/formatting/formatters';
+import { clearTokens } from '@/lib/auth/auth-token-storage';
 import { SessionLocationMap } from '@/components/session-location/session-location-map';
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header';
 
@@ -46,6 +48,8 @@ export const getDeviceIcon = (deviceType: string) => {
 export function SessionActions({ session }: { session: Session }) {
   const { t } = useI18n();
 
+  const router = useRouter();
+
   const queryClient = useQueryClient();
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -56,6 +60,12 @@ export function SessionActions({ session }: { session: Session }) {
     onSuccess: () => {
       toast.success(t.sessions.logoutSuccess);
       setIsDialogOpen(false);
+      if (session.isCurrent) {
+        clearTokens();
+        queryClient.clear();
+        router.replace('/login');
+        return;
+      }
       queryClient.invalidateQueries({ queryKey: ['sessions'] });
     },
   });
@@ -167,7 +177,7 @@ export function getSessionsColumns(t: Messages, locale: Locale): ColumnDef<Sessi
       header: ({ column }) => <DataTableColumnHeader column={column} title={t.sessions.status} />,
       cell: ({ row }) =>
         row.original.isCurrent ? (
-          <Badge variant="default">{t.sessions.current}</Badge>
+          <Badge variant="success">{t.sessions.current}</Badge>
         ) : (
           <Badge variant="outline">{t.sessions.active}</Badge>
         ),

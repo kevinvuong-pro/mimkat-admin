@@ -3,7 +3,9 @@
 import { z } from 'zod';
 import Link from 'next/link';
 import { toast } from 'sonner';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { CheckCircle2 } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 
@@ -19,9 +21,12 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { forgotPassword } from '@/services/auth';
 import { useI18n } from '@/providers/i18n-provider';
+import { AuthShell } from '../_components/auth-shell';
 
 export default function ForgotPasswordPage() {
   const { t } = useI18n();
+
+  const [emailSent, setEmailSent] = useState(false);
 
   const { mutate, isPending } = useMutation({ mutationFn: forgotPassword });
 
@@ -41,6 +46,7 @@ export default function ForgotPasswordPage() {
         onError: (err) => toast.error(err.message),
         onSuccess: () => {
           form.reset();
+          setEmailSent(true);
 
           toast.success(t.forgotPassword.emailSentSuccess);
         },
@@ -49,44 +55,47 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="bg-background flex min-h-dvh w-full items-center justify-center p-4 sm:p-6">
-      <div className="mx-auto w-full max-w-md">
-        <div className="border-border bg-card text-card-foreground space-y-6 rounded-lg border p-6 shadow-sm sm:p-8">
-          <div className="space-y-2 text-center">
-            <h1 className="text-2xl font-bold tracking-tight">{t.forgotPassword.title}</h1>
-            <p className="text-muted-foreground text-sm">{t.forgotPassword.description}</p>
-          </div>
-
-          <Form {...form}>
-            <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)}>
-              <FormField
-                name="email"
-                control={form.control}
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t.forgotPassword.email}</FormLabel>
-                    <FormControl>
-                      <Input {...field} type="email" placeholder={t.forgotPassword.email} />
-                    </FormControl>
-                    <div className="min-h-[20px]">
-                      <FormMessage />
-                    </div>
-                  </FormItem>
-                )}
-              />
-              <Button type="submit" className="w-full" disabled={isPending}>
-                {isPending ? t.forgotPassword.sending : t.forgotPassword.submit}
-              </Button>
-            </form>
-          </Form>
-
-          <div className="border-t pt-4">
-            <Button asChild variant="outline" className="w-full">
-              <Link href="/login">{t.forgotPassword.backToLogin}</Link>
-            </Button>
-          </div>
+    <AuthShell title={t.forgotPassword.title} description={t.forgotPassword.description}>
+      {emailSent && (
+        <div
+          role="status"
+          className="border-success/25 bg-success/10 text-success flex items-start gap-2.5 rounded-lg border p-3.5 text-xs leading-relaxed sm:text-sm"
+        >
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
+          <p>{t.shell.resetEmailSentBanner}</p>
         </div>
+      )}
+      <Form {...form}>
+        <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)}>
+          <FormField
+            name="email"
+            control={form.control}
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t.forgotPassword.email}</FormLabel>
+                <FormControl>
+                  <Input
+                    {...field}
+                    type="email"
+                    autoComplete="email"
+                    placeholder={t.forgotPassword.email}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <Button type="submit" className="w-full" disabled={isPending}>
+            {isPending ? t.forgotPassword.sending : t.forgotPassword.submit}
+          </Button>
+        </form>
+      </Form>
+
+      <div className="border-t pt-4">
+        <Button asChild variant="outline" className="w-full">
+          <Link href="/login">{t.forgotPassword.backToLogin}</Link>
+        </Button>
       </div>
-    </div>
+    </AuthShell>
   );
 }

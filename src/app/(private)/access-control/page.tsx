@@ -15,6 +15,13 @@ import {
   deletePermission,
 } from '@/services/rbac';
 import {
+  errorMessage,
+  formatRoleName,
+  type DeleteTarget,
+  RBAC_CATALOG_PAGE_SIZE,
+  type PermissionFormValues,
+} from './_components/shared';
+import {
   AlertDialog,
   AlertDialogTitle,
   AlertDialogAction,
@@ -24,33 +31,34 @@ import {
   AlertDialogContent,
   AlertDialogDescription,
 } from '@/components/ui/alert-dialog';
-import {
-  errorMessage,
-  formatRoleName,
-  RBAC_CATALOG_PAGE_SIZE,
-  type DeleteTarget,
-  type PermissionFormValues,
-} from './_components/shared';
 import { Badge } from '@/components/ui/badge';
+import { RolesTab } from './_components/roles-tab';
+import { UsersTab } from './_components/users-tab';
+import type { RbacPermission } from '@/types/rbac';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
-import { UsersTab } from './_components/users-tab';
-import { RolesTab } from './_components/roles-tab';
 import { hasPermission } from '@/lib/auth/permissions';
-import type { RbacPermission } from '@/types/rbac';
+import { PageHeader } from '@/components/ui/page-header';
 import { PermissionsTab } from './_components/permissions-tab';
+import { EmptyState, ErrorState } from '@/components/ui/state-display';
 import { Tabs, TabsList, TabsContent, TabsTrigger } from '@/components/ui/tabs';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 
 export default function AccessControlPage() {
   const { t } = useI18n();
+
   const queryClient = useQueryClient();
+
   const currentUser = useCurrentUserStore((state) => state.currentUser);
 
   const [selectedRoleId, setSelectedRoleId] = useState('');
   const [isCreatingRole, setIsCreatingRole] = useState(false);
   const [userTotal, setUserTotal] = useState<null | number>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>(null);
+
+  const handleUserTotalChange = useCallback((total: number) => {
+    setUserTotal(total);
+  }, []);
 
   const permissions = currentUser?.permissions ?? [];
   const isSystemAdmin = hasPermission(permissions, '*', '*');
@@ -97,8 +105,8 @@ export default function AccessControlPage() {
   };
 
   const saveRoleMutation = useMutation({
-    mutationFn: saveRole,
     onError: (error) => toast.error(errorMessage(error, t.accessControl.somethingWentWrong)),
+    mutationFn: saveRole,
     onSuccess: async (role) => {
       toast.success(t.accessControl.roleSaved);
       setIsCreatingRole(false);
@@ -108,8 +116,8 @@ export default function AccessControlPage() {
   });
 
   const deleteRoleMutation = useMutation({
-    mutationFn: deleteRole,
     onError: (error) => toast.error(errorMessage(error, t.accessControl.somethingWentWrong)),
+    mutationFn: deleteRole,
     onSuccess: async () => {
       toast.success(t.accessControl.roleDeleted);
       setDeleteTarget(null);
@@ -119,8 +127,8 @@ export default function AccessControlPage() {
   });
 
   const savePermissionMutation = useMutation({
-    mutationFn: savePermission,
     onError: (error) => toast.error(errorMessage(error, t.accessControl.somethingWentWrong)),
+    mutationFn: savePermission,
     onSuccess: async () => {
       toast.success(t.accessControl.permissionSaved);
       await invalidateRbac();
@@ -128,8 +136,8 @@ export default function AccessControlPage() {
   });
 
   const deletePermissionMutation = useMutation({
-    mutationFn: deletePermission,
     onError: (error) => toast.error(errorMessage(error, t.accessControl.somethingWentWrong)),
+    mutationFn: deletePermission,
     onSuccess: async () => {
       toast.success(t.accessControl.permissionDeleted);
       setDeleteTarget(null);
@@ -138,17 +146,13 @@ export default function AccessControlPage() {
   });
 
   const assignRolesMutation = useMutation({
-    mutationFn: assignUserRoles,
     onError: (error) => toast.error(errorMessage(error, t.accessControl.somethingWentWrong)),
+    mutationFn: assignUserRoles,
     onSuccess: async () => {
       toast.success(t.accessControl.userRolesUpdated);
       await invalidateRbac();
     },
   });
-
-  const handleUserTotalChange = useCallback((total: number) => {
-    setUserTotal(total);
-  }, []);
 
   const handleCreatePermission = (values: PermissionFormValues, onSuccess: () => void) => {
     savePermissionMutation.mutate(
@@ -184,9 +188,7 @@ export default function AccessControlPage() {
 
   if (!canReadRoles) {
     return (
-      <p role="alert" className="text-muted-foreground">
-        {t.accessControl.noPermission}
-      </p>
+      <EmptyState title={t.accessControl.noPermission} icon={<ShieldCheck className="size-5" />} />
     );
   }
 
@@ -212,12 +214,17 @@ export default function AccessControlPage() {
 
   if (rolesQuery.error || (permissionsQuery.error && canReadPermissions)) {
     return (
-      <p role="alert" className="text-destructive">
-        {errorMessage(
+      <ErrorState
+        retryLabel={t.home.retry}
+        onRetry={() => {
+          void rolesQuery.refetch();
+          if (canReadPermissions) void permissionsQuery.refetch();
+        }}
+        title={errorMessage(
           rolesQuery.error ?? permissionsQuery.error,
           t.accessControl.somethingWentWrong,
         )}
-      </p>
+      />
     );
   }
 
@@ -227,19 +234,11 @@ export default function AccessControlPage() {
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-4 sm:gap-5">
-      <header className="flex items-start gap-3">
-        <div className="bg-primary/10 text-primary mt-0.5 shrink-0 rounded-xl p-2 sm:p-2.5">
-          <ShieldCheck className="size-5 sm:size-6" />
-        </div>
-        <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-            {t.accessControl.title}
-          </h1>
-          <p className="text-muted-foreground mt-0.5 text-xs sm:text-sm">
-            {t.accessControl.description}
-          </p>
-        </div>
-      </header>
+      <PageHeader
+        title={t.accessControl.title}
+        description={t.accessControl.description}
+        icon={<ShieldCheck className="size-5" />}
+      />
 
       <Tabs className="gap-4" defaultValue={canViewAssignments ? 'users' : 'roles'}>
         <TabsList
@@ -250,24 +249,24 @@ export default function AccessControlPage() {
             <SectionTab
               tabValue="users"
               value={userTotal}
-              icon={<UsersRound className="size-4" />}
               label={t.accessControl.users}
               detail={t.accessControl.usersDetail}
+              icon={<UsersRound className="size-4" />}
             />
           )}
           <SectionTab
             tabValue="roles"
             value={roleTotal}
-            icon={<ShieldCheck className="size-4" />}
             label={t.accessControl.roles}
             detail={t.accessControl.rolesDetail}
+            icon={<ShieldCheck className="size-4" />}
           />
           {canReadPermissions && (
             <SectionTab
               tabValue="permissions"
               value={permissionTotal}
-              icon={<KeyRound className="size-4" />}
               label={t.accessControl.permissions}
+              icon={<KeyRound className="size-4" />}
               detail={t.accessControl.permissionsDetail}
             />
           )}
@@ -278,9 +277,9 @@ export default function AccessControlPage() {
             <UsersTab
               roles={roles}
               isSystemAdmin={isSystemAdmin}
-              isSaving={assignRolesMutation.isPending}
               hasMoreRoles={rolesQuery.hasNextPage}
               onTotalChange={handleUserTotalChange}
+              isSaving={assignRolesMutation.isPending}
               onLoadMoreRoles={() => rolesQuery.fetchNextPage()}
               isFetchingMoreRoles={rolesQuery.isFetchingNextPage}
               onAssignRoles={(params, onSuccess) =>
@@ -295,23 +294,20 @@ export default function AccessControlPage() {
             roles={roles}
             catalog={catalog}
             canCreate={canCreateRoles}
-            canUpdate={canUpdateRoles}
             canDelete={canDeleteRoles}
+            canUpdate={canUpdateRoles}
             isSystemAdmin={isSystemAdmin}
-            selectedRoleId={selectedRoleId}
             isCreatingRole={isCreatingRole}
+            selectedRoleId={selectedRoleId}
             isSaving={saveRoleMutation.isPending}
-            isDeleting={deleteRoleMutation.isPending}
             hasNextRolesPage={rolesQuery.hasNextPage}
-            isFetchingNextRoles={rolesQuery.isFetchingNextPage}
-            hasNextPermissionsPage={permissionsQuery.hasNextPage}
-            isFetchingNextPermissions={permissionsQuery.isFetchingNextPage}
+            isDeleting={deleteRoleMutation.isPending}
             onLoadMoreRoles={() => rolesQuery.fetchNextPage()}
+            isFetchingNextRoles={rolesQuery.isFetchingNextPage}
+            onSaveRole={(data) => saveRoleMutation.mutate(data)}
+            hasNextPermissionsPage={permissionsQuery.hasNextPage}
             onLoadMorePermissions={() => permissionsQuery.fetchNextPage()}
-            onSelectRole={(roleId) => {
-              setIsCreatingRole(false);
-              setSelectedRoleId(roleId);
-            }}
+            isFetchingNextPermissions={permissionsQuery.isFetchingNextPage}
             onStartCreateRole={() => {
               setIsCreatingRole(true);
               setSelectedRoleId('');
@@ -320,11 +316,14 @@ export default function AccessControlPage() {
               setIsCreatingRole(false);
               setSelectedRoleId('');
             }}
-            onSaveRole={(data) => saveRoleMutation.mutate(data)}
+            onSelectRole={(roleId) => {
+              setIsCreatingRole(false);
+              setSelectedRoleId(roleId);
+            }}
             onDeleteRole={(role) =>
               setDeleteTarget({
-                type: 'role',
                 id: role.id,
+                type: 'role',
                 userCount: role._count.users,
                 label: formatRoleName(role.name, t.accessControl),
               })
@@ -333,14 +332,14 @@ export default function AccessControlPage() {
         </TabsContent>
 
         {canReadPermissions && (
-          <TabsContent value="permissions" className="mt-0">
+          <TabsContent className="mt-0" value="permissions">
             <PermissionsTab
               catalog={catalog}
               canManage={canManagePermissions}
               onCreate={handleCreatePermission}
               onUpdate={handleUpdatePermission}
-              isSaving={savePermissionMutation.isPending}
               hasNextPage={permissionsQuery.hasNextPage}
+              isSaving={savePermissionMutation.isPending}
               isDeleting={deletePermissionMutation.isPending}
               onLoadMore={() => permissionsQuery.fetchNextPage()}
               isFetchingNextPage={permissionsQuery.isFetchingNextPage}
@@ -388,7 +387,7 @@ export default function AccessControlPage() {
             </AlertDialogCancel>
             <AlertDialogAction
               disabled={!deleteTarget || isDeletePending}
-              className="bg-destructive hover:bg-destructive/90 text-white"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={(event) => {
                 event.preventDefault();
                 if (deleteTarget?.type === 'role') {

@@ -4,18 +4,8 @@ import { toast } from 'sonner';
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
+import { resolveSameOriginPath } from '@/lib/utils';
 import { getAccessToken } from '@/lib/auth/auth-token-storage';
-
-const resolveSameOriginPath = (rawUrl?: string): null | string => {
-  if (!rawUrl || typeof window === 'undefined') return null;
-  try {
-    const parsed = new URL(rawUrl, window.location.origin);
-    if (parsed.origin !== window.location.origin) return null;
-    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
-  } catch {
-    return null;
-  }
-};
 
 export function PwaServiceWorker() {
   const router = useRouter();

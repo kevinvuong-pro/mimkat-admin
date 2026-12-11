@@ -1,6 +1,7 @@
 'use client';
 
 import axios from 'axios';
+import Image from 'next/image';
 import { Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { StoreApi, useStore } from 'zustand';
@@ -9,8 +10,8 @@ import { useState, useEffect, useContext, createContext } from 'react';
 
 import { getMe } from '@/services/users';
 import { CurrentUserState } from '@/types';
-import { Button } from '@/components/ui/button';
 import { useI18n } from '@/providers/i18n-provider';
+import { ErrorState } from '@/components/ui/state-display';
 import { createCurrentUserStore } from './current-user-store';
 import { clearTokens, getAccessToken } from '@/lib/auth/auth-token-storage';
 
@@ -64,19 +65,30 @@ export const CurrentUserStoreProvider = ({ children }: { children: React.ReactNo
 
   if (isLoading || shouldLogout) {
     return (
-      <div className="bg-background flex min-h-screen items-center justify-center">
-        <Loader2 className="text-muted-foreground size-6 animate-spin" />
+      <div className="bg-background flex min-h-dvh flex-col items-center justify-center gap-4 p-4">
+        <div className="bg-primary/10 ring-primary/15 flex size-12 items-center justify-center rounded-xl ring-1">
+          <Image
+            width={28}
+            height={28}
+            alt="Mimkat"
+            src="/images/logo.png"
+            className="size-7 object-contain"
+          />
+        </div>
+        <Loader2 className="text-muted-foreground size-5 animate-spin" />
       </div>
     );
   }
 
   if (error && !currentUser) {
     return (
-      <div className="bg-background flex min-h-screen flex-col items-center justify-center gap-3 p-4 text-center">
-        <p className="text-muted-foreground text-sm">{t.home.accountLoadError}</p>
-        <Button type="button" variant="outline" onClick={() => void refetch()}>
-          {t.home.retry}
-        </Button>
+      <div className="bg-background flex min-h-dvh items-center justify-center p-4">
+        <ErrorState
+          retryLabel={t.home.retry}
+          className="w-full max-w-md"
+          onRetry={() => void refetch()}
+          title={t.home.accountLoadError}
+        />
       </div>
     );
   }

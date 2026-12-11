@@ -35,7 +35,7 @@ const IsComingSoon = () => {
   const { t } = useI18n();
 
   return (
-    <span className="ml-auto rounded-md bg-gray-200 px-2 py-1 text-xs dark:text-gray-800">
+    <span className="bg-muted text-muted-foreground ml-auto rounded-md px-1.5 py-0.5 text-[10px] font-medium">
       {t.sidebar.soon}
     </span>
   );
@@ -209,10 +209,10 @@ export function NavMain({ items }: NavMainProps) {
                       <SidebarMenuItem key={item.title}>
                         <SidebarMenuButton
                           asChild
+                          className="relative"
                           tooltip={item.title}
                           aria-disabled={item.comingSoon}
                           isActive={isItemActive(item.url)}
-                          className="relative"
                         >
                           <Link
                             href={item.url}

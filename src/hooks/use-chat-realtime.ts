@@ -60,11 +60,10 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
   }, [incrementNotificationUnread, queryClient]);
   const refreshChatUnreadSummary = useCallback(() => {
     void getUnreadSummary()
-      .then((summary: any) => {
-        const data = summary.data ?? summary;
+      .then((summary) => {
         setUnreadSummary({
-          unreadConversationCount: data.unreadConversationCount ?? 0,
-          conversationUnreadCounts: data.conversationUnreadCounts ?? [],
+          unreadConversationCount: summary.unreadConversationCount ?? 0,
+          conversationUnreadCounts: summary.conversationUnreadCounts ?? [],
         });
       })
       .catch(() => {});
@@ -187,7 +186,7 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
       if (canReadNotifications) {
         // Khởi tạo badge thông báo chưa đọc từ server
         void getUnreadNotificationCount()
-          .then((result: any) => {
+          .then((result) => {
             setNotificationUnreadCount(result?.unreadCount ?? 0);
           })
           .catch(() => {});

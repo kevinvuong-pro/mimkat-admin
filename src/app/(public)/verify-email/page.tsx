@@ -9,6 +9,7 @@ import { Mail, Loader2, XCircle, CheckCircle2 } from 'lucide-react';
 import { verifyEmail } from '@/services/auth';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/providers/i18n-provider';
+import { AuthShell } from '../_components/auth-shell';
 
 function VerifyEmailContent() {
   const { t } = useI18n();
@@ -51,69 +52,69 @@ function VerifyEmailContent() {
   }, [router, countdown]);
 
   return (
-    <div className="bg-background flex min-h-dvh items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        <div className="border-border bg-card text-card-foreground space-y-6 rounded-xl border p-6 shadow-sm sm:p-8">
-          {isLoading ? (
-            <div className="space-y-4 text-center">
-              <div className="flex justify-center">
-                <Loader2 className="text-primary h-14 w-14 animate-spin" />
-              </div>
-              <h1 className="text-2xl font-semibold tracking-tight">{t.verifyEmail.loading}</h1>
-              <p className="text-muted-foreground text-sm">{t.verifyEmail.verifying}</p>
-            </div>
-          ) : error ? (
-            <div className="space-y-4 text-center">
-              <div className="flex justify-center">
-                <XCircle className="text-destructive h-14 w-14" />
-              </div>
-              <h1 className="text-destructive text-2xl font-semibold tracking-tight">
-                {t.verifyEmail.error}
-              </h1>
-              <p className="text-muted-foreground text-sm">{error.message}</p>
-              <div className="space-y-3 pt-4">
-                <Button asChild className="w-full">
-                  <Link href="/login">{t.verifyEmail.backToLogin}</Link>
-                </Button>
-              </div>
-            </div>
-          ) : isSuccess ? (
-            <div className="space-y-4 text-center">
-              <div className="flex justify-center">
-                <CheckCircle2 className="h-14 w-14 text-emerald-500" />
-              </div>
-              <h1 className="text-2xl font-semibold tracking-tight text-emerald-600 dark:text-emerald-400">
-                {t.verifyEmail.success}
-              </h1>
-              <p className="text-muted-foreground text-sm">{t.verifyEmail.successMessage}</p>
-              <div className="bg-muted rounded-lg p-4">
-                <p className="text-sm font-medium">
-                  {t.verifyEmail.redirectingIn.replace('{countdown}', countdown.toString())}
-                </p>
-              </div>
-              <div className="space-y-3 pt-4">
-                <Button asChild className="w-full">
-                  <Link href="/login">{t.verifyEmail.loginNow}</Link>
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-4 text-center">
-              <div className="flex justify-center">
-                <Mail className="text-primary h-14 w-14" />
-              </div>
-              <h1 className="text-2xl font-semibold tracking-tight">{t.verifyEmail.title}</h1>
-              <p className="text-muted-foreground text-sm">{t.verifyEmail.checkEmailLink}</p>
-              <div className="pt-2">
-                <Button asChild variant="outline" className="w-full">
-                  <Link href="/login">{t.verifyEmail.backToLogin}</Link>
-                </Button>
-              </div>
-            </div>
-          )}
+    <AuthShell>
+      {isLoading ? (
+        <div className="space-y-4 text-center">
+          <div className="bg-primary/10 mx-auto flex size-14 items-center justify-center rounded-full">
+            <Loader2 className="text-primary size-7 animate-spin" />
+          </div>
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+            {t.verifyEmail.loading}
+          </h1>
+          <p className="text-muted-foreground text-sm">{t.verifyEmail.verifying}</p>
         </div>
-      </div>
-    </div>
+      ) : error ? (
+        <div className="space-y-4 text-center">
+          <div className="bg-destructive/10 mx-auto flex size-14 items-center justify-center rounded-full">
+            <XCircle className="text-destructive size-7" />
+          </div>
+          <h1 className="text-destructive text-xl font-semibold tracking-tight sm:text-2xl">
+            {t.verifyEmail.error}
+          </h1>
+          <p className="text-muted-foreground text-sm">{error.message}</p>
+          <div className="pt-2">
+            <Button asChild className="w-full">
+              <Link href="/login">{t.verifyEmail.backToLogin}</Link>
+            </Button>
+          </div>
+        </div>
+      ) : isSuccess ? (
+        <div className="space-y-4 text-center">
+          <div className="bg-success/12 mx-auto flex size-14 items-center justify-center rounded-full">
+            <CheckCircle2 className="text-success size-7" />
+          </div>
+          <h1 className="text-success text-xl font-semibold tracking-tight sm:text-2xl">
+            {t.verifyEmail.success}
+          </h1>
+          <p className="text-muted-foreground text-sm">{t.verifyEmail.successMessage}</p>
+          <div className="bg-muted rounded-lg p-3.5">
+            <p className="text-sm font-medium tabular-nums">
+              {t.verifyEmail.redirectingIn.replace('{countdown}', countdown.toString())}
+            </p>
+          </div>
+          <div className="pt-2">
+            <Button asChild className="w-full">
+              <Link href="/login">{t.verifyEmail.loginNow}</Link>
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-4 text-center">
+          <div className="bg-primary/10 mx-auto flex size-14 items-center justify-center rounded-full">
+            <Mail className="text-primary size-7" />
+          </div>
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+            {t.verifyEmail.title}
+          </h1>
+          <p className="text-muted-foreground text-sm">{t.verifyEmail.checkEmailLink}</p>
+          <div className="pt-2">
+            <Button asChild variant="outline" className="w-full">
+              <Link href="/login">{t.verifyEmail.backToLogin}</Link>
+            </Button>
+          </div>
+        </div>
+      )}
+    </AuthShell>
   );
 }
 

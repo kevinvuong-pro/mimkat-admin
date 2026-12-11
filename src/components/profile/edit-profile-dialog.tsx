@@ -19,6 +19,7 @@ import {
 import {
   Dialog,
   DialogTitle,
+  DialogFooter,
   DialogHeader,
   DialogContent,
   DialogDescription,
@@ -130,7 +131,7 @@ export function EditProfileDialog({
         </DialogHeader>
 
         <Form {...form}>
-          <form className="space-y-1" onSubmit={form.handleSubmit(onSubmit)}>
+          <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)}>
             <FormField
               name="fullName"
               control={form.control}
@@ -140,9 +141,7 @@ export function EditProfileDialog({
                   <FormControl>
                     <Input {...field} placeholder={t.editProfile.fullName} />
                   </FormControl>
-                  <div className="min-h-[20px]">
-                    <FormMessage />
-                  </div>
+                  <FormMessage />
                 </FormItem>
               )}
             />
@@ -155,9 +154,7 @@ export function EditProfileDialog({
                   <FormControl>
                     <Input {...field} placeholder={t.editProfile.username} />
                   </FormControl>
-                  <div className="min-h-[20px]">
-                    <FormMessage />
-                  </div>
+                  <FormMessage />
                 </FormItem>
               )}
             />
@@ -170,26 +167,24 @@ export function EditProfileDialog({
                   <FormControl>
                     <Input {...field} placeholder={t.editProfile.phoneNumber} />
                   </FormControl>
-                  <div className="min-h-[20px]">
-                    <FormMessage />
-                  </div>
+                  <FormMessage />
                 </FormItem>
               )}
             />
-            <div className="flex gap-3 pt-4">
+            <DialogFooter className="pt-2">
               <Button
                 type="button"
                 variant="outline"
-                className="flex-1"
                 disabled={isPending}
                 onClick={() => onOpenChange(false)}
               >
                 {t.editProfile.cancel}
               </Button>
-              <Button type="submit" className="flex-1" disabled={isPending}>
-                {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : t.editProfile.submit}
+              <Button type="submit" disabled={isPending}>
+                {isPending && <Loader2 className="size-4 animate-spin" />}
+                {t.editProfile.submit}
               </Button>
-            </div>
+            </DialogFooter>
           </form>
         </Form>
       </DialogContent>

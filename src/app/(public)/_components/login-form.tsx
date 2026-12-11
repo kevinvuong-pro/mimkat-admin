@@ -21,6 +21,7 @@ import {
 import { login } from '@/services/auth';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { resolveSameOriginPath } from '@/lib/utils';
 import { useI18n } from '@/providers/i18n-provider';
 
 export function LoginForm() {
@@ -51,18 +52,11 @@ export function LoginForm() {
       onSuccess: () => {
         form.reset();
         const rawRedirect = searchParams.get('redirect');
-        let targetPath = '/home';
-        if (rawRedirect && /^\/(?![\\/])/.test(rawRedirect)) {
-          try {
-            const parsed = new URL(rawRedirect, window.location.origin);
-            if (parsed.origin === window.location.origin) {
-              targetPath = `${parsed.pathname}${parsed.search}${parsed.hash}`;
-            }
-          } catch {
-            targetPath = '/home';
-          }
-        }
-        window.location.href = targetPath;
+        const safeRedirect =
+          rawRedirect && /^\/(?![\\/])/.test(rawRedirect)
+            ? resolveSameOriginPath(rawRedirect)
+            : null;
+        window.location.href = safeRedirect ?? '/home';
       },
     });
   };

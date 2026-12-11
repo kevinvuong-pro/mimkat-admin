@@ -1,9 +1,9 @@
 'use client';
 
-import { X, Plus, Save, Pencil, Search, Trash2, Loader2, KeyRound } from 'lucide-react';
 import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useMemo, useState, useEffect } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { X, Plus, Save, Pencil, Search, Trash2, Loader2, KeyRound } from 'lucide-react';
 
 import {
   Form,
@@ -39,9 +39,9 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { useI18n } from '@/providers/i18n-provider';
 import { PaginationBar } from './pagination-bar';
 import type { RbacPermission } from '@/types/rbac';
+import { useI18n } from '@/providers/i18n-provider';
 import { createPermissionSchema, type PermissionFormValues } from './shared';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
@@ -77,8 +77,8 @@ export function PermissionsTab({
   const { t } = useI18n();
 
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(15);
   const [search, setSearch] = useState('');
+  const [pageSize, setPageSize] = useState(15);
   const [resourceFilter, setResourceFilter] = useState('__all__');
   const [dialogMode, setDialogMode] = useState<
     null | { type: 'create' } | { type: 'edit'; permission: RbacPermission }
@@ -91,7 +91,6 @@ export function PermissionsTab({
     }
     return [...counts.entries()].sort(([a], [b]) => a.localeCompare(b));
   }, [catalog]);
-
   const filteredPermissions = useMemo(() => {
     const query = search.trim().toLowerCase();
     return catalog.filter((permission) => {
@@ -194,13 +193,27 @@ export function PermissionsTab({
 
         <CardContent className="p-0">
           {!paginatedPermissions.length ? (
-            <div className="text-muted-foreground flex flex-col items-center gap-2 px-4 py-12 text-center">
+            <div className="text-muted-foreground flex flex-col items-center gap-2.5 px-4 py-12 text-center">
               <KeyRound className="size-8 opacity-40" />
               <p className="text-sm">
                 {search || resourceFilter !== '__all__'
                   ? t.accessControl.noMatchingPermissions
                   : t.accessControl.noPermissionsAvailable}
               </p>
+              {(search || resourceFilter !== '__all__') && (
+                <Button
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setSearch('');
+                    setResourceFilter('__all__');
+                    setPage(1);
+                  }}
+                >
+                  {t.shell.clearFilters}
+                </Button>
+              )}
             </div>
           ) : (
             <>
@@ -251,7 +264,7 @@ export function PermissionsTab({
                                     size="icon-sm"
                                     variant="ghost"
                                     aria-label={t.accessControl.editPermission}
-                                    onClick={() => setDialogMode({ type: 'edit', permission })}
+                                    onClick={() => setDialogMode({ permission, type: 'edit' })}
                                   >
                                     <Pencil className="size-3.5" />
                                   </Button>
@@ -309,7 +322,7 @@ export function PermissionsTab({
                             size="icon-sm"
                             variant="ghost"
                             aria-label={t.accessControl.editPermission}
-                            onClick={() => setDialogMode({ type: 'edit', permission })}
+                            onClick={() => setDialogMode({ permission, type: 'edit' })}
                           >
                             <Pencil className="size-4" />
                           </Button>
@@ -351,8 +364,8 @@ export function PermissionsTab({
           <PaginationBar
             page={safePage}
             pageSize={pageSize}
-            totalPages={totalPages}
             onPageChange={setPage}
+            totalPages={totalPages}
             total={filteredPermissions.length}
             onPageSizeChange={(nextSize) => {
               setPageSize(nextSize);
@@ -385,7 +398,7 @@ interface PermissionDialogProps {
   mode: null | { type: 'create' } | { type: 'edit'; permission: RbacPermission };
 }
 
-function PermissionDialog({ mode, isSaving, onClose, onSubmit }: PermissionDialogProps) {
+function PermissionDialog({ mode, onClose, isSaving, onSubmit }: PermissionDialogProps) {
   const { t } = useI18n();
 
   const form = useForm<PermissionFormValues>({
@@ -490,7 +503,7 @@ function PermissionDialog({ mode, isSaving, onClose, onSubmit }: PermissionDialo
             />
 
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>
+              <Button type="button" onClick={onClose} variant="outline" disabled={isSaving}>
                 {t.accessControl.cancel}
               </Button>
               <Button type="submit" disabled={isSaving}>

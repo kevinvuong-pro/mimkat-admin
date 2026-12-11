@@ -3,11 +3,11 @@
 import { z } from 'zod';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { useForm } from 'react-hook-form';
 import { useState, useEffect } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Eye, Circle, EyeOff, Loader2, CheckCircle2 } from 'lucide-react';
 
 import {
   Form,
@@ -21,6 +21,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/providers/i18n-provider';
 import { register, resendVerification } from '@/services/auth';
+import { PASSWORD_MIN_LENGTH } from '@/lib/validation/password';
 
 export function RegisterForm() {
   const { t } = useI18n();
@@ -46,8 +47,8 @@ export function RegisterForm() {
 
   const FormSchema = z
     .object({
-      password: z.string().min(8, t.register.passwordMinLength),
       confirmPassword: z.string().min(1, t.register.confirmPasswordRequired),
+      password: z.string().min(PASSWORD_MIN_LENGTH, t.register.passwordMinLength),
       email: z.string().min(1, t.register.emailRequired).email(t.register.emailInvalid),
     })
     .refine((data) => data.password === data.confirmPassword, {
@@ -63,6 +64,9 @@ export function RegisterForm() {
       confirmPassword: '',
     },
   });
+
+  const watchedPassword = useWatch({ name: 'password', control: form.control }) ?? '';
+  const hasMinLength = watchedPassword.length >= PASSWORD_MIN_LENGTH;
 
   const formatTime = (seconds: number) => {
     const secs = seconds % 60;
@@ -150,6 +154,18 @@ export function RegisterForm() {
                   </button>
                 </div>
               </FormControl>
+              <p
+                className={`mt-1.5 flex items-center gap-1.5 text-xs ${
+                  hasMinLength ? 'text-success' : 'text-muted-foreground'
+                }`}
+              >
+                {hasMinLength ? (
+                  <CheckCircle2 className="size-3.5 shrink-0" />
+                ) : (
+                  <Circle className="size-3.5 shrink-0 opacity-50" />
+                )}
+                <span>{t.shell.passwordReqLength}</span>
+              </p>
               <FormMessage />
             </FormItem>
           )}
@@ -163,8 +179,8 @@ export function RegisterForm() {
               <FormControl>
                 <div className="relative">
                   <Input
-                    id="confirmPassword"
                     className="pr-10"
+                    id="confirmPassword"
                     autoComplete="new-password"
                     placeholder={t.register.confirmPassword}
                     type={showPassword ? 'text' : 'password'}

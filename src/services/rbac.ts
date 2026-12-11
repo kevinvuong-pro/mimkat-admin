@@ -25,7 +25,7 @@ const saveRole = async (data: SaveRoleRequest) => {
     const body = {
       name: data.name,
       permissionIds: data.permissionIds,
-      description: data.description || undefined,
+      description: data.id ? (data.description ?? '') : data.description || undefined,
     };
     const endpoint = data.id ? `/admin/rbac/roles/${data.id}` : '/admin/rbac/roles';
 

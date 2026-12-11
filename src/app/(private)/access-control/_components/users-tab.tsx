@@ -16,8 +16,8 @@ import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import {
   Sheet,
   SheetTitle,
-  SheetHeader,
   SheetFooter,
+  SheetHeader,
   SheetContent,
   SheetDescription,
 } from '@/components/ui/sheet';
@@ -40,23 +40,23 @@ import { listUsers } from '@/services/rbac';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { PaginationBar } from './pagination-bar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
-import { PaginationBar } from './pagination-bar';
 import type { RbacRole, RbacUser } from '@/types/rbac';
-import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { errorMessage, formatRoleName, getUserInitials } from './shared';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
 type StatusFilter = 'all' | 'active' | 'inactive';
 
 interface UsersTabProps {
-  roles: RbacRole[];
   isSaving: boolean;
-  isSystemAdmin: boolean;
+  roles: RbacRole[];
   hasMoreRoles: boolean;
-  isFetchingMoreRoles: boolean;
+  isSystemAdmin: boolean;
   onLoadMoreRoles: () => void;
+  isFetchingMoreRoles: boolean;
   onTotalChange?: (total: number) => void;
   onAssignRoles: (params: { userId: string; roleIds: string[] }, onSuccess: () => void) => void;
 }
@@ -66,8 +66,8 @@ const MAX_VISIBLE_BADGES = 3;
 export function UsersTab({
   roles,
   isSaving,
-  isSystemAdmin,
   hasMoreRoles,
+  isSystemAdmin,
   onAssignRoles,
   onTotalChange,
   onLoadMoreRoles,
@@ -79,8 +79,8 @@ export function UsersTab({
   const [pageSize, setPageSize] = useState(15);
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [editingUser, setEditingUser] = useState<null | RbacUser>(null);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -150,12 +150,12 @@ export function UsersTab({
                 <button
                   type="button"
                   aria-label={t.accessControl.clearSearch}
+                  className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 rounded-xs p-0.5"
                   onClick={() => {
                     setSearchInput('');
                     setDebouncedSearch('');
                     setPage(1);
                   }}
-                  className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 rounded-xs p-0.5"
                 >
                   <X className="size-3.5" />
                 </button>
@@ -207,13 +207,28 @@ export function UsersTab({
               ))}
             </div>
           ) : !users.length ? (
-            <div className="text-muted-foreground flex flex-col items-center gap-2 px-4 py-12 text-center">
+            <div className="text-muted-foreground flex flex-col items-center gap-2.5 px-4 py-12 text-center">
               <UsersRound className="size-8 opacity-40" />
               <p className="text-sm">
                 {debouncedSearch || statusFilter !== 'all'
                   ? t.accessControl.noMatchingUsers
                   : t.accessControl.noUsers}
               </p>
+              {(debouncedSearch || statusFilter !== 'all') && (
+                <Button
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setSearchInput('');
+                    setDebouncedSearch('');
+                    setStatusFilter('all');
+                    setPage(1);
+                  }}
+                >
+                  {t.shell.clearFilters}
+                </Button>
+              )}
             </div>
           ) : (
             <div
@@ -249,7 +264,7 @@ export function UsersTab({
                           <TableCell className="py-2.5 pl-4">
                             <div className="flex min-w-0 items-center gap-3">
                               <Avatar className="size-8 shrink-0">
-                                {user.avatar && <AvatarImage src={user.avatar} alt={displayName} />}
+                                {user.avatar && <AvatarImage alt={displayName} src={user.avatar} />}
                                 <AvatarFallback className="text-xs font-medium">
                                   {getUserInitials(displayName)}
                                 </AvatarFallback>
@@ -276,8 +291,8 @@ export function UsersTab({
                                   {visibleRoles.map(({ role }) => (
                                     <Badge
                                       key={role.id}
-                                      variant={role.isSystem ? 'secondary' : 'outline'}
                                       className="font-normal"
+                                      variant={role.isSystem ? 'secondary' : 'outline'}
                                     >
                                       {formatRoleName(role.name, t.accessControl)}
                                     </Badge>
@@ -346,7 +361,7 @@ export function UsersTab({
                       className="hover:bg-muted/40 flex w-full items-center gap-3 px-4 py-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-75"
                     >
                       <Avatar className="size-9 shrink-0">
-                        {user.avatar && <AvatarImage src={user.avatar} alt={displayName} />}
+                        {user.avatar && <AvatarImage alt={displayName} src={user.avatar} />}
                         <AvatarFallback className="text-xs font-medium">
                           {getUserInitials(displayName)}
                         </AvatarFallback>
@@ -360,8 +375,8 @@ export function UsersTab({
                               {visibleRoles.map(({ role }) => (
                                 <Badge
                                   key={role.id}
-                                  variant={role.isSystem ? 'secondary' : 'outline'}
                                   className="px-1.5 py-0 text-[11px] font-normal"
+                                  variant={role.isSystem ? 'secondary' : 'outline'}
                                 >
                                   {formatRoleName(role.name, t.accessControl)}
                                 </Badge>
@@ -398,8 +413,8 @@ export function UsersTab({
             page={page}
             total={total}
             pageSize={pageSize}
-            totalPages={totalPages}
             onPageChange={setPage}
+            totalPages={totalPages}
             isFetching={usersQuery.isFetching}
             onPageSizeChange={(nextSize) => {
               setPageSize(nextSize);
@@ -410,6 +425,18 @@ export function UsersTab({
       </Card>
 
       <UserRoleSheet
+        roles={roles}
+        user={editingUser}
+        isSaving={isSaving}
+        hasMoreRoles={hasMoreRoles}
+        onLoadMoreRoles={onLoadMoreRoles}
+        hideSystemAdminRole={!isSystemAdmin}
+        onClose={() => setEditingUser(null)}
+        isFetchingMoreRoles={isFetchingMoreRoles}
+        onSave={(roleIds) => {
+          if (!editingUser) return;
+          onAssignRoles({ roleIds, userId: editingUser.id }, () => setEditingUser(null));
+        }}
         key={
           editingUser
             ? `${editingUser.id}:${editingUser.roles
@@ -418,32 +445,20 @@ export function UsersTab({
                 .join(',')}`
             : 'closed'
         }
-        roles={roles}
-        user={editingUser}
-        isSaving={isSaving}
-        hasMoreRoles={hasMoreRoles}
-        hideSystemAdminRole={!isSystemAdmin}
-        onLoadMoreRoles={onLoadMoreRoles}
-        isFetchingMoreRoles={isFetchingMoreRoles}
-        onClose={() => setEditingUser(null)}
-        onSave={(roleIds) => {
-          if (!editingUser) return;
-          onAssignRoles({ roleIds, userId: editingUser.id }, () => setEditingUser(null));
-        }}
       />
     </>
   );
 }
 
 interface UserRoleSheetProps {
-  roles: RbacRole[];
   isSaving: boolean;
-  user: null | RbacUser;
-  hasMoreRoles: boolean;
+  roles: RbacRole[];
   onClose: () => void;
+  hasMoreRoles: boolean;
+  user: null | RbacUser;
   onLoadMoreRoles: () => void;
-  isFetchingMoreRoles: boolean;
   hideSystemAdminRole: boolean;
+  isFetchingMoreRoles: boolean;
   onSave: (roleIds: string[]) => void;
 }
 
@@ -455,8 +470,8 @@ function UserRoleSheet({
   isSaving,
   hasMoreRoles,
   onLoadMoreRoles,
-  isFetchingMoreRoles,
   hideSystemAdminRole,
+  isFetchingMoreRoles,
 }: UserRoleSheetProps) {
   const { t } = useI18n();
 
@@ -465,11 +480,14 @@ function UserRoleSheet({
     () => user?.roles.map(({ role }) => role.id) ?? [],
   );
 
+  const currentRoleIds = useMemo(
+    () => (user ? user.roles.map(({ role }) => role.id).sort() : []),
+    [user],
+  );
   const availableRoles = useMemo(
     () => roles.filter((role) => !hideSystemAdminRole || role.name !== 'system-admin'),
     [roles, hideSystemAdminRole],
   );
-
   const filteredRoles = useMemo(() => {
     const query = roleSearch.trim().toLowerCase();
     if (!query) return availableRoles;
@@ -482,11 +500,6 @@ function UserRoleSheet({
       );
     });
   }, [availableRoles, roleSearch, t.accessControl]);
-
-  const currentRoleIds = useMemo(
-    () => (user ? user.roles.map(({ role }) => role.id).sort() : []),
-    [user],
-  );
 
   const hasChanges =
     roleIds.length !== currentRoleIds.length ||
@@ -506,7 +519,7 @@ function UserRoleSheet({
           <div className="flex items-center gap-3">
             {user && (
               <Avatar className="size-9 shrink-0">
-                {user.avatar && <AvatarImage src={user.avatar} alt={displayName} />}
+                {user.avatar && <AvatarImage alt={displayName} src={user.avatar} />}
                 <AvatarFallback className="text-xs font-medium">
                   {getUserInitials(displayName)}
                 </AvatarFallback>
@@ -535,8 +548,8 @@ function UserRoleSheet({
             {roleSearch && (
               <button
                 type="button"
-                aria-label={t.accessControl.clearSearch}
                 onClick={() => setRoleSearch('')}
+                aria-label={t.accessControl.clearSearch}
                 className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 rounded-xs p-0.5"
               >
                 <X className="size-3.5" />
@@ -621,7 +634,7 @@ function UserRoleSheet({
             {t.accessControl.rolesSelectedCount.replace('{count}', String(roleIds.length))}
           </span>
           <div className="flex items-center gap-2">
-            <Button type="button" size="sm" variant="outline" onClick={onClose} disabled={isSaving}>
+            <Button size="sm" type="button" onClick={onClose} variant="outline" disabled={isSaving}>
               {t.accessControl.cancel}
             </Button>
             <Button

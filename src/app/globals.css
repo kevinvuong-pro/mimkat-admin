@@ -31,6 +31,14 @@
   --radius-sm: calc(var(--radius) - 4px);
   --radius-xl: calc(var(--radius) + 4px);
   --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
   --radius-2xl: calc(var(--radius) + 8px);
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
@@ -75,6 +83,14 @@ These serve as the fallback; there is no separate default.css file. */
   --secondary: oklch(0.967 0.001 286.375);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.985 0 0);
+  --success: oklch(0.59 0.17 149.2);
+  --success-foreground: oklch(0.985 0 0);
+  --warning: oklch(0.73 0.16 70.1);
+  --warning-foreground: oklch(0.2 0.03 65);
+  --info: oklch(0.58 0.18 248.5);
+  --info-foreground: oklch(0.985 0 0);
+  --surface: oklch(0.985 0.002 286.3);
+  --surface-elevated: oklch(1 0 0);
   --foreground: oklch(0.141 0.005 285.823);
   --sidebar-border: oklch(0.92 0.004 286.32);
   --sidebar-accent: oklch(0.967 0.001 286.375);
@@ -116,6 +132,14 @@ These serve as the fallback; there is no separate default.css file. */
   --background: oklch(0.141 0.005 285.823);
   --destructive: oklch(0.704 0.191 22.216);
   --destructive-foreground: oklch(0.985 0 0);
+  --success: oklch(0.69 0.16 151.5);
+  --success-foreground: oklch(0.14 0.02 152);
+  --warning: oklch(0.78 0.15 74.2);
+  --warning-foreground: oklch(0.18 0.03 70);
+  --info: oklch(0.68 0.16 248.5);
+  --info-foreground: oklch(0.14 0.02 248);
+  --surface: oklch(0.18 0.005 285.9);
+  --surface-elevated: oklch(0.235 0.006 285.9);
   --secondary-foreground: oklch(0.985 0 0);
   --sidebar-accent: oklch(0.274 0.006 286.033);
   --sidebar-accent-foreground: oklch(0.985 0 0);
@@ -209,8 +233,35 @@ These serve as the fallback; there is no separate default.css file. */
 
 html {
   overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .disable-transitions * {
   transition: none !important;
+}
+
+@layer utilities {
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .px-safe {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

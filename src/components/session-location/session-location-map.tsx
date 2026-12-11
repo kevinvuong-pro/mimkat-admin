@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { MapPin } from 'lucide-react';
 
 import {
   Dialog,
@@ -45,11 +46,11 @@ export function SessionLocationMap({ session }: { session: Session }) {
     longitude <= 180;
 
   if (!hasCoordinates) {
-    return <span>{t.sessions.unknownLocation}</span>;
+    return <span className="text-muted-foreground">{t.sessions.unknownLocation}</span>;
   }
 
   const embedUrl = getOpenStreetMapEmbedUrl(latitude, longitude);
-  const location = session.location || `${latitude}, ${longitude}`;
+  const location = session.location || `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
 
   return (
     <>
@@ -57,21 +58,25 @@ export function SessionLocationMap({ session }: { session: Session }) {
         type="button"
         variant="link"
         onClick={() => setIsOpen(true)}
-        className="h-auto p-0 text-left break-words whitespace-normal"
+        className="h-auto gap-1 p-0 text-left text-xs break-words whitespace-normal sm:text-sm"
       >
+        <MapPin className="size-3.5 shrink-0" />
         {location}
       </Button>
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
-            <DialogTitle>{location}</DialogTitle>
-            <DialogDescription>{`${latitude}, ${longitude}`}</DialogDescription>
+            <DialogTitle className="flex items-center gap-2">
+              <MapPin className="text-primary size-4 shrink-0" />
+              {location}
+            </DialogTitle>
+            <DialogDescription className="font-mono text-xs">{`${latitude.toFixed(5)}, ${longitude.toFixed(5)}`}</DialogDescription>
           </DialogHeader>
           <iframe
             loading="lazy"
             src={embedUrl}
             referrerPolicy="no-referrer"
-            className="h-[min(60vh,480px)] w-full rounded-md border"
+            className="h-[min(60vh,480px)] w-full rounded-lg border"
             title={t.sessions.mapTitle.replace('{location}', location)}
           />
         </DialogContent>

@@ -27,8 +27,8 @@ export function PaginationBar({
   page,
   total,
   pageSize,
-  totalPages,
   isFetching,
+  totalPages,
   onPageChange,
   onPageSizeChange,
   pageSizeOptions = [10, 15, 25, 50],
@@ -83,9 +83,9 @@ export function PaginationBar({
             type="button"
             size="icon-sm"
             variant="outline"
-            className="hidden sm:inline-flex"
             aria-label={t.table.firstPage}
             onClick={() => onPageChange(1)}
+            className="hidden sm:inline-flex"
             disabled={page <= 1 || isFetching}
           >
             <ChevronsLeft className="size-4" />
@@ -95,8 +95,8 @@ export function PaginationBar({
             size="icon-sm"
             variant="outline"
             aria-label={t.table.previousPage}
-            onClick={() => onPageChange(page - 1)}
             disabled={page <= 1 || isFetching}
+            onClick={() => onPageChange(page - 1)}
           >
             <ChevronLeft className="size-4" />
           </Button>
@@ -114,8 +114,8 @@ export function PaginationBar({
             type="button"
             size="icon-sm"
             variant="outline"
-            className="hidden sm:inline-flex"
             aria-label={t.table.lastPage}
+            className="hidden sm:inline-flex"
             onClick={() => onPageChange(safeTotalPages)}
             disabled={page >= safeTotalPages || isFetching}
           >

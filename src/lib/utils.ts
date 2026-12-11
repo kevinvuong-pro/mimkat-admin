@@ -26,3 +26,17 @@ export function getUserInitials(name?: null | string, fallback?: null | string):
   }
   return source.slice(0, 2).toUpperCase();
 }
+
+export function resolveSameOriginPath(
+  rawUrl?: null | string,
+  origin: string | undefined = typeof window !== 'undefined' ? window.location.origin : undefined,
+): null | string {
+  if (!rawUrl || !origin) return null;
+  try {
+    const parsed = new URL(rawUrl, origin);
+    if (parsed.origin !== origin) return null;
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return null;
+  }
+}

@@ -7,16 +7,20 @@ import {
   CircleCheckIcon,
   TriangleAlertIcon,
 } from 'lucide-react';
-import { useTheme } from 'next-themes';
 import { Toaster as Sonner, type ToasterProps } from 'sonner';
 
+import { usePreferencesStore } from '@/stores/preferences/preferences-provider';
+
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = 'system' } = useTheme();
+  const resolvedThemeMode = usePreferencesStore((s) => s.resolvedThemeMode);
+
+  const theme: ToasterProps['theme'] = resolvedThemeMode ?? 'system';
 
   return (
     <Sonner
+      richColors
+      theme={theme}
       className="toaster group"
-      theme={theme as ToasterProps['theme']}
       style={
         {
           '--normal-bg': 'var(--popover)',

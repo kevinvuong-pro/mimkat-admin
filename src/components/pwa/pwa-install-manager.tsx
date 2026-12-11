@@ -19,6 +19,20 @@ import { useI18n } from '@/providers/i18n-provider';
 
 type ManagerState = 'ios' | 'hidden' | 'browser' | 'install' | 'installed';
 
+const PWA_DISMISS_STORAGE_KEY = 'pwa-install-dismissed-at';
+const PWA_DISMISS_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
+
+function isDismissedRecently(): boolean {
+  try {
+    const raw = window.localStorage.getItem(PWA_DISMISS_STORAGE_KEY);
+    if (!raw) return false;
+    const timestamp = Number(raw);
+    return Number.isFinite(timestamp) && Date.now() - timestamp < PWA_DISMISS_COOLDOWN_MS;
+  } catch {
+    return false;
+  }
+}
+
 export function PwaInstallManager() {
   const { t } = useI18n();
 
@@ -29,7 +43,7 @@ export function PwaInstallManager() {
   useEffect(() => {
     const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : '';
 
-    if (!isMobileBrowser(userAgent) || isStandalone()) return;
+    if (!isMobileBrowser(userAgent) || isStandalone() || isDismissedRecently()) return;
 
     let cancelled = false;
 
@@ -151,13 +165,24 @@ export function PwaInstallManager() {
       ? t.pwa.iosInstructions
       : t.pwa.defaultInstructions;
 
+  const handleDismiss = () => {
+    try {
+      window.localStorage.setItem(PWA_DISMISS_STORAGE_KEY, String(Date.now()));
+    } catch {
+      // Ignore storage access errors.
+    }
+    setState('hidden');
+  };
+
   return (
-    <aside className="bg-background text-foreground fixed bottom-4 left-1/2 z-50 flex w-fit max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl border p-3 shadow-lg">
-      {isBrowserAction ? (
-        <ExternalLink className="mx-2 size-5 shrink-0" />
-      ) : (
-        <Download className="mx-2 size-5 shrink-0" />
-      )}
+    <aside className="bg-card/95 text-card-foreground border-border fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 z-50 flex w-fit max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2.5 rounded-xl border p-2.5 shadow-lg backdrop-blur-md">
+      <div className="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-lg">
+        {isBrowserAction ? (
+          <ExternalLink className="size-4 shrink-0" />
+        ) : (
+          <Download className="size-4 shrink-0" />
+        )}
+      </div>
       <Button size="sm" onClick={handleAction}>
         {state === 'installed'
           ? t.pwa.openTitle
@@ -165,18 +190,13 @@ export function PwaInstallManager() {
             ? t.pwa.browserTitle
             : t.pwa.installTitle}
       </Button>
-      <Button
-        size="icon"
-        variant="ghost"
-        aria-label={t.pwa.close}
-        onClick={() => setState('hidden')}
-      >
-        <X />
+      <Button size="icon-sm" variant="ghost" onClick={handleDismiss} aria-label={t.pwa.close}>
+        <X className="size-4" />
       </Button>
       {showInstructions && (
-        <div className="bg-background absolute bottom-full left-1/2 mb-2 w-[400px] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-xl border p-4 text-sm shadow-lg">
+        <div className="bg-popover text-popover-foreground border-border absolute bottom-full left-1/2 mb-2 w-[360px] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-xl border p-4 text-sm shadow-xl">
           <p className="font-semibold">{t.pwa.howTo}</p>
-          <p className="mt-2">{instructions}</p>
+          <p className="text-muted-foreground mt-1.5 leading-relaxed">{instructions}</p>
           <Button size="sm" className="mt-3" onClick={() => setShowInstructions(false)}>
             {t.pwa.gotIt}
           </Button>

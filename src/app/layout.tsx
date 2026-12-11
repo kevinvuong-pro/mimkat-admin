@@ -1,5 +1,5 @@
-import { Metadata } from 'next';
 import { ReactNode } from 'react';
+import type { Metadata, Viewport } from 'next';
 
 import './globals.css';
 import { fontVars } from '@/lib/fonts/registry';
@@ -11,13 +11,23 @@ import { PREFERENCE_DEFAULTS } from '@/lib/preferences/preferences-config';
 import { ThemeBootScript } from '@/components/preferences/theme-boot-script';
 import { PreferencesStoreProvider } from '@/stores/preferences/preferences-provider';
 
+export const viewport: Viewport = {
+  initialScale: 1,
+  viewportFit: 'cover',
+  width: 'device-width',
+  themeColor: [
+    { color: '#ffffff', media: '(prefers-color-scheme: light)' },
+    { color: '#18181b', media: '(prefers-color-scheme: dark)' },
+  ],
+};
+
 export const metadata: Metadata = {
   title: 'Mimkat Admin',
   manifest: '/manifest.webmanifest',
   icons: { icon: '/images/logo.png', apple: '/images/icon-192.png' },
   appleWebApp: { capable: true, title: 'Mimkat Admin', statusBarStyle: 'default' },
   description:
-    'Mimkat Admin is a modern, open-source dashboard starter template built with Next.js 16, Tailwind CSS v4, and shadcn/ui.',
+    'Mimkat Admin — Enterprise workspace for realtime messaging, notifications, session security, and role-based access control.',
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
