@@ -56,7 +56,8 @@ export function LayoutControls() {
   const setSidebarVariant = usePreferencesStore((s) => s.setSidebarVariant);
   const setSidebarCollapsible = usePreferencesStore((s) => s.setSidebarCollapsible);
 
-  const onThemePresetChange = async (preset: ThemePreset) => {
+  const onThemePresetChange = async (preset: '' | ThemePreset) => {
+    if (!preset) return;
     applyThemePreset(preset);
     setThemePreset(preset);
     persistPreference('theme_preset', preset);

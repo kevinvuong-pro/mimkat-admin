@@ -33,14 +33,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
             <PushTokenSync />
             <SidebarProvider defaultOpen={defaultOpen}>
               <AppSidebar />
-              <SidebarInset
-                className={cn(
-                  '[html[data-content-layout=centered]_&]:mx-auto! [html[data-content-layout=centered]_&]:max-w-screen-2xl!',
-                  // Adds right margin for inset sidebar in centered layout up to 113rem.
-                  // On wider screens with collapsed sidebar, removes margin and sets margin auto for alignment.
-                  'max-[113rem]:peer-data-[variant=inset]:mr-2! min-[101rem]:peer-data-[variant=inset]:peer-data-[state=collapsed]:mr-auto!',
-                )}
-              >
+              <SidebarInset>
                 <header
                   className={cn(
                     'flex h-12 shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12',
@@ -71,9 +64,9 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
                   </div>
                 </header>
                 <NetworkStatusBanner />
-                <main className="min-w-0 flex-1 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:p-4 sm:pb-[calc(1rem+env(safe-area-inset-bottom))] md:p-6">
+                <div className="min-w-0 flex-1 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:p-4 sm:pb-[calc(1rem+env(safe-area-inset-bottom))] md:p-6 [html[data-content-layout=centered]_&]:mx-auto [html[data-content-layout=centered]_&]:w-full [html[data-content-layout=centered]_&]:max-w-6xl">
                   {children}
-                </main>
+                </div>
               </SidebarInset>
             </SidebarProvider>
           </ChatCallProvider>

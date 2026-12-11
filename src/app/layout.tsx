@@ -45,6 +45,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
     <html
       lang="en"
       data-font={font}
+      className={fontVars}
       suppressHydrationWarning
       data-theme-mode={theme_mode}
       data-navbar-style={navbar_style}
@@ -57,13 +58,15 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
         {/* Applies theme and layout preferences on load to avoid flicker and unnecessary server rerenders. */}
         <ThemeBootScript />
       </head>
-      <body className={`${fontVars} min-h-screen antialiased`}>
+      <body className="min-h-screen antialiased">
         <PreferencesStoreProvider
           font={font}
           themeMode={theme_mode}
           navbarStyle={navbar_style}
           themePreset={theme_preset}
           contentLayout={content_layout}
+          sidebarVariant={sidebar_variant}
+          sidebarCollapsible={sidebar_collapsible}
         >
           <QueryProvider>
             <I18nProvider>{children}</I18nProvider>

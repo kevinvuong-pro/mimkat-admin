@@ -1,3 +1,11 @@
+import {
+  NAVBAR_STYLE_VALUES,
+  CONTENT_LAYOUT_VALUES,
+  SIDEBAR_VARIANT_VALUES,
+  SIDEBAR_COLLAPSIBLE_VALUES,
+} from '@/lib/preferences/layout';
+import { fontOptions } from '@/lib/fonts/font-options';
+import { THEME_MODE_VALUES, THEME_PRESET_VALUES } from '@/lib/preferences/theme';
 import { PREFERENCE_DEFAULTS, PREFERENCE_PERSISTENCE } from '@/lib/preferences/preferences-config';
 
 export function ThemeBootScript() {
@@ -21,18 +29,30 @@ export function ThemeBootScript() {
     sidebar_collapsible: PREFERENCE_DEFAULTS.sidebar_collapsible,
   });
 
+  const allowed = JSON.stringify({
+    theme_mode: THEME_MODE_VALUES,
+    navbar_style: NAVBAR_STYLE_VALUES,
+    theme_preset: THEME_PRESET_VALUES,
+    content_layout: CONTENT_LAYOUT_VALUES,
+    font: fontOptions.map(({ key }) => key),
+    sidebar_variant: SIDEBAR_VARIANT_VALUES,
+    sidebar_collapsible: SIDEBAR_COLLAPSIBLE_VALUES,
+  });
+
   const code = `
     (function () {
       try {
         var root = document.documentElement;
         var PERSISTENCE = ${persistence};
         var DEFAULTS = ${defaults};
+        var ALLOWED = ${allowed};
 
         function readCookie(name) {
+          var prefix = name + "=";
           var match = document.cookie.split("; ").find(function(c) {
-            return c.startsWith(name + "=");
+            return c.startsWith(prefix);
           });
-          return match ? decodeURIComponent(match.split("=")[1]) : null;
+          return match ? decodeURIComponent(match.slice(prefix.length)) : null;
         }
 
         function readLocal(name) {
@@ -59,29 +79,26 @@ export function ThemeBootScript() {
             return fallback;
           }
 
+          var validValues = ALLOWED[key];
+          if (validValues && validValues.indexOf(value) === -1) {
+            return fallback;
+          }
+
           return value;
         }
 
-        var rawMode = readPreference("theme_mode", DEFAULTS.theme_mode);
-        var rawPreset = readPreference("theme_preset", DEFAULTS.theme_preset);
-        var rawFont = readPreference("font", DEFAULTS.font);
-        var rawContentLayout = readPreference("content_layout", DEFAULTS.content_layout);
-        var rawNavbarStyle = readPreference("navbar_style", DEFAULTS.navbar_style);
-        var rawSidebarVariant = readPreference("sidebar_variant", DEFAULTS.sidebar_variant);
-        var rawSidebarCollapsible = readPreference("sidebar_collapsible", DEFAULTS.sidebar_collapsible);
+        var mode = readPreference("theme_mode", DEFAULTS.theme_mode);
+        var preset = readPreference("theme_preset", DEFAULTS.theme_preset);
+        var font = readPreference("font", DEFAULTS.font);
+        var contentLayout = readPreference("content_layout", DEFAULTS.content_layout);
+        var navbarStyle = readPreference("navbar_style", DEFAULTS.navbar_style);
+        var sidebarVariant = readPreference("sidebar_variant", DEFAULTS.sidebar_variant);
+        var sidebarCollapsible = readPreference("sidebar_collapsible", DEFAULTS.sidebar_collapsible);
 
-        var isValidMode = rawMode === "dark" || rawMode === "light" || rawMode === "system";
-        var mode = isValidMode ? rawMode : DEFAULTS.theme_mode;
         var resolvedMode =
           mode === "system" && window.matchMedia
             ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
             : mode;
-        var preset = rawPreset || DEFAULTS.theme_preset;
-        var font = rawFont || DEFAULTS.font;
-        var contentLayout = rawContentLayout || DEFAULTS.content_layout;
-        var navbarStyle = rawNavbarStyle || DEFAULTS.navbar_style;
-        var sidebarVariant = rawSidebarVariant || DEFAULTS.sidebar_variant;
-        var sidebarCollapsible = rawSidebarCollapsible || DEFAULTS.sidebar_collapsible;
 
         root.classList.toggle("dark", resolvedMode === "dark");
         root.setAttribute("data-theme-mode", mode);

@@ -52,6 +52,8 @@ export const PreferencesStoreProvider = ({
   navbarStyle,
   themePreset,
   contentLayout,
+  sidebarVariant,
+  sidebarCollapsible,
 }: {
   children: React.ReactNode;
   font: PreferencesState['font'];
@@ -59,6 +61,8 @@ export const PreferencesStoreProvider = ({
   navbarStyle: PreferencesState['navbarStyle'];
   themePreset: PreferencesState['themePreset'];
   contentLayout: PreferencesState['contentLayout'];
+  sidebarVariant?: PreferencesState['sidebarVariant'];
+  sidebarCollapsible?: PreferencesState['sidebarCollapsible'];
 }) => {
   const [store] = useState<StoreApi<PreferencesState>>(() =>
     createPreferencesStore({
@@ -67,6 +71,8 @@ export const PreferencesStoreProvider = ({
       navbarStyle,
       themePreset,
       contentLayout,
+      sidebarVariant,
+      sidebarCollapsible,
     }),
   );
 

@@ -1,7 +1,6 @@
 'use client';
 
 import axios from 'axios';
-import Image from 'next/image';
 import { Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { StoreApi, useStore } from 'zustand';
@@ -65,17 +64,8 @@ export const CurrentUserStoreProvider = ({ children }: { children: React.ReactNo
 
   if (isLoading || shouldLogout) {
     return (
-      <div className="bg-background flex min-h-dvh flex-col items-center justify-center gap-4 p-4">
-        <div className="bg-primary/10 ring-primary/15 flex size-12 items-center justify-center rounded-xl ring-1">
-          <Image
-            width={28}
-            height={28}
-            alt="Mimkat"
-            src="/images/logo.png"
-            className="size-7 object-contain"
-          />
-        </div>
-        <Loader2 className="text-muted-foreground size-5 animate-spin" />
+      <div className="bg-background flex min-h-dvh items-center justify-center p-4">
+        <Loader2 className="text-muted-foreground size-6 animate-spin" />
       </div>
     );
   }
