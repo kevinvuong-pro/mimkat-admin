@@ -32,18 +32,18 @@ import { formatDate } from '@/lib/formatting/formatters';
 import { SessionLocationMap } from '@/components/session-location/session-location-map';
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header';
 
-const getDeviceIcon = (deviceType: string) => {
+export const getDeviceIcon = (deviceType: string) => {
   switch (deviceType.toLowerCase()) {
     case 'mobile':
-      return <Smartphone className="size-4" />;
+      return <Smartphone className="size-4 shrink-0" />;
     case 'tablet':
-      return <Tablet className="size-4" />;
+      return <Tablet className="size-4 shrink-0" />;
     default:
-      return <Monitor className="size-4" />;
+      return <Monitor className="size-4 shrink-0" />;
   }
 };
 
-function SessionActions({ session }: { session: Session }) {
+export function SessionActions({ session }: { session: Session }) {
   const { t } = useI18n();
 
   const queryClient = useQueryClient();

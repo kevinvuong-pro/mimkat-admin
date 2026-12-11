@@ -47,7 +47,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
                     '[html[data-navbar-style=sticky]_&]:bg-background/50 [html[data-navbar-style=sticky]_&]:sticky [html[data-navbar-style=sticky]_&]:top-0 [html[data-navbar-style=sticky]_&]:z-50 [html[data-navbar-style=sticky]_&]:overflow-hidden [html[data-navbar-style=sticky]_&]:rounded-t-[inherit] [html[data-navbar-style=sticky]_&]:backdrop-blur-md',
                   )}
                 >
-                  <div className="relative flex w-full items-center justify-between px-4 lg:px-6">
+                  <div className="relative flex w-full items-center justify-between px-3 sm:px-4 lg:px-6">
                     <div className="flex items-center gap-1 lg:gap-2">
                       <SidebarTrigger className="-ml-1" />
                     </div>
@@ -69,7 +69,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
                     </div>
                   </div>
                 </header>
-                <div className="h-full min-w-0 p-4 md:p-6">{children}</div>
+                <div className="min-w-0 flex-1 p-3 sm:p-4 md:p-6">{children}</div>
               </SidebarInset>
             </SidebarProvider>
           </ChatCallProvider>

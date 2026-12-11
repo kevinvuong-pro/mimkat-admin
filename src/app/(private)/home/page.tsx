@@ -62,9 +62,9 @@ export default function HomePage() {
   ];
 
   return (
-    <div className="@container/main flex flex-col gap-6">
+    <div className="@container/main flex min-w-0 flex-col gap-6">
       <div className="flex flex-col">
-        <h1 className="text-2xl font-semibold tracking-tight">
+        <h1 className="text-xl font-semibold tracking-tight break-words sm:text-2xl">
           {t.home.welcomeBack}, {displayName}
         </h1>
         <p className="text-muted-foreground mt-1 text-sm">{t.home.dashboardSubtitle}</p>
@@ -99,11 +99,11 @@ export default function HomePage() {
                   {action.badge !== undefined && (
                     <Badge
                       variant="destructive"
-                      className="h-5 min-w-5 px-1.5 text-[11px] tabular-nums"
+                      className="h-5 min-w-5 shrink-0 px-1.5 text-[11px] tabular-nums"
                     >
                       {action.badge > 99 ? '99+' : action.badge}
                     </Badge>
-                  )}{' '}
+                  )}
                 </Link>
               );
             })}

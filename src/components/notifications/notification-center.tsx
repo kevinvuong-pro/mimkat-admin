@@ -242,17 +242,19 @@ export function NotificationCenter() {
   );
 
   return (
-    <main className="@container/main flex w-full flex-col gap-6">
-      <header className="flex items-center justify-between gap-4">
+    <div className="@container/main flex w-full min-w-0 flex-col gap-6">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">{t.notifications.title}</h1>
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+            {t.notifications.title}
+          </h1>
           <p className="text-muted-foreground text-sm">{t.notifications.description}</p>
         </div>
 
         {canManageDevices && (
           <Button
             type="button"
-            className="ml-auto shrink-0"
+            className="w-full shrink-0 sm:ml-auto sm:w-auto"
             variant={pushEnabled ? 'outline' : 'default'}
             onClick={() => void (pushEnabled ? disablePush() : enablePush())}
             disabled={isPushUpdating || !configured || permission === 'denied'}
@@ -349,10 +351,11 @@ export function NotificationCenter() {
                               {recipientItems.map((user) => (
                                 <label
                                   key={user.id}
-                                  className="hover:bg-muted flex items-center gap-2 rounded p-2 text-sm"
+                                  className="hover:bg-muted flex cursor-pointer items-center gap-2.5 rounded p-2 text-sm"
                                 >
                                   <input
                                     type="checkbox"
+                                    className="accent-primary shrink-0"
                                     onChange={() => toggleRecipient(user.id)}
                                     checked={selectedUserIds.includes(user.id)}
                                   />
@@ -367,10 +370,14 @@ export function NotificationCenter() {
                                         user.email)[0]?.toUpperCase() || '?'}
                                     </AvatarFallback>
                                   </Avatar>
-                                  <span>{user.fullName || user.username || user.email}</span>
-                                  <span className="text-muted-foreground ml-auto">
-                                    {user.email}
-                                  </span>
+                                  <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:justify-between sm:gap-2">
+                                    <span className="truncate font-medium">
+                                      {user.fullName || user.username || user.email}
+                                    </span>
+                                    <span className="text-muted-foreground truncate text-xs sm:text-sm">
+                                      {user.email}
+                                    </span>
+                                  </div>
                                 </label>
                               ))}
                             </div>
@@ -387,8 +394,8 @@ export function NotificationCenter() {
                     </>
                   )}
                 </div>
-                <div className="grid gap-4 sm:grid-cols-3">
-                  <label className="space-y-2 text-sm font-medium">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <label className="flex flex-col gap-1.5 text-sm font-medium">
                     {t.notifications.fieldTitle}
                     <Input
                       required
@@ -397,7 +404,7 @@ export function NotificationCenter() {
                       onChange={(event) => setTitle(event.target.value)}
                     />
                   </label>
-                  <label className="space-y-2 text-sm font-medium">
+                  <label className="flex flex-col gap-1.5 text-sm font-medium">
                     {t.notifications.fieldType}
                     <Input
                       required
@@ -407,7 +414,7 @@ export function NotificationCenter() {
                       onChange={(event) => setType(event.target.value)}
                     />
                   </label>
-                  <label className="space-y-2 text-sm font-medium">
+                  <label className="flex flex-col gap-1.5 text-sm font-medium sm:col-span-2 lg:col-span-1">
                     {t.notifications.fieldUrl}
                     <Input
                       value={url}
@@ -418,7 +425,7 @@ export function NotificationCenter() {
                     />
                   </label>
                 </div>
-                <label className="block space-y-2 text-sm font-medium">
+                <label className="flex flex-col gap-1.5 text-sm font-medium">
                   {t.notifications.fieldMessage}
                   <textarea
                     required
@@ -455,7 +462,7 @@ export function NotificationCenter() {
       )}
 
       {canReadNotifications && (
-        <Card className="max-h-[720px]">
+        <Card className="max-h-[min(720px,calc(100dvh-14rem))]">
           <CardHeader>
             <CardTitle>{t.notifications.inboxTitle}</CardTitle>
             <CardDescription>{t.notifications.inboxDescription}</CardDescription>
@@ -502,7 +509,7 @@ export function NotificationCenter() {
                 }}
               >
                 <div className="flex items-start justify-between gap-4">
-                  <span className="font-medium">{notification.title}</span>
+                  <span className="min-w-0 font-medium break-words">{notification.title}</span>
                   {!notification.readAt && (
                     <span
                       aria-label={t.notifications.unread}
@@ -511,7 +518,9 @@ export function NotificationCenter() {
                   )}
                 </div>
                 {notification.body && (
-                  <p className="text-muted-foreground mt-1 text-sm">{notification.body}</p>
+                  <p className="text-muted-foreground mt-1 text-sm break-words">
+                    {notification.body}
+                  </p>
                 )}
                 <time className="text-muted-foreground mt-2 block text-xs">
                   {new Date(notification.createdAt).toLocaleString(locale)}
@@ -535,6 +544,6 @@ export function NotificationCenter() {
           </CardContent>
         </Card>
       )}
-    </main>
+    </div>
   );
 }

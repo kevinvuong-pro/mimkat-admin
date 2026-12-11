@@ -29,8 +29,8 @@ export function DataTablePagination<TData>({ table }: DataTablePaginationProps<T
           .replace('{selected}', String(selectedCount))
           .replace('{total}', String(totalCount))}
       </div>
-      <div className="flex w-full min-w-0 items-center justify-between gap-4 lg:w-fit">
-        <div className="hidden items-center gap-2 lg:flex">
+      <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-3 sm:gap-4 lg:w-fit">
+        <div className="hidden items-center gap-2 sm:flex">
           <Label htmlFor="rows-per-page" className="text-sm font-medium">
             {t.table.rowsPerPage}
           </Label>
@@ -52,10 +52,10 @@ export function DataTablePagination<TData>({ table }: DataTablePaginationProps<T
             </SelectContent>
           </Select>
         </div>
-        <div className="flex w-fit shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap">
+        <div className="flex w-fit shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap tabular-nums">
           {t.table.pageOf
             .replace('{page}', String(table.getState().pagination.pageIndex + 1))
-            .replace('{total}', String(table.getPageCount()))}
+            .replace('{total}', String(Math.max(1, table.getPageCount())))}
         </div>
         <div className="ml-auto flex items-center gap-2 lg:ml-0">
           <Button

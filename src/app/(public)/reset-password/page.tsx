@@ -90,9 +90,9 @@ function ResetPasswordContent() {
   };
 
   return (
-    <div className="bg-background flex min-h-dvh w-full items-center justify-center p-6">
+    <div className="bg-background flex min-h-dvh w-full items-center justify-center p-4 sm:p-6">
       <div className="mx-auto w-full max-w-md">
-        <div className="border-border bg-card text-card-foreground space-y-6 rounded-lg border p-8 shadow-sm">
+        <div className="border-border bg-card text-card-foreground space-y-6 rounded-lg border p-6 shadow-sm sm:p-8">
           <div className="space-y-2 text-center">
             <h1 className="text-2xl font-bold tracking-tight">{t.resetPassword.title}</h1>
             <p className="text-muted-foreground text-sm">{t.resetPassword.description}</p>
@@ -110,11 +110,13 @@ function ResetPasswordContent() {
                       <div className="relative">
                         <Input
                           {...field}
+                          className="pr-10"
                           placeholder={t.resetPassword.password}
                           type={showPassword.new ? 'text' : 'password'}
                         />
                         <button
                           type="button"
+                          aria-label={t.home.togglePasswordVisibility}
                           className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2 transition-colors"
                           onClick={() =>
                             setShowPassword((prev) => ({
@@ -147,11 +149,13 @@ function ResetPasswordContent() {
                       <div className="relative">
                         <Input
                           {...field}
+                          className="pr-10"
                           placeholder={t.resetPassword.confirmPassword}
                           type={showPassword.confirm ? 'text' : 'password'}
                         />
                         <button
                           type="button"
+                          aria-label={t.home.togglePasswordVisibility}
                           className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2 transition-colors"
                           onClick={() =>
                             setShowPassword((prev) => ({

@@ -53,7 +53,7 @@ function VerifyEmailContent() {
   return (
     <div className="bg-background flex min-h-dvh items-center justify-center p-4">
       <div className="w-full max-w-md">
-        <div className="border-border bg-card text-card-foreground space-y-6 rounded-xl border p-8 shadow-sm">
+        <div className="border-border bg-card text-card-foreground space-y-6 rounded-xl border p-6 shadow-sm sm:p-8">
           {isLoading ? (
             <div className="space-y-4 text-center">
               <div className="flex justify-center">

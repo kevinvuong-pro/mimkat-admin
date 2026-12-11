@@ -645,7 +645,7 @@ function RoleEditor({
                     </div>
 
                     <CollapsibleContent>
-                      <div className="grid gap-1.5 border-t p-2 sm:grid-cols-2">
+                      <div className="grid gap-1.5 border-t p-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                         {resourcePermissions.map((permission) => {
                           const isReserved =
                             permission.resource === '*' && permission.action === '*';
@@ -738,7 +738,7 @@ function RoleEditor({
               </Badge>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-2">
             {role && canDelete && (
               <Button
                 size="sm"

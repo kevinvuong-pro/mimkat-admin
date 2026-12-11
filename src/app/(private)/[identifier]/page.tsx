@@ -42,9 +42,9 @@ import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/com
 
 function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-1 border-b py-3 last:border-0 sm:flex-row sm:items-center sm:justify-between">
-      <span className="text-muted-foreground text-sm">{label}</span>
-      <span className="text-sm font-medium">{value}</span>
+    <div className="flex flex-col gap-1 border-b py-3 last:border-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <span className="text-muted-foreground shrink-0 text-sm">{label}</span>
+      <span className="min-w-0 text-sm font-medium break-words sm:text-right">{value}</span>
     </div>
   );
 }
@@ -190,9 +190,9 @@ export default function ProfilePage() {
 
   if (!showOwnProfile && isLoading) {
     return (
-      <main className="@container/main flex w-full max-w-full min-w-0 flex-col gap-6">
+      <div className="@container/main flex w-full max-w-full min-w-0 flex-col gap-6">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t.profile.title}</h1>
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{t.profile.title}</h1>
           <p className="text-muted-foreground text-sm">{t.profile.description}</p>
         </div>
         <div className="grid gap-6 lg:grid-cols-2">
@@ -214,15 +214,15 @@ export default function ProfilePage() {
             </CardContent>
           </Card>
         </div>
-      </main>
+      </div>
     );
   }
 
   if ((!showOwnProfile && error) || !displayUser) {
     return (
-      <main className="@container/main flex w-full max-w-full min-w-0 flex-col gap-6">
+      <div className="@container/main flex w-full max-w-full min-w-0 flex-col gap-6">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t.profile.title}</h1>
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{t.profile.title}</h1>
           <p className="text-muted-foreground text-sm">{t.profile.description}</p>
         </div>
         <Card>
@@ -237,14 +237,14 @@ export default function ProfilePage() {
             </CardTitle>
           </CardContent>
         </Card>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="@container/main flex w-full max-w-full min-w-0 flex-col gap-6">
+    <div className="@container/main flex w-full max-w-full min-w-0 flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t.profile.title}</h1>
+        <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{t.profile.title}</h1>
         <p className="text-muted-foreground text-sm">{t.profile.description}</p>
       </div>
 
@@ -278,9 +278,9 @@ export default function ProfilePage() {
             </div>
           </CardHeader>
           <CardContent>
-            <div className="mb-6 flex items-center justify-between gap-4 rounded-lg border p-4">
-              <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
-                <Avatar className="size-20 shrink-0 rounded-xl">
+            <div className="mb-6 flex flex-col gap-4 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
+                <Avatar className="size-16 shrink-0 rounded-xl sm:size-20">
                   <AvatarImage
                     alt={displayUser.fullName || t.profile.photo}
                     src={displayUser.avatar || DEFAULT_AVATAR_URL}
@@ -310,7 +310,7 @@ export default function ProfilePage() {
                   <Button
                     type="button"
                     variant="outline"
-                    className="shrink-0"
+                    className="w-full shrink-0 sm:w-auto"
                     disabled={isUploadingAvatar}
                     onClick={() => avatarInputRef.current?.click()}
                   >
@@ -391,7 +391,7 @@ export default function ProfilePage() {
                     : t.profile.setPasswordDescription}
                 </CardDescription>
               </CardHeader>
-              <CardContent className="flex justify-center">
+              <CardContent className="flex sm:justify-start">
                 <Dialog
                   open={isPasswordDialogOpen}
                   onOpenChange={(open) => {
@@ -406,7 +406,7 @@ export default function ProfilePage() {
                   }}
                 >
                   <DialogTrigger asChild>
-                    <Button type="button" variant="outline">
+                    <Button type="button" variant="outline" className="w-full sm:w-auto">
                       <KeyRound />
                       {currentUser.hasPassword ? t.profile.changePassword : t.profile.setPassword}
                     </Button>
@@ -528,6 +528,6 @@ export default function ProfilePage() {
           }}
         />
       )}
-    </main>
+    </div>
   );
 }

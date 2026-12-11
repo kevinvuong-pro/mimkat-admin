@@ -49,9 +49,9 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="bg-background flex min-h-dvh w-full items-center justify-center p-6">
+    <div className="bg-background flex min-h-dvh w-full items-center justify-center p-4 sm:p-6">
       <div className="mx-auto w-full max-w-md">
-        <div className="border-border bg-card text-card-foreground space-y-6 rounded-lg border p-8 shadow-sm">
+        <div className="border-border bg-card text-card-foreground space-y-6 rounded-lg border p-6 shadow-sm sm:p-8">
           <div className="space-y-2 text-center">
             <h1 className="text-2xl font-bold tracking-tight">{t.forgotPassword.title}</h1>
             <p className="text-muted-foreground text-sm">{t.forgotPassword.description}</p>

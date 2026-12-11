@@ -212,6 +212,7 @@ export function NavMain({ items }: NavMainProps) {
                           tooltip={item.title}
                           aria-disabled={item.comingSoon}
                           isActive={isItemActive(item.url)}
+                          className="relative"
                         >
                           <Link
                             href={item.url}
@@ -220,6 +221,12 @@ export function NavMain({ items }: NavMainProps) {
                           >
                             {item.icon && <item.icon />}
                             <span>{item.title}</span>
+                            {item.badge && (
+                              <span
+                                aria-hidden="true"
+                                className="bg-destructive absolute top-1.5 right-1.5 size-2 rounded-full"
+                              />
+                            )}
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>

@@ -423,18 +423,26 @@ function SectionTab({
   return (
     <TabsTrigger
       value={tabValue}
-      className="bg-card hover:bg-accent/50 data-[state=active]:border-primary data-[state=active]:bg-primary/5 h-auto w-full justify-center rounded-lg border px-2.5 py-2.5 text-left shadow-none transition-colors data-[state=active]:shadow-xs sm:justify-start sm:px-3.5 sm:py-3"
+      className="bg-card hover:bg-accent/50 data-[state=active]:border-primary data-[state=active]:bg-primary/5 h-auto w-full min-w-0 justify-center overflow-hidden rounded-lg border px-2 py-2.5 text-left shadow-none transition-colors data-[state=active]:shadow-xs sm:justify-start sm:px-3.5 sm:py-3"
     >
-      <div className="flex w-full flex-col items-center gap-1 sm:flex-row sm:items-center sm:gap-3">
+      <div className="flex w-full min-w-0 flex-col items-center gap-1 sm:flex-row sm:items-center sm:gap-3">
         <div className="bg-muted text-muted-foreground hidden shrink-0 rounded-lg p-2 sm:flex">
           {icon}
         </div>
         <div className="flex min-w-0 flex-1 flex-col items-center sm:items-start">
-          <div className="flex items-center gap-1.5">
-            <span className="text-muted-foreground sm:hidden">{icon}</span>
+          <div className="flex max-w-full items-center gap-1.5">
+            <span className="text-muted-foreground shrink-0 sm:hidden">{icon}</span>
             <span className="truncate text-xs font-medium sm:text-sm">{label}</span>
+            {value !== null && (
+              <Badge
+                variant="secondary"
+                className="hidden h-5 min-w-5 shrink-0 px-1.5 text-[11px] tabular-nums sm:inline-flex"
+              >
+                {value}
+              </Badge>
+            )}
           </div>
-          <span className="text-muted-foreground mt-0.5 hidden truncate text-xs lg:block">
+          <span className="text-muted-foreground mt-0.5 hidden max-w-full truncate text-xs lg:block">
             {detail}
           </span>
         </div>

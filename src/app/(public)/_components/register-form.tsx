@@ -134,6 +134,7 @@ export function RegisterForm() {
                 <div className="relative">
                   <Input
                     id="password"
+                    className="pr-10"
                     autoComplete="new-password"
                     placeholder={t.register.password}
                     type={showPassword ? 'text' : 'password'}
@@ -141,6 +142,7 @@ export function RegisterForm() {
                   />
                   <button
                     type="button"
+                    aria-label={t.home.togglePasswordVisibility}
                     onClick={() => setShowPassword((prev) => !prev)}
                     className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2 transition-colors"
                   >
@@ -162,6 +164,7 @@ export function RegisterForm() {
                 <div className="relative">
                   <Input
                     id="confirmPassword"
+                    className="pr-10"
                     autoComplete="new-password"
                     placeholder={t.register.confirmPassword}
                     type={showPassword ? 'text' : 'password'}
@@ -169,6 +172,7 @@ export function RegisterForm() {
                   />
                   <button
                     type="button"
+                    aria-label={t.home.togglePasswordVisibility}
                     onClick={() => setShowPassword((prev) => !prev)}
                     className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2 transition-colors"
                   >

@@ -57,7 +57,7 @@ export function SessionLocationMap({ session }: { session: Session }) {
         type="button"
         variant="link"
         onClick={() => setIsOpen(true)}
-        className="h-auto p-0 text-left"
+        className="h-auto p-0 text-left break-words whitespace-normal"
       >
         {location}
       </Button>

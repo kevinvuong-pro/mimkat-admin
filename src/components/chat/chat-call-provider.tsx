@@ -819,7 +819,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
                 </p>
               )}
               {showCallVideos && (
-                <DialogFooter className="flex-wrap gap-2">
+                <DialogFooter className="flex-row flex-wrap justify-center gap-2 sm:justify-end">
                   {showAudioControls && (
                     <>
                       <Button

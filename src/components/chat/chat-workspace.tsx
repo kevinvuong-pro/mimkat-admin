@@ -979,36 +979,43 @@ export function ChatWorkspace({
   );
 
   return (
-    <main className="flex min-h-[calc(100dvh-8rem)] flex-col gap-4">
-      <header className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{text.title}</h1>
+    <div className="flex min-w-0 flex-col gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{text.title}</h1>
           <p className="text-muted-foreground mt-1 text-sm">{text.description}</p>
         </div>
         {connected ? null : (
           <span role="status" className="text-muted-foreground flex items-center gap-2 text-sm">
-            <span className="size-2 rounded-full bg-amber-500" />
+            <span className="size-2 shrink-0 rounded-full bg-amber-500" />
             {connectionFailed ? text.connectionFailed : text.reconnecting}
           </span>
         )}
       </header>
 
       {notice && (
-        <div className="bg-destructive/10 text-destructive flex items-center justify-between rounded-md px-3 py-2 text-sm">
-          {notice}
-          <button type="button" aria-label={text.dismiss} onClick={() => setNotice('')}>
+        <div className="bg-destructive/10 text-destructive flex items-center justify-between gap-2 rounded-md px-3 py-2 text-sm">
+          <span className="min-w-0 break-words">{notice}</span>
+          <button
+            type="button"
+            className="shrink-0"
+            aria-label={text.dismiss}
+            onClick={() => setNotice('')}
+          >
             <X className="size-4" />
           </button>
         </div>
       )}
 
       <section
-        className={`flex flex-col overflow-hidden rounded-xl border md:grid md:h-[calc(100dvh-12rem)] md:max-h-none md:min-h-[34rem] md:grid-cols-[19rem_minmax(0,1fr)] ${
-          activeConversation ? 'h-[calc(100dvh-12rem)] min-h-[34rem]' : 'max-h-[calc(100dvh-12rem)]'
+        className={`flex flex-col overflow-hidden rounded-xl border lg:grid lg:h-[calc(100dvh-12rem)] lg:max-h-none lg:min-h-[30rem] lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[19rem_minmax(0,1fr)] ${
+          activeConversation
+            ? 'h-[calc(100dvh-10.5rem)] min-h-[22rem] sm:h-[calc(100dvh-11.5rem)]'
+            : 'max-h-[calc(100dvh-10.5rem)] sm:max-h-[calc(100dvh-11.5rem)]'
         }`}
       >
         <aside
-          className={`min-h-0 flex-1 flex-col md:flex md:h-full md:border-r ${
+          className={`min-h-0 flex-1 flex-col lg:flex lg:h-full lg:border-r ${
             activeConversation ? 'hidden' : 'flex'
           }`}
         >
@@ -1059,7 +1066,7 @@ export function ChatWorkspace({
                     selectConversation(conversation);
                     setNotice('');
                   }}
-                  className={`hover:bg-muted/70 flex w-full flex-row items-center justify-start border-b px-3 py-3 text-left last:border-b-0 md:last:border-b ${
+                  className={`hover:bg-muted/70 flex w-full flex-row items-center justify-start border-b px-3 py-3 text-left last:border-b-0 lg:last:border-b ${
                     activeConversation?.id === conversation.id ? 'bg-muted' : ''
                   }`}
                 >
@@ -1117,7 +1124,7 @@ export function ChatWorkspace({
         </aside>
 
         <div
-          className={`min-h-0 min-w-0 flex-1 flex-col md:flex md:h-full ${
+          className={`min-h-0 min-w-0 flex-1 flex-col lg:flex lg:h-full ${
             activeConversation ? 'flex' : 'hidden'
           }`}
         >
@@ -1129,7 +1136,7 @@ export function ChatWorkspace({
                     type="button"
                     size="icon-sm"
                     variant="ghost"
-                    className="shrink-0 md:hidden"
+                    className="shrink-0 lg:hidden"
                     title={text.backToConversations}
                     aria-label={text.backToConversations}
                     onClick={() => setSelectedConversation(null)}
@@ -1175,10 +1182,10 @@ export function ChatWorkspace({
                         }
                       }}
                     >
-                      <summary className="hover:bg-muted cursor-pointer list-none rounded-md border p-2 text-sm">
+                      <summary className="hover:bg-muted inline-flex h-8 cursor-pointer list-none items-center rounded-md border px-2.5 text-xs font-medium sm:text-sm">
                         {text.manageGroup}
                       </summary>
-                      <div className="bg-background absolute right-0 z-10 mt-2 w-72 rounded-lg border p-3 shadow-lg">
+                      <div className="bg-background absolute right-0 z-10 mt-2 w-[min(18rem,calc(100vw-3rem))] rounded-lg border p-3 shadow-lg">
                         <form className="flex gap-2" onSubmit={submitGroupTitle}>
                           <Input
                             required
@@ -1217,6 +1224,7 @@ export function ChatWorkspace({
                         type="button"
                         variant="outline"
                         disabled={!connected}
+                        aria-label={text.videoCall}
                         onClick={() =>
                           void startCall(
                             activeConversation.id,
@@ -1225,7 +1233,7 @@ export function ChatWorkspace({
                         }
                       >
                         <Video />
-                        {text.videoCall}
+                        <span className="hidden sm:inline">{text.videoCall}</span>
                       </Button>
                     )}
                 </div>
@@ -1255,7 +1263,7 @@ export function ChatWorkspace({
                         </Avatar>
                       )}
                       <div
-                        className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${
+                        className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm sm:max-w-[75%] lg:max-w-[min(75%,42rem)] ${
                           ownMessage ? 'bg-primary text-primary-foreground' : 'bg-muted'
                         }`}
                       >
@@ -1483,6 +1491,6 @@ export function ChatWorkspace({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </main>
+    </div>
   );
 }

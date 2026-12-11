@@ -127,7 +127,10 @@ export function LayoutControls() {
           <Settings />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end">
+      <PopoverContent
+        align="end"
+        className="max-h-[calc(100dvh-4.5rem)] w-72 overflow-y-auto sm:w-80"
+      >
         <div className="flex flex-col gap-5">
           <div className="space-y-1.5">
             <h4 className="text-sm leading-none font-medium">{t.preferences.title}</h4>

@@ -24,15 +24,19 @@ export default function LoginV1() {
               className="mx-auto size-14 rounded-xl bg-white/95 p-2 shadow-sm"
             />
             <div className="space-y-2">
-              <h2 className="text-primary-foreground text-5xl font-light">{t.login.heroTitle}</h2>
-              <p className="text-primary-foreground/80 text-xl">{t.login.heroSubtitle}</p>
+              <h2 className="text-primary-foreground text-3xl font-light xl:text-5xl">
+                {t.login.heroTitle}
+              </h2>
+              <p className="text-primary-foreground/80 text-base xl:text-xl">
+                {t.login.heroSubtitle}
+              </p>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="bg-background flex w-full items-center justify-center p-6 sm:p-8 lg:w-2/3">
-        <div className="w-full max-w-md space-y-8 py-12 lg:py-20">
+      <div className="bg-background flex w-full items-center justify-center p-4 sm:p-8 lg:w-2/3">
+        <div className="w-full max-w-md space-y-6 py-6 sm:space-y-8 sm:py-12 lg:py-16">
           <div className="space-y-2 text-center">
             <Image
               width={44}
