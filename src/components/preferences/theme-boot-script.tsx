@@ -111,6 +111,18 @@ export function ThemeBootScript() {
 
         root.style.colorScheme = resolvedMode === "dark" ? "dark" : "light";
 
+        var isPwa =
+          (window.matchMedia &&
+            (window.matchMedia("(display-mode: standalone)").matches ||
+              window.matchMedia("(display-mode: fullscreen)").matches ||
+              window.matchMedia("(display-mode: minimal-ui)").matches ||
+              window.matchMedia("(display-mode: window-controls-overlay)").matches)) ||
+          Boolean(window.navigator && window.navigator.standalone) ||
+          (document.referrer && document.referrer.indexOf("android-app://") === 0);
+        if (isPwa) {
+          root.setAttribute("data-pwa", "true");
+        }
+
       } catch (e) {
         console.warn("ThemeBootScript error:", e);
       }

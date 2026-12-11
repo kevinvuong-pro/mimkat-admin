@@ -236,6 +236,41 @@ html {
   -webkit-tap-highlight-color: transparent;
 }
 
+body {
+  overscroll-behavior: none;
+}
+
+@media (display-mode: standalone),
+  (display-mode: fullscreen),
+  (display-mode: minimal-ui),
+  (display-mode: window-controls-overlay) {
+  html,
+  body,
+  * {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar,
+  *::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+html[data-pwa='true'],
+html[data-pwa='true'] body,
+html[data-pwa='true'] * {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html[data-pwa='true']::-webkit-scrollbar,
+html[data-pwa='true'] body::-webkit-scrollbar,
+html[data-pwa='true'] *::-webkit-scrollbar {
+  display: none;
+}
+
 .disable-transitions * {
   transition: none !important;
 }
