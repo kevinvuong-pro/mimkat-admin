@@ -66,7 +66,7 @@ describe('api-client helpers', () => {
         undefined,
         undefined,
         status !== undefined
-          ? ({ status, data: {}, headers: {}, statusText: '', config: {} } as never)
+          ? ({ status, data: {}, config: {}, headers: {}, statusText: '' } as never)
           : undefined,
       );
 
