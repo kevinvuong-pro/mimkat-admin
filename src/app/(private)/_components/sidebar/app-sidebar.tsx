@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { useShallow } from 'zustand/react/shallow';
-import { Bell, Monitor, ShieldCheck, MessageCircle, LayoutDashboard } from 'lucide-react';
+import { Bell, ShieldCheck, MessageCircle, LayoutDashboard } from 'lucide-react';
 
 import {
   Sidebar,
@@ -96,11 +96,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           },
         ]
       : []),
-    {
-      icon: Monitor,
-      url: '/sessions',
-      title: t.home.sessions,
-    },
   ];
 
   return (
@@ -123,9 +118,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   <span className="truncate text-sm font-semibold tracking-tight">
                     Mimkat Admin
                   </span>
-                  <span className="text-muted-foreground truncate text-[11px]">
-                    {t.shell.workspace}
-                  </span>
                 </div>
               </Link>
             </SidebarMenuButton>
@@ -140,11 +132,15 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               items: workspaceItems,
               label: t.shell.workspace,
             },
-            {
-              id: 2,
-              items: adminItems,
-              label: t.shell.administration,
-            },
+            ...(adminItems.length > 0
+              ? [
+                  {
+                    id: 2,
+                    items: adminItems,
+                    label: t.shell.administration,
+                  },
+                ]
+              : []),
           ]}
         />
       </SidebarContent>

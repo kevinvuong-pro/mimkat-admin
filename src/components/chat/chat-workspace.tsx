@@ -129,7 +129,6 @@ export function ChatWorkspace({
   const [groupTitleDraft, setGroupTitleDraft] = useState('');
   const [submittedSearch, setSubmittedSearch] = useState('');
   const [manageGroupOpen, setManageGroupOpen] = useState(false);
-  const [conversationFilter, setConversationFilter] = useState('');
   const [visibleMemberCount, setVisibleMemberCount] = useState(PAGE_SIZE);
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const [deleteGroupDialogOpen, setDeleteGroupDialogOpen] = useState(false);
@@ -929,23 +928,6 @@ export function ChatWorkspace({
     </form>
   );
 
-  const filteredConversations = useMemo(() => {
-    const query = conversationFilter.trim().toLowerCase();
-    if (!query) return conversations;
-    return conversations.filter((conversation) => {
-      const label =
-        conversation.type === 'GROUP'
-          ? conversation.title || text.group
-          : (() => {
-              const peer = conversation.members.find(
-                (member) => member.userId !== currentUserId,
-              )?.user;
-              return peer ? displayUser(peer) : text.privateChat;
-            })();
-      return label.toLowerCase().includes(query);
-    });
-  }, [conversationFilter, conversations, currentUserId, text.group, text.privateChat]);
-
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <div className={activeConversation ? 'hidden lg:block' : 'block'}>
@@ -981,8 +963,8 @@ export function ChatWorkspace({
       <section
         className={`bg-card flex flex-col overflow-hidden rounded-xl border shadow-xs lg:grid lg:h-[calc(100dvh-11.5rem)] lg:max-h-none lg:min-h-[32rem] lg:grid-cols-[18.5rem_minmax(0,1fr)] xl:grid-cols-[20.5rem_minmax(0,1fr)] ${
           activeConversation
-            ? 'h-[calc(100dvh-8.5rem-env(safe-area-inset-bottom))] min-h-[24rem] md:h-[calc(100dvh-6rem)]'
-            : 'h-[calc(100dvh-13.5rem-env(safe-area-inset-bottom))] min-h-[22rem] md:h-[calc(100dvh-11rem)]'
+            ? 'h-[calc(100dvh-5rem-env(safe-area-inset-bottom))] min-h-[24rem] md:h-[calc(100dvh-6rem)]'
+            : 'h-[calc(100dvh-10rem-env(safe-area-inset-bottom))] min-h-[22rem] md:h-[calc(100dvh-11rem)]'
         }`}
       >
         <aside
@@ -990,60 +972,30 @@ export function ChatWorkspace({
             activeConversation ? 'hidden' : 'flex'
           }`}
         >
-          <div className="shrink-0 space-y-2.5 border-b p-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-2">
-                <h2 className="truncate text-sm font-semibold">{text.conversations}</h2>
-                {conversations.length > 0 && (
-                  <Badge variant="secondary" className="h-5 px-1.5 text-[11px] tabular-nums">
-                    {conversations.length}
-                  </Badge>
-                )}
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
+          <div className="flex h-15 shrink-0 items-center justify-between gap-2 border-b px-3">
+            <h2 className="min-w-0 truncate text-sm font-semibold">{text.conversations}</h2>
+            <div className="flex shrink-0 items-center gap-1">
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                title={text.findConversations}
+                aria-label={text.findConversations}
+                onClick={() => openDialog('find-conversations')}
+              >
+                <Search className="size-4" />
+              </Button>
+              {canManageGroups && (
                 <Button
                   type="button"
                   size="icon-sm"
                   variant="ghost"
-                  title={text.findConversations}
-                  aria-label={text.findConversations}
-                  onClick={() => openDialog('find-conversations')}
+                  title={text.createGroup}
+                  aria-label={text.createGroup}
+                  onClick={() => openDialog('create-group')}
                 >
-                  <Search className="size-4" />
+                  <Users className="size-4" />
                 </Button>
-                {canManageGroups && (
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="ghost"
-                    title={text.createGroup}
-                    aria-label={text.createGroup}
-                    onClick={() => openDialog('create-group')}
-                  >
-                    <Users className="size-4" />
-                  </Button>
-                )}
-              </div>
-            </div>
-
-            <div className="relative">
-              <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
-              <Input
-                value={conversationFilter}
-                aria-label={t.shell.filterConversations}
-                placeholder={t.shell.filterConversations}
-                className="h-8 pr-7 pl-8 text-xs sm:text-sm"
-                onChange={(event) => setConversationFilter(event.target.value)}
-              />
-              {conversationFilter && (
-                <button
-                  type="button"
-                  aria-label={t.accessControl.clearSearch}
-                  onClick={() => setConversationFilter('')}
-                  className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 rounded-xs p-0.5"
-                >
-                  <X className="size-3.5" />
-                </button>
               )}
             </div>
           </div>
@@ -1066,7 +1018,7 @@ export function ChatWorkspace({
               </div>
             )}
 
-            {filteredConversations.map((conversation) => {
+            {conversations.map((conversation) => {
               const latest = conversation.messages?.[0];
               const peer = conversation.members.find(
                 (member) => member.userId !== currentUserId,
@@ -1148,31 +1100,20 @@ export function ChatWorkspace({
             {fetchingMoreConversations && (
               <LoaderCircle className="text-muted-foreground mx-auto my-2 size-4 animate-spin" />
             )}
-            {!filteredConversations.length && !loadingConversations && (
+            {!conversations.length && !loadingConversations && (
               <EmptyState
+                title={text.noConversations}
                 icon={<MessageCircle className="size-5" />}
-                title={conversationFilter ? text.noConversationsFound : text.noConversations}
                 action={
-                  conversationFilter ? (
-                    <Button
-                      size="sm"
-                      type="button"
-                      variant="outline"
-                      onClick={() => setConversationFilter('')}
-                    >
-                      {t.shell.clearFilters}
-                    </Button>
-                  ) : (
-                    <Button
-                      size="sm"
-                      type="button"
-                      variant="outline"
-                      onClick={() => openDialog('find-conversations')}
-                    >
-                      <Search className="size-3.5" />
-                      {text.findConversations}
-                    </Button>
-                  )
+                  <Button
+                    size="sm"
+                    type="button"
+                    variant="outline"
+                    onClick={() => openDialog('find-conversations')}
+                  >
+                    <Search className="size-3.5" />
+                    {text.findConversations}
+                  </Button>
                 }
               />
             )}
@@ -1244,18 +1185,6 @@ export function ChatWorkspace({
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
-                  {activeConversation.type === 'GROUP' && (
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant="ghost"
-                      title={text.groupMembers}
-                      aria-label={text.groupMembers}
-                      onClick={() => openDialog('members')}
-                    >
-                      <Users className="size-4" />
-                    </Button>
-                  )}
                   {canManageGroups && activeConversation.type === 'GROUP' && (
                     <Popover
                       open={manageGroupOpen}

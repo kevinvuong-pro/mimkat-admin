@@ -3,7 +3,7 @@
 import { useForm } from 'react-hook-form';
 import { useMemo, useState, useEffect } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { X, Plus, Save, Pencil, Search, Trash2, Loader2, KeyRound } from 'lucide-react';
+import { Plus, Save, Pencil, Trash2, Loader2, KeyRound } from 'lucide-react';
 
 import {
   Form,
@@ -77,13 +77,16 @@ export function PermissionsTab({
   const { t } = useI18n();
 
   const [page, setPage] = useState(1);
-  const [search, setSearch] = useState('');
   const [pageSize, setPageSize] = useState(15);
   const [resourceFilter, setResourceFilter] = useState('__all__');
   const [dialogMode, setDialogMode] = useState<
     null | { type: 'create' } | { type: 'edit'; permission: RbacPermission }
   >(null);
 
+  const filteredPermissions = useMemo(() => {
+    if (resourceFilter === '__all__') return catalog;
+    return catalog.filter((permission) => permission.resource === resourceFilter);
+  }, [catalog, resourceFilter]);
   const resourceCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const permission of catalog) {
@@ -91,21 +94,6 @@ export function PermissionsTab({
     }
     return [...counts.entries()].sort(([a], [b]) => a.localeCompare(b));
   }, [catalog]);
-  const filteredPermissions = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return catalog.filter((permission) => {
-      if (resourceFilter !== '__all__' && permission.resource !== resourceFilter) {
-        return false;
-      }
-      if (!query) return true;
-      return (
-        permission.resource.toLowerCase().includes(query) ||
-        permission.action.toLowerCase().includes(query) ||
-        `${permission.resource}/${permission.action}`.toLowerCase().includes(query) ||
-        (permission.description ?? '').toLowerCase().includes(query)
-      );
-    });
-  }, [catalog, resourceFilter, search]);
 
   const totalPages = Math.max(1, Math.ceil(filteredPermissions.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -118,52 +106,14 @@ export function PermissionsTab({
   return (
     <>
       <Card className="gap-0 overflow-hidden py-0">
-        <CardHeader className="flex flex-col gap-3 border-b px-4 py-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <CardTitle className="text-base">{t.accessControl.permissionCatalog}</CardTitle>
-              <CardDescription className="mt-0.5 text-xs sm:text-sm">
-                {t.accessControl.permissionCatalogDescription}
-              </CardDescription>
-            </div>
-            {canManage && (
-              <Button
-                size="sm"
-                className="w-full shrink-0 sm:w-auto"
-                onClick={() => setDialogMode({ type: 'create' })}
-              >
-                <Plus className="size-4" />
-                {t.accessControl.addPermission}
-              </Button>
-            )}
+        <CardHeader className="flex flex-col gap-3 border-b px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <CardTitle className="text-base">{t.accessControl.permissionCatalog}</CardTitle>
+            <CardDescription className="mt-0.5 text-xs sm:text-sm">
+              {t.accessControl.permissionCatalogDescription}
+            </CardDescription>
           </div>
-
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="relative flex-1">
-              <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-              <Input
-                value={search}
-                className="h-9 pr-8 pl-8 text-sm"
-                placeholder={t.accessControl.searchPermissionsPlaceholder}
-                onChange={(event) => {
-                  setSearch(event.target.value);
-                  setPage(1);
-                }}
-              />
-              {search && (
-                <button
-                  type="button"
-                  aria-label={t.accessControl.clearSearch}
-                  onClick={() => {
-                    setSearch('');
-                    setPage(1);
-                  }}
-                  className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 rounded-xs p-0.5"
-                >
-                  <X className="size-3.5" />
-                </button>
-              )}
-            </div>
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
             <Select
               value={resourceFilter}
               onValueChange={(value) => {
@@ -188,6 +138,16 @@ export function PermissionsTab({
                 ))}
               </SelectContent>
             </Select>
+            {canManage && (
+              <Button
+                size="sm"
+                className="h-9 w-full shrink-0 sm:w-auto"
+                onClick={() => setDialogMode({ type: 'create' })}
+              >
+                <Plus className="size-4" />
+                {t.accessControl.addPermission}
+              </Button>
+            )}
           </div>
         </CardHeader>
 
@@ -196,17 +156,16 @@ export function PermissionsTab({
             <div className="text-muted-foreground flex flex-col items-center gap-2.5 px-4 py-12 text-center">
               <KeyRound className="size-8 opacity-40" />
               <p className="text-sm">
-                {search || resourceFilter !== '__all__'
+                {resourceFilter !== '__all__'
                   ? t.accessControl.noMatchingPermissions
                   : t.accessControl.noPermissionsAvailable}
               </p>
-              {(search || resourceFilter !== '__all__') && (
+              {resourceFilter !== '__all__' && (
                 <Button
                   size="sm"
                   type="button"
                   variant="outline"
                   onClick={() => {
-                    setSearch('');
                     setResourceFilter('__all__');
                     setPage(1);
                   }}

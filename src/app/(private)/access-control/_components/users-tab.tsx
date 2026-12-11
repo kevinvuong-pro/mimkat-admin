@@ -29,13 +29,6 @@ import {
   TableHead,
   TableHeader,
 } from '@/components/ui/table';
-import {
-  Select,
-  SelectItem,
-  SelectValue,
-  SelectContent,
-  SelectTrigger,
-} from '@/components/ui/select';
 import { listUsers } from '@/services/rbac';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -47,8 +40,6 @@ import type { RbacRole, RbacUser } from '@/types/rbac';
 import { errorMessage, formatRoleName, getUserInitials } from './shared';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
-
-type StatusFilter = 'all' | 'active' | 'inactive';
 
 interface UsersTabProps {
   isSaving: boolean;
@@ -80,7 +71,6 @@ export function UsersTab({
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [editingUser, setEditingUser] = useState<null | RbacUser>(null);
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -93,21 +83,13 @@ export function UsersTab({
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const isActiveParam =
-    statusFilter === 'active' ? true : statusFilter === 'inactive' ? false : undefined;
-
   const usersQuery = useQuery({
     placeholderData: keepPreviousData,
-    queryKey: [
-      'rbac',
-      'users',
-      { page, pageSize, isActive: isActiveParam, search: debouncedSearch },
-    ],
+    queryKey: ['rbac', 'users', { page, pageSize, search: debouncedSearch }],
     queryFn: () =>
       listUsers({
         page,
         limit: pageSize,
-        isActive: isActiveParam,
         search: debouncedSearch,
       }),
   });
@@ -118,10 +100,10 @@ export function UsersTab({
   const totalPages = meta?.totalPages ?? 1;
 
   useEffect(() => {
-    if (meta?.total !== undefined && !debouncedSearch && statusFilter === 'all') {
+    if (meta?.total !== undefined && !debouncedSearch) {
       onTotalChange?.(meta.total);
     }
-  }, [meta?.total, debouncedSearch, statusFilter, onTotalChange]);
+  }, [meta?.total, debouncedSearch, onTotalChange]);
 
   const isProtectedUser = (user: RbacUser) =>
     !isSystemAdmin && user.roles.some(({ role }) => role.name === 'system-admin');
@@ -136,50 +118,29 @@ export function UsersTab({
               {t.accessControl.usersAndRolesDescription}
             </CardDescription>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="relative w-full sm:w-64">
-              <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-              <Input
-                value={searchInput}
-                className="h-9 pr-8 pl-8 text-sm"
-                aria-label={t.accessControl.searchUsers}
-                placeholder={t.accessControl.searchUsersPlaceholder}
-                onChange={(event) => setSearchInput(event.target.value)}
-              />
-              {searchInput && (
-                <button
-                  type="button"
-                  aria-label={t.accessControl.clearSearch}
-                  className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 rounded-xs p-0.5"
-                  onClick={() => {
-                    setSearchInput('');
-                    setDebouncedSearch('');
-                    setPage(1);
-                  }}
-                >
-                  <X className="size-3.5" />
-                </button>
-              )}
-            </div>
-            <Select
-              value={statusFilter}
-              onValueChange={(value: StatusFilter) => {
-                setStatusFilter(value);
-                setPage(1);
-              }}
-            >
-              <SelectTrigger
-                className="h-9 w-full text-sm sm:w-40"
-                aria-label={t.accessControl.filterByStatus}
+          <div className="relative w-full sm:w-64">
+            <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
+            <Input
+              value={searchInput}
+              className="h-9 pr-8 pl-8 text-sm"
+              aria-label={t.accessControl.searchUsers}
+              placeholder={t.accessControl.searchUsersPlaceholder}
+              onChange={(event) => setSearchInput(event.target.value)}
+            />
+            {searchInput && (
+              <button
+                type="button"
+                aria-label={t.accessControl.clearSearch}
+                className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 rounded-xs p-0.5"
+                onClick={() => {
+                  setSearchInput('');
+                  setDebouncedSearch('');
+                  setPage(1);
+                }}
               >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{t.accessControl.allStatuses}</SelectItem>
-                <SelectItem value="active">{t.accessControl.activeUsers}</SelectItem>
-                <SelectItem value="inactive">{t.accessControl.inactiveUsers}</SelectItem>
-              </SelectContent>
-            </Select>
+                <X className="size-3.5" />
+              </button>
+            )}
           </div>
         </CardHeader>
 
@@ -210,11 +171,9 @@ export function UsersTab({
             <div className="text-muted-foreground flex flex-col items-center gap-2.5 px-4 py-12 text-center">
               <UsersRound className="size-8 opacity-40" />
               <p className="text-sm">
-                {debouncedSearch || statusFilter !== 'all'
-                  ? t.accessControl.noMatchingUsers
-                  : t.accessControl.noUsers}
+                {debouncedSearch ? t.accessControl.noMatchingUsers : t.accessControl.noUsers}
               </p>
-              {(debouncedSearch || statusFilter !== 'all') && (
+              {debouncedSearch && (
                 <Button
                   size="sm"
                   type="button"
@@ -222,7 +181,6 @@ export function UsersTab({
                   onClick={() => {
                     setSearchInput('');
                     setDebouncedSearch('');
-                    setStatusFilter('all');
                     setPage(1);
                   }}
                 >

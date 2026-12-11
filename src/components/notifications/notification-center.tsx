@@ -258,7 +258,6 @@ export function NotificationCenter() {
     ).values(),
   );
 
-  const unreadInLoaded = notifications.filter((item) => !item.readAt).length;
   const visibleNotifications =
     inboxFilter === 'unread' ? notifications.filter((item) => !item.readAt) : notifications;
 
@@ -323,22 +322,15 @@ export function NotificationCenter() {
 
       {canReadNotifications && (
         <Card className="gap-0 overflow-hidden py-0">
-          <CardHeader className="flex flex-col gap-3 border-b px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <CardTitle className="text-base">{t.notifications.inboxTitle}</CardTitle>
-                {unreadInLoaded > 0 && (
-                  <Badge variant="info" className="h-5 px-1.5 text-[11px] tabular-nums">
-                    {unreadInLoaded}
-                  </Badge>
-                )}
-              </div>
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b px-4 py-4 sm:px-5">
+            <div className="min-w-0 flex-1">
+              <CardTitle className="text-base">{t.notifications.inboxTitle}</CardTitle>
               <CardDescription className="mt-0.5 text-xs sm:text-sm">
                 {t.notifications.inboxDescription}
               </CardDescription>
             </div>
 
-            <div className="bg-muted inline-flex w-fit rounded-lg p-0.5">
+            <div className="bg-muted ml-auto inline-flex w-fit shrink-0 rounded-lg p-0.5">
               <button
                 type="button"
                 onClick={() => setInboxFilter('all')}
@@ -353,18 +345,13 @@ export function NotificationCenter() {
               <button
                 type="button"
                 onClick={() => setInboxFilter('unread')}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium tabular-nums transition-colors ${
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
                   inboxFilter === 'unread'
                     ? 'bg-background text-foreground shadow-xs'
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
                 {t.shell.unreadOnly}
-                {unreadInLoaded > 0 && (
-                  <span className="bg-primary/15 text-primary rounded-full px-1.5 py-0.25 text-[10px]">
-                    {unreadInLoaded}
-                  </span>
-                )}
               </button>
             </div>
           </CardHeader>

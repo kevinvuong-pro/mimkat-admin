@@ -58,7 +58,7 @@ export function SessionLocationMap({ session }: { session: Session }) {
         type="button"
         variant="link"
         onClick={() => setIsOpen(true)}
-        className="h-auto gap-1 p-0 text-left text-xs break-words whitespace-normal sm:text-sm"
+        className="h-auto gap-1 p-0 text-left text-xs break-words whitespace-normal has-[>svg]:px-0 sm:text-sm"
       >
         <MapPin className="size-3.5 shrink-0" />
         {location}
