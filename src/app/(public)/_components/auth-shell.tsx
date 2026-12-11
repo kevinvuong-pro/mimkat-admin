@@ -2,12 +2,6 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { Sun, Moon } from 'lucide-react';
-
-import { Button } from '@/components/ui/button';
-import { useI18n } from '@/providers/i18n-provider';
-import { persistPreference } from '@/lib/preferences/preferences-storage';
-import { usePreferencesStore } from '@/stores/preferences/preferences-provider';
 
 interface AuthShellProps {
   title?: string;
@@ -26,47 +20,9 @@ export function AuthShell({
   heroSubtitle,
   variant = 'centered',
 }: AuthShellProps) {
-  const { t, locale, setLocale } = useI18n();
-
-  const setThemeMode = usePreferencesStore((s) => s.setThemeMode);
-  const resolvedThemeMode = usePreferencesStore((s) => s.resolvedThemeMode);
-
-  const isDark = resolvedThemeMode === 'dark';
-
-  const handleToggleTheme = () => {
-    const nextMode = isDark ? 'light' : 'dark';
-    setThemeMode(nextMode);
-    persistPreference('theme_mode', nextMode);
-  };
-
-  const utilityBar = (
-    <div className="pt-safe absolute top-4 right-4 z-10 flex items-center gap-1.5 sm:top-6 sm:right-6">
-      <Button
-        size="sm"
-        type="button"
-        variant="ghost"
-        onClick={() => setLocale(locale === 'en' ? 'vi' : 'en')}
-        className="text-muted-foreground hover:text-foreground h-8 px-2.5 text-xs font-medium uppercase"
-      >
-        {locale === 'en' ? 'VI' : 'EN'}
-      </Button>
-      <Button
-        type="button"
-        size="icon-sm"
-        variant="ghost"
-        onClick={handleToggleTheme}
-        aria-label={isDark ? t.shell.switchToLight : t.shell.switchToDark}
-      >
-        {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
-      </Button>
-    </div>
-  );
-
   if (variant === 'split') {
     return (
       <div className="bg-background relative flex min-h-dvh">
-        {utilityBar}
-
         <aside className="bg-surface border-border/70 relative hidden flex-col justify-between border-r p-10 lg:flex lg:w-[42%] xl:w-[38%]">
           <Link href="/" className="flex items-center gap-2.5">
             <div className="bg-primary/10 ring-primary/15 flex size-9 items-center justify-center rounded-lg ring-1">
@@ -126,7 +82,6 @@ export function AuthShell({
 
   return (
     <div className="bg-surface relative flex min-h-dvh w-full items-center justify-center p-4 sm:p-6">
-      {utilityBar}
       <div className="pb-safe mx-auto w-full max-w-md space-y-6 py-10">
         <div className="flex flex-col items-center gap-2.5 text-center">
           <Link
