@@ -4,7 +4,11 @@ import {
   RefreshQueue,
   getCurrentPath,
   redirectToLogin,
+  withRefreshLock,
   isRefreshEndpoint,
+  extractBearerToken,
+  isTerminalRefreshError,
+  MissingRefreshTokenError,
 } from './api-client-helpers';
 import {
   setTokens,
@@ -43,6 +47,15 @@ apiClient.interceptors.response.use(
         return Promise.reject(error);
       }
 
+      const failedAccessToken = extractBearerToken(originalRequest.headers);
+      const currentAccessToken = getAccessToken();
+
+      // Another tab or an earlier refresh already updated the access token; retry directly
+      if (currentAccessToken && failedAccessToken && currentAccessToken !== failedAccessToken) {
+        originalRequest._retry = true;
+        return apiClient(originalRequest);
+      }
+
       if (isRefreshing) {
         originalRequest._retry = true;
         return new Promise((resolve, reject) => {
@@ -54,27 +67,38 @@ apiClient.interceptors.response.use(
       originalRequest._retry = true;
 
       try {
-        const refreshToken = getRefreshToken();
-        if (!refreshToken) throw error;
+        await withRefreshLock(async () => {
+          // Re-check inside the cross-tab lock in case another tab refreshed while we waited
+          const latestAccessToken = getAccessToken();
+          if (latestAccessToken && failedAccessToken && latestAccessToken !== failedAccessToken) {
+            return;
+          }
 
-        const refreshResponse = await axios.post(
-          `${API_URL}/auth/refresh`,
-          { refreshToken },
-          { timeout: 15_000, headers: await getDeviceHeaders() },
-        );
-        const tokens = refreshResponse.data?.data;
-        if (!tokens?.accessToken || !tokens?.refreshToken) {
-          throw new Error('Invalid refresh token response');
-        }
-        setTokens(tokens.accessToken, tokens.refreshToken);
+          const refreshToken = getRefreshToken();
+          if (!refreshToken) throw new MissingRefreshTokenError();
+
+          const refreshResponse = await axios.post(
+            `${API_URL}/auth/refresh`,
+            { refreshToken },
+            { timeout: 15_000, headers: await getDeviceHeaders() },
+          );
+          const tokens = refreshResponse.data?.data;
+          if (!tokens?.accessToken || !tokens?.refreshToken) {
+            throw new Error('Invalid refresh token response');
+          }
+          setTokens(tokens.accessToken, tokens.refreshToken);
+        });
 
         refreshQueue.resolve();
 
         return apiClient(originalRequest);
       } catch (refreshError) {
-        clearTokens();
         refreshQueue.reject(refreshError);
-        redirectToLogin(currentPath);
+
+        if (isTerminalRefreshError(refreshError)) {
+          clearTokens();
+          redirectToLogin(currentPath);
+        }
 
         return Promise.reject(refreshError);
       } finally {
