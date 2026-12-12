@@ -137,7 +137,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           ]}
         />
       </SidebarContent>
-      <SidebarFooter className="pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
+      <SidebarFooter>
         <NavUser />
       </SidebarFooter>
     </Sidebar>
