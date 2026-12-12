@@ -64,6 +64,7 @@ import { markConversationRead } from '@/services/chat';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/ui/state-display';
 import { useChatCall } from '@/components/chat/chat-call-provider';
+import { getNextPageParam, DEFAULT_AVATAR_URL } from '@/lib/utils';
 import { useChatSocket } from '@/components/chat/chat-socket-provider';
 import type { ChatUser, ChatMessage, ChatConversation } from '@/types';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
@@ -71,7 +72,6 @@ import { ChatMessageComposer } from '@/components/chat/chat-message-composer';
 import { useChatUnreadStore } from '@/stores/chat-unread/chat-unread-provider';
 import { Tabs, TabsList, TabsContent, TabsTrigger } from '@/components/ui/tabs';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { toggleListItem, getNextPageParam, DEFAULT_AVATAR_URL } from '@/lib/utils';
 
 const PAGE_SIZE = CHAT_PAGE_SIZE;
 
@@ -129,8 +129,8 @@ export function ChatWorkspace({
   const [groupTitleDraft, setGroupTitleDraft] = useState('');
   const [submittedSearch, setSubmittedSearch] = useState('');
   const [manageGroupOpen, setManageGroupOpen] = useState(false);
+  const [selectedMembers, setSelectedMembers] = useState<ChatUser[]>([]);
   const [visibleMemberCount, setVisibleMemberCount] = useState(PAGE_SIZE);
-  const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const [deleteGroupDialogOpen, setDeleteGroupDialogOpen] = useState(false);
   const [prevInitialId, setPrevInitialId] = useState(initialConversationId);
   const [hasSubmittedContactSearch, setHasSubmittedContactSearch] = useState(false);
@@ -500,7 +500,7 @@ export function ChatWorkspace({
     try {
       const conversation = await createGroupMutation.mutateAsync({
         title: groupTitle.trim(),
-        memberIds: selectedMemberIds,
+        memberIds: selectedMembers.map((member) => member.id),
       });
       selectConversation(conversation);
       closeDialog();
@@ -537,7 +537,9 @@ export function ChatWorkspace({
 
   const submitContactSearch = (event: FormEvent) => {
     event.preventDefault();
-    setSubmittedSearch(search.trim());
+    const trimmed = search.trim();
+    if (!trimmed) return;
+    setSubmittedSearch(trimmed);
     setHasSubmittedContactSearch(true);
   };
 
@@ -546,7 +548,7 @@ export function ChatWorkspace({
     setSearch('');
     setSubmittedSearch('');
     setHasSubmittedContactSearch(false);
-    setSelectedMemberIds([]);
+    setSelectedMembers([]);
     setGroupTitle('');
     setMembersDialogTab('members');
     setSearchResultsTab('people');
@@ -560,7 +562,7 @@ export function ChatWorkspace({
     setSearchResultsTab('people');
     if (dialog === 'create-group') {
       setGroupTitle('');
-      setSelectedMemberIds([]);
+      setSelectedMembers([]);
     }
     if (dialog === 'members') setVisibleMemberCount(PAGE_SIZE);
     setActiveDialog(dialog);
@@ -659,8 +661,12 @@ export function ChatWorkspace({
     lastMessageId,
   ]);
 
-  const toggleMember = (userId: string) =>
-    setSelectedMemberIds((current) => toggleListItem(current, userId));
+  const toggleMember = (contact: ChatUser) =>
+    setSelectedMembers((current) =>
+      current.some((member) => member.id === contact.id)
+        ? current.filter((member) => member.id !== contact.id)
+        : [...current, contact],
+    );
 
   useEffect(() => {
     const element = membersRef.current;
@@ -697,24 +703,32 @@ export function ChatWorkspace({
         : contacts;
 
     return (
-      <div ref={contactsRef} className="h-fit max-h-56 overflow-y-auto rounded-md border">
+      <div ref={contactsRef} className="h-fit max-h-66 overflow-y-auto rounded-md border">
         {visibleContacts.length > 0 && (
           <div>
             {visibleContacts.map((contact) => {
-              const isSelected = selectedMemberIds.includes(contact.id);
+              const isSelected = selectedMembers.some((member) => member.id === contact.id);
               return (
                 <div
                   key={contact.id}
-                  className="hover:bg-muted/50 flex items-center gap-1 border-b px-2 last:border-b-0"
+                  className={`flex items-center gap-1 border-b px-2 transition-colors last:border-b-0 ${
+                    mode === 'group' && isSelected ? 'bg-primary/5' : 'hover:bg-muted/50'
+                  }`}
                 >
                   {mode === 'group' ? (
                     <button
                       type="button"
                       aria-pressed={isSelected}
-                      onClick={() => toggleMember(contact.id)}
+                      onClick={() => toggleMember(contact)}
                       className="flex min-w-0 flex-1 items-center gap-2 py-2 text-left text-sm"
                     >
-                      <span className="border-input flex size-4 shrink-0 items-center justify-center rounded border">
+                      <span
+                        className={`flex size-4 shrink-0 items-center justify-center rounded border transition-colors ${
+                          isSelected
+                            ? 'border-primary bg-primary text-primary-foreground'
+                            : 'border-input'
+                        }`}
+                      >
                         {isSelected && <Check className="size-3" />}
                       </span>
                       <Avatar className="ml-1 size-6 shrink-0">
@@ -786,7 +800,7 @@ export function ChatWorkspace({
     const groupsTotal = groupConversationsQuery.data?.pages[0]?.meta.total;
 
     const renderGroupsList = () => (
-      <div ref={groupSearchRef} className="h-fit max-h-64 overflow-y-auto rounded-md border">
+      <div ref={groupSearchRef} className="h-fit max-h-66 overflow-y-auto rounded-md border">
         {searchedGroups.length > 0 && (
           <div>
             {searchedGroups.map((group) => (
@@ -862,7 +876,7 @@ export function ChatWorkspace({
         </TabsList>
 
         <TabsContent value="people">
-          <div ref={contactsRef} className="h-fit max-h-64 overflow-y-auto rounded-md border">
+          <div ref={contactsRef} className="h-fit max-h-66 overflow-y-auto rounded-md border">
             {contacts.length > 0 && (
               <div>
                 {contacts.map((contact) => (
@@ -917,20 +931,35 @@ export function ChatWorkspace({
   };
 
   const renderSearchInput = (placeholder: string) => (
-    <form onSubmit={submitContactSearch} className="flex items-center gap-2">
+    <form className="relative" onSubmit={submitContactSearch}>
+      <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
       <Input
         value={search}
-        className="h-9"
         aria-label={placeholder}
         placeholder={placeholder}
+        className="h-9 pr-8 pl-8 text-sm"
         onChange={(event) => setSearch(event.target.value)}
       />
+      {search && (
+        <button
+          type="button"
+          aria-label={t.accessControl.clearSearch}
+          className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 rounded-xs p-0.5"
+          onClick={() => {
+            setSearch('');
+            setSubmittedSearch('');
+            setHasSubmittedContactSearch(false);
+          }}
+        >
+          <X className="size-3.5" />
+        </button>
+      )}
     </form>
   );
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <div className={activeConversation ? 'hidden lg:block' : 'block'}>
+    <div data-viewport-fit="true" className="flex min-h-0 min-w-0 flex-1 flex-col gap-4">
+      <div className={activeConversation ? 'hidden shrink-0 lg:block' : 'block shrink-0'}>
         <PageHeader
           title={text.title}
           description={text.description}
@@ -947,7 +976,7 @@ export function ChatWorkspace({
       </div>
 
       {notice && (
-        <div className="bg-destructive/10 text-destructive border-destructive/20 flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm">
+        <div className="bg-destructive/10 text-destructive border-destructive/20 flex shrink-0 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm">
           <span className="min-w-0 break-words">{notice}</span>
           <button
             type="button"
@@ -960,13 +989,7 @@ export function ChatWorkspace({
         </div>
       )}
 
-      <section
-        className={`bg-card flex flex-col overflow-hidden rounded-xl border shadow-xs lg:grid lg:h-[calc(100dvh-11.5rem)] lg:max-h-none lg:min-h-[32rem] lg:grid-cols-[18.5rem_minmax(0,1fr)] xl:grid-cols-[20.5rem_minmax(0,1fr)] ${
-          activeConversation
-            ? 'h-[calc(100dvh-5rem-env(safe-area-inset-bottom))] min-h-[24rem] md:h-[calc(100dvh-6rem)]'
-            : 'h-[calc(100dvh-10rem-env(safe-area-inset-bottom))] min-h-[22rem] md:h-[calc(100dvh-11rem)]'
-        }`}
-      >
+      <section className="bg-card flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border shadow-xs lg:grid lg:grid-cols-[18.5rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[20.5rem_minmax(0,1fr)]">
         <aside
           className={`min-h-0 flex-1 flex-col lg:flex lg:h-full lg:border-r ${
             activeConversation ? 'hidden' : 'flex'
@@ -1273,8 +1296,11 @@ export function ChatWorkspace({
                 </div>
               </header>
 
-              <div ref={messagesRef} className="min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-4">
-                <div className="h-1" data-chat-messages-sentinel />
+              <div
+                ref={messagesRef}
+                className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-4 sm:px-4"
+              >
+                <div className="h-1 shrink-0" data-chat-messages-sentinel />
                 {fetchingMoreMessages && (
                   <LoaderCircle className="text-muted-foreground mx-auto mb-3 size-4 animate-spin" />
                 )}
@@ -1389,7 +1415,12 @@ export function ChatWorkspace({
                 )}
 
                 {!messages.length && !loadingMessages && (
-                  <EmptyState title={text.noMessages} icon={<MessageCircle className="size-5" />} />
+                  <div className="flex flex-1 items-center justify-center">
+                    <EmptyState
+                      title={text.noMessages}
+                      icon={<MessageCircle className="size-5" />}
+                    />
+                  </div>
                 )}
               </div>
               {canSendMessages && (
@@ -1407,17 +1438,6 @@ export function ChatWorkspace({
               <EmptyState
                 title={text.selectConversation}
                 icon={<MessageCircle className="size-5" />}
-                action={
-                  <Button
-                    size="sm"
-                    type="button"
-                    variant="outline"
-                    onClick={() => openDialog('find-conversations')}
-                  >
-                    <Search className="size-3.5" />
-                    {text.findConversations}
-                  </Button>
-                }
               />
             </div>
           )}
@@ -1440,6 +1460,49 @@ export function ChatWorkspace({
             placeholder={text.groupName}
             onChange={(event) => setGroupTitle(event.target.value)}
           />
+          {selectedMembers.length > 0 && (
+            <div className="bg-muted/30 space-y-2 rounded-lg border p-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground text-xs font-medium tabular-nums">
+                  {t.accessControl.selectedOnly.replace('{count}', String(selectedMembers.length))}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedMembers([])}
+                  className="text-muted-foreground hover:text-foreground text-xs transition-colors"
+                >
+                  {t.accessControl.clearAll}
+                </button>
+              </div>
+              <div className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
+                {selectedMembers.map((member) => (
+                  <span
+                    key={member.id}
+                    className="bg-background inline-flex max-w-full items-center gap-1.5 rounded-full border py-0.5 pr-1 pl-1 text-xs shadow-2xs"
+                  >
+                    <Avatar className="size-5 shrink-0">
+                      <AvatarImage
+                        alt={displayUser(member)}
+                        src={member.avatar || DEFAULT_AVATAR_URL}
+                      />
+                      <AvatarFallback className="text-[10px]">
+                        {member.fullName?.[0] || member.username?.[0] || '?'}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="max-w-32 truncate font-medium">{displayUser(member)}</span>
+                    <button
+                      type="button"
+                      onClick={() => toggleMember(member)}
+                      aria-label={`${text.removeMember} ${displayUser(member)}`}
+                      className="text-muted-foreground hover:bg-muted hover:text-foreground flex size-4 shrink-0 items-center justify-center rounded-full transition-colors"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
           {renderSearchInput(text.searchPeople)}
           {hasSubmittedContactSearch && renderContactPicker('group')}
           <DialogFooter className="flex-row justify-end">
@@ -1485,7 +1548,7 @@ export function ChatWorkspace({
           </DialogHeader>
           {(() => {
             const renderMembersList = () => (
-              <div ref={membersRef} className="h-fit max-h-72 overflow-y-auto rounded-md border">
+              <div ref={membersRef} className="h-fit max-h-78 overflow-y-auto rounded-md border">
                 <div>
                   {visibleMembers.map((member) => {
                     const isSelf = member.userId === currentUserId;

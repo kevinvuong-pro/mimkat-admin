@@ -29,6 +29,7 @@ interface RegisterFcmTokenRequest {
 interface ListNotificationsRequest {
   page: number;
   limit: number;
+  unreadOnly?: boolean;
 }
 
 interface CreateNotificationRequest {

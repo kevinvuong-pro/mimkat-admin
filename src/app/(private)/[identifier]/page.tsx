@@ -42,7 +42,7 @@ import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/com
 
 function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-1 border-b py-3 last:border-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+    <div className="flex flex-col gap-1 border-b py-3 last:border-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
       <span className="text-muted-foreground shrink-0 text-sm">{label}</span>
       <span className="min-w-0 text-sm font-medium break-words sm:text-right">{value}</span>
     </div>
@@ -277,10 +277,10 @@ export default function ProfilePage() {
               )}
             </div>
           </CardHeader>
-          <CardContent>
-            <div className="mb-6 flex flex-col gap-4 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
-                <Avatar className="size-16 shrink-0 rounded-xl sm:size-20">
+          <CardContent className="@container/profile-avatar">
+            <div className="mb-6 flex flex-col gap-4 rounded-lg border p-4 @sm/profile-avatar:flex-row @sm/profile-avatar:items-center @sm/profile-avatar:justify-between">
+              <div className="flex min-w-0 flex-1 items-center gap-3 @sm/profile-avatar:gap-4">
+                <Avatar className="size-16 shrink-0 rounded-xl @sm/profile-avatar:size-20">
                   <AvatarImage
                     alt={displayUser.fullName || t.profile.photo}
                     src={displayUser.avatar || DEFAULT_AVATAR_URL}
@@ -311,8 +311,8 @@ export default function ProfilePage() {
                     type="button"
                     variant="outline"
                     disabled={isUploadingAvatar}
-                    className="w-full shrink-0 sm:w-auto"
                     onClick={() => avatarInputRef.current?.click()}
+                    className="w-full shrink-0 @sm/profile-avatar:w-auto"
                   >
                     {isUploadingAvatar ? <Loader2 className="animate-spin" /> : <Camera />}
                     {isUploadingAvatar ? t.profile.uploading : t.profile.upload}
@@ -391,7 +391,7 @@ export default function ProfilePage() {
                     : t.profile.setPasswordDescription}
                 </CardDescription>
               </CardHeader>
-              <CardContent className="flex sm:justify-start">
+              <CardContent className="flex flex-1 items-center justify-center">
                 <Dialog
                   open={isPasswordDialogOpen}
                   onOpenChange={(open) => {

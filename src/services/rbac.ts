@@ -15,6 +15,7 @@ import type {
   DeletePermissionRequest,
   ListPermissionsResponse,
   DeletePermissionResponse,
+  ListPermissionResourcesResponse,
 } from '@/types';
 import { apiClient } from '@/lib/api/api-client';
 import { handleApiError } from '@/lib/api/error-handler';
@@ -46,7 +47,7 @@ const listRoles = async (data: ListRolesRequest) => {
     const endpoint = '/admin/rbac/roles';
 
     const response: ListRolesResponse = await apiClient.get(endpoint, {
-      params: data,
+      params: { ...data, search: data.search || undefined },
     });
 
     return response.data;
@@ -104,8 +105,24 @@ const listPermissions = async (data: ListPermissionsRequest) => {
     const endpoint = '/admin/rbac/permissions';
 
     const response: ListPermissionsResponse = await apiClient.get(endpoint, {
-      params: data,
+      params: {
+        ...data,
+        search: data.search || undefined,
+        resource: data.resource || undefined,
+      },
     });
+
+    return response.data;
+  } catch (error) {
+    throw handleApiError(error);
+  }
+};
+
+const listPermissionResources = async () => {
+  try {
+    const endpoint = '/admin/rbac/permissions/resources';
+
+    const response: ListPermissionResourcesResponse = await apiClient.get(endpoint);
 
     return response.data;
   } catch (error) {
@@ -146,4 +163,5 @@ export {
   listPermissions,
   assignUserRoles,
   deletePermission,
+  listPermissionResources,
 };

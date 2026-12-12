@@ -200,6 +200,24 @@ export function LayoutControls() {
               </ToggleGroup>
             </div>
 
+            <div className="space-y-1">
+              <Label className="text-xs font-medium">{t.preferences.navbarBehavior}</Label>
+              <ToggleGroup
+                size="sm"
+                type="single"
+                variant="outline"
+                value={navbarStyle}
+                onValueChange={onNavbarStyleChange}
+              >
+                <ToggleGroupItem value="sticky" aria-label={t.preferences.sticky}>
+                  {t.preferences.sticky}
+                </ToggleGroupItem>
+                <ToggleGroupItem value="scroll" aria-label={t.preferences.scroll}>
+                  {t.preferences.scroll}
+                </ToggleGroupItem>
+              </ToggleGroup>
+            </div>
+
             {!isMobile && (
               <div className="space-y-1">
                 <Label className="text-xs font-medium">{t.preferences.pageLayout}</Label>
@@ -219,24 +237,6 @@ export function LayoutControls() {
                 </ToggleGroup>
               </div>
             )}
-
-            <div className="space-y-1">
-              <Label className="text-xs font-medium">{t.preferences.navbarBehavior}</Label>
-              <ToggleGroup
-                size="sm"
-                type="single"
-                variant="outline"
-                value={navbarStyle}
-                onValueChange={onNavbarStyleChange}
-              >
-                <ToggleGroupItem value="sticky" aria-label={t.preferences.sticky}>
-                  {t.preferences.sticky}
-                </ToggleGroupItem>
-                <ToggleGroupItem value="scroll" aria-label={t.preferences.scroll}>
-                  {t.preferences.scroll}
-                </ToggleGroupItem>
-              </ToggleGroup>
-            </div>
 
             {!isMobile && (
               <>

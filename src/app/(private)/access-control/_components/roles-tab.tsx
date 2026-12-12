@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 
 import {
@@ -35,12 +36,15 @@ import {
   SheetContent,
   SheetDescription,
 } from '@/components/ui/sheet';
+import { listRoles } from '@/services/rbac';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
+import { ErrorState } from '@/components/ui/state-display';
 import type { RbacRole, RbacPermission } from '@/types/rbac';
-import { formatRoleName, createRoleSchema, type RoleFormValues } from './shared';
+import { errorMessage, formatRoleName, createRoleSchema, type RoleFormValues } from './shared';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 
@@ -60,9 +64,10 @@ function useIsDesktopLg() {
   return useSyncExternalStore(subscribeLg, getLgSnapshot, () => true);
 }
 
+const ROLES_PAGE_SIZE = 20;
+
 interface RolesTabProps {
   isSaving: boolean;
-  roles: RbacRole[];
   canCreate: boolean;
   canDelete: boolean;
   canUpdate: boolean;
@@ -71,9 +76,6 @@ interface RolesTabProps {
   selectedRoleId: string;
   isCreatingRole: boolean;
   catalog: RbacPermission[];
-  hasNextRolesPage: boolean;
-  onLoadMoreRoles: () => void;
-  isFetchingNextRoles: boolean;
   onStartCreateRole: () => void;
   hasNextPermissionsPage: boolean;
   onCloseMobileEditor: () => void;
@@ -90,7 +92,6 @@ interface RolesTabProps {
 }
 
 export function RolesTab({
-  roles,
   catalog,
   isSaving,
   canCreate,
@@ -103,10 +104,7 @@ export function RolesTab({
   isSystemAdmin,
   isCreatingRole,
   selectedRoleId,
-  onLoadMoreRoles,
-  hasNextRolesPage,
   onStartCreateRole,
-  isFetchingNextRoles,
   onCloseMobileEditor,
   onLoadMorePermissions,
   hasNextPermissionsPage,
@@ -117,23 +115,36 @@ export function RolesTab({
   const isDesktopLg = useIsDesktopLg();
 
   const [roleSearch, setRoleSearch] = useState('');
+  const [submittedRoleSearch, setSubmittedRoleSearch] = useState('');
 
+  const rolesQuery = useInfiniteQuery({
+    initialPageParam: 1,
+    queryKey: ['rbac', 'roles', 'list', { search: submittedRoleSearch }],
+    queryFn: ({ pageParam }) =>
+      listRoles({
+        page: pageParam,
+        limit: ROLES_PAGE_SIZE,
+        search: submittedRoleSearch,
+      }),
+    getNextPageParam: (lastPage) =>
+      lastPage.meta.hasNextPage ? lastPage.meta.page + 1 : undefined,
+  });
+
+  const roles = useMemo(
+    () => rolesQuery.data?.pages.flatMap(({ items }) => items) ?? [],
+    [rolesQuery.data],
+  );
   const selectedRole = useMemo(
     () => roles.find((role) => role.id === selectedRoleId) ?? null,
     [roles, selectedRoleId],
   );
-  const filteredRoles = useMemo(() => {
-    const query = roleSearch.trim().toLowerCase();
-    if (!query) return roles;
-    return roles.filter((role) => {
-      const displayName = formatRoleName(role.name, t.accessControl).toLowerCase();
-      return (
-        role.name.toLowerCase().includes(query) ||
-        displayName.includes(query) ||
-        (role.description ?? '').toLowerCase().includes(query)
-      );
-    });
-  }, [roles, roleSearch, t.accessControl]);
+
+  const handleRoleSearchSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const trimmed = roleSearch.trim();
+    if (!trimmed) return;
+    setSubmittedRoleSearch(trimmed);
+  };
 
   const editorOpen = isCreatingRole || selectedRole !== null;
   const editorKey = isCreatingRole
@@ -198,7 +209,7 @@ export function RolesTab({
                 </Button>
               )}
             </div>
-            <div className="relative">
+            <form className="relative" onSubmit={handleRoleSearchSubmit}>
               <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
               <Input
                 value={roleSearch}
@@ -209,81 +220,106 @@ export function RolesTab({
               {roleSearch && (
                 <button
                   type="button"
-                  onClick={() => setRoleSearch('')}
                   aria-label={t.accessControl.clearSearch}
                   className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 rounded-xs p-0.5"
+                  onClick={() => {
+                    setRoleSearch('');
+                    setSubmittedRoleSearch('');
+                  }}
                 >
                   <X className="size-3.5" />
                 </button>
               )}
-            </div>
+            </form>
           </CardHeader>
 
           <CardContent className="min-h-0 flex-1 overflow-y-auto p-2.5">
-            <div className="space-y-1.5">
-              {filteredRoles.map((role) => {
-                const isSelected = selectedRoleId === role.id && !isCreatingRole;
-                return (
-                  <button
-                    key={role.id}
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => onSelectRole(role.id)}
-                    className={`hover:bg-accent/60 group flex w-full items-center gap-2 rounded-lg border px-3 py-2.5 text-left transition-colors ${
-                      isSelected ? 'border-primary/50 bg-accent shadow-xs' : 'border-transparent'
-                    }`}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="truncate text-sm font-medium">
-                          {formatRoleName(role.name, t.accessControl)}
-                        </span>
-                        {role.isSystem && (
-                          <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-[10px]">
-                            {t.accessControl.systemBadge}
-                          </Badge>
-                        )}
+            {rolesQuery.isLoading ? (
+              <div className="space-y-2 p-1">
+                {Array.from({ length: 4 }).map((_, index) => (
+                  <Skeleton key={index} className="h-20 rounded-lg" />
+                ))}
+              </div>
+            ) : rolesQuery.error ? (
+              <div className="p-2">
+                <ErrorState
+                  retryLabel={t.home.retry}
+                  onRetry={() => void rolesQuery.refetch()}
+                  title={errorMessage(rolesQuery.error, t.accessControl.somethingWentWrong)}
+                />
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                {roles.map((role) => {
+                  const isSelected = selectedRoleId === role.id && !isCreatingRole;
+                  return (
+                    <button
+                      key={role.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => onSelectRole(role.id)}
+                      className={`hover:bg-accent/60 group flex w-full items-center gap-2 rounded-lg border px-3 py-2.5 text-left transition-colors ${
+                        isSelected ? 'border-primary/50 bg-accent shadow-xs' : 'border-transparent'
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="truncate text-sm font-medium">
+                            {formatRoleName(role.name, t.accessControl)}
+                          </span>
+                          {role.isSystem && (
+                            <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-[10px]">
+                              {t.accessControl.systemBadge}
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="text-muted-foreground mt-0.5 truncate text-xs">
+                          {role.description || t.accessControl.noDescription}
+                        </p>
+                        <div className="text-muted-foreground mt-1.5 flex items-center gap-3 text-[11px]">
+                          <span className="inline-flex items-center gap-1 tabular-nums">
+                            <UsersRound className="size-3" />
+                            {role._count.users}
+                          </span>
+                          <span className="inline-flex items-center gap-1 tabular-nums">
+                            <KeyRound className="size-3" />
+                            {role.permissions.length}
+                          </span>
+                        </div>
                       </div>
-                      <p className="text-muted-foreground mt-0.5 truncate text-xs">
-                        {role.description || t.accessControl.noDescription}
-                      </p>
-                      <div className="text-muted-foreground mt-1.5 flex items-center gap-3 text-[11px]">
-                        <span className="inline-flex items-center gap-1 tabular-nums">
-                          <UsersRound className="size-3" />
-                          {role._count.users}
-                        </span>
-                        <span className="inline-flex items-center gap-1 tabular-nums">
-                          <KeyRound className="size-3" />
-                          {role.permissions.length}
-                        </span>
-                      </div>
-                    </div>
-                    <ChevronRight className="text-muted-foreground/60 size-4 shrink-0 lg:hidden" />
-                  </button>
-                );
-              })}
+                      <ChevronRight className="text-muted-foreground/60 size-4 shrink-0 lg:hidden" />
+                    </button>
+                  );
+                })}
 
-              {!filteredRoles.length && (
-                <p className="text-muted-foreground px-3 py-10 text-center text-sm">
-                  {roleSearch ? t.accessControl.noMatchingRoles : t.accessControl.noRoles}
-                </p>
-              )}
+                {!roles.length && (
+                  <p className="text-muted-foreground px-3 py-10 text-center text-sm">
+                    {submittedRoleSearch
+                      ? t.accessControl.noMatchingRoles
+                      : t.accessControl.noRoles}
+                  </p>
+                )}
 
-              {hasNextRolesPage && (
-                <div className="pt-2 text-center">
-                  <Button
-                    size="sm"
-                    type="button"
-                    variant="outline"
-                    onClick={onLoadMoreRoles}
-                    disabled={isFetchingNextRoles}
-                  >
-                    {isFetchingNextRoles && <Loader2 className="size-3.5 animate-spin" />}
-                    {isFetchingNextRoles ? t.accessControl.loadingMore : t.accessControl.loadMore}
-                  </Button>
-                </div>
-              )}
-            </div>
+                {rolesQuery.hasNextPage && (
+                  <div className="pt-2 text-center">
+                    <Button
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                      disabled={rolesQuery.isFetchingNextPage}
+                      onClick={() => void rolesQuery.fetchNextPage()}
+                    >
+                      {rolesQuery.isFetchingNextPage && (
+                        <Loader2 className="size-3.5 animate-spin" />
+                      )}
+                      {rolesQuery.isFetchingNextPage
+                        ? t.accessControl.loadingMore
+                        : t.accessControl.loadMore}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -469,11 +505,6 @@ function RoleEditor({
                       disabled={!canSave || !mayEdit || Boolean(role?.isSystem)}
                     />
                   </FormControl>
-                  {role?.isSystem && mayEdit && (
-                    <p className="text-muted-foreground text-[11px]">
-                      {t.accessControl.systemRoleNameLocked}
-                    </p>
-                  )}
                   <FormMessage />
                 </FormItem>
               )}

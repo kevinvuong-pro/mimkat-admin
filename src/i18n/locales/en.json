@@ -454,8 +454,7 @@
     "clearSearch": "Clear search",
     "unsavedChanges": "Unsaved changes",
     "moreRolesCount": "+{count} more",
-    "protectedAccount": "Protected",
-    "systemRoleNameLocked": "System role names cannot be changed."
+    "protectedAccount": "Protected"
   },
   "pwa": {
     "installTitle": "Install App",
@@ -484,7 +483,6 @@
     "unreadOnly": "Unread",
     "composeNotification": "Send notification",
     "noUnreadNotifications": "You're all caught up — no unread notifications.",
-    "clearFilters": "Clear filters",
     "discardChanges": "Discard",
     "passwordReqLength": "At least 8 characters",
     "passwordReqUpper": "One uppercase letter",

@@ -8,94 +8,112 @@ import {
   SelectContent,
   SelectTrigger,
 } from '@/components/ui/select';
-import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/providers/i18n-provider';
 
 interface DataTablePaginationProps<TData> {
+  total?: number;
   table: Table<TData>;
+  isFetching?: boolean;
+  pageSizeOptions?: number[];
 }
 
-export function DataTablePagination<TData>({ table }: DataTablePaginationProps<TData>) {
+export function DataTablePagination<TData>({
+  table,
+  total,
+  isFetching,
+  pageSizeOptions = [10, 20, 50],
+}: DataTablePaginationProps<TData>) {
   const { t } = useI18n();
 
-  const totalCount = table.getFilteredRowModel().rows.length;
-  const selectedCount = table.getFilteredSelectedRowModel().rows.length;
+  const page = table.getState().pagination.pageIndex + 1;
+  const pageSize = table.getState().pagination.pageSize;
+  const resolvedTotal = total ?? table.getFilteredRowModel().rows.length;
+  const safeTotalPages = Math.max(1, table.getPageCount());
+  const from = resolvedTotal === 0 ? 0 : (page - 1) * pageSize + 1;
+  const to = Math.min(page * pageSize, resolvedTotal);
+
+  if (resolvedTotal === 0) return null;
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4 px-0 sm:px-4">
-      <div className="text-muted-foreground hidden flex-1 text-sm lg:flex">
-        {t.table.selectedRows
-          .replace('{selected}', String(selectedCount))
-          .replace('{total}', String(totalCount))}
-      </div>
-      <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-3 sm:gap-4 lg:w-fit">
-        <div className="hidden items-center gap-2 sm:flex">
-          <Label htmlFor="rows-per-page" className="text-sm font-medium">
-            {t.table.rowsPerPage}
-          </Label>
+    <div className="flex flex-col gap-3 border-t px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="text-muted-foreground flex items-center justify-between gap-3 text-xs sm:justify-start">
+        <span className="tabular-nums">
+          {t.accessControl.showingRange
+            .replace('{from}', String(from))
+            .replace('{to}', String(to))
+            .replace('{total}', String(resolvedTotal))}
+        </span>
+        <div className="flex items-center gap-2">
+          <span className="hidden sm:inline">{t.table.rowsPerPage}</span>
           <Select
-            value={`${table.getState().pagination.pageSize}`}
+            value={String(pageSize)}
             onValueChange={(value) => {
               table.setPageSize(Number(value));
             }}
           >
-            <SelectTrigger size="sm" className="w-20" id="rows-per-page">
-              <SelectValue placeholder={table.getState().pagination.pageSize} />
+            <SelectTrigger size="sm" className="h-7 w-[4.25rem] text-xs">
+              <SelectValue />
             </SelectTrigger>
             <SelectContent side="top">
-              {[10, 20, 30, 40, 50].map((pageSize) => (
-                <SelectItem key={pageSize} value={`${pageSize}`}>
-                  {pageSize}
+              {pageSizeOptions.map((size) => (
+                <SelectItem key={size} value={String(size)}>
+                  {size}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
-        <div className="flex w-fit shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap tabular-nums">
+      </div>
+
+      <div className="flex items-center justify-between gap-2 sm:justify-end">
+        <span className="text-muted-foreground text-xs font-medium tabular-nums">
           {t.table.pageOf
-            .replace('{page}', String(table.getState().pagination.pageIndex + 1))
-            .replace('{total}', String(Math.max(1, table.getPageCount())))}
-        </div>
-        <div className="ml-auto flex items-center gap-2 lg:ml-0">
+            .replace('{page}', String(page))
+            .replace('{total}', String(safeTotalPages))}
+        </span>
+        <div className="flex items-center gap-1">
           <Button
+            type="button"
+            size="icon-sm"
             variant="outline"
+            aria-label={t.table.firstPage}
+            className="hidden sm:inline-flex"
             onClick={() => table.setPageIndex(0)}
-            className="hidden h-8 w-8 p-0 lg:flex"
-            disabled={!table.getCanPreviousPage()}
+            disabled={!table.getCanPreviousPage() || isFetching}
           >
-            <span className="sr-only">{t.table.firstPage}</span>
-            <ChevronsLeft />
+            <ChevronsLeft className="size-4" />
           </Button>
           <Button
-            size="icon"
+            type="button"
+            size="icon-sm"
             variant="outline"
-            className="size-8"
+            aria-label={t.table.previousPage}
             onClick={() => table.previousPage()}
-            disabled={!table.getCanPreviousPage()}
+            disabled={!table.getCanPreviousPage() || isFetching}
           >
-            <span className="sr-only">{t.table.previousPage}</span>
-            <ChevronLeft />
+            <ChevronLeft className="size-4" />
           </Button>
           <Button
-            size="icon"
+            type="button"
+            size="icon-sm"
             variant="outline"
-            className="size-8"
+            aria-label={t.table.nextPage}
             onClick={() => table.nextPage()}
-            disabled={!table.getCanNextPage()}
+            disabled={!table.getCanNextPage() || isFetching}
           >
-            <span className="sr-only">{t.table.nextPage}</span>
-            <ChevronRight />
+            <ChevronRight className="size-4" />
           </Button>
           <Button
-            size="icon"
+            type="button"
+            size="icon-sm"
             variant="outline"
-            className="hidden size-8 lg:flex"
-            disabled={!table.getCanNextPage()}
-            onClick={() => table.setPageIndex(table.getPageCount() - 1)}
+            aria-label={t.table.lastPage}
+            className="hidden sm:inline-flex"
+            disabled={!table.getCanNextPage() || isFetching}
+            onClick={() => table.setPageIndex(safeTotalPages - 1)}
           >
-            <span className="sr-only">{t.table.lastPage}</span>
-            <ChevronsRight />
+            <ChevronsRight className="size-4" />
           </Button>
         </div>
       </div>

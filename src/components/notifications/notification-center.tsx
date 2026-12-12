@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, useEffect, useCallback } from 'react';
 import { useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
-import { Bell, Send, Search, BellOff, Loader2, ArrowUpRight, CheckCircle2 } from 'lucide-react';
+import { X, Bell, Send, Search, BellOff, Loader2, ArrowUpRight, CheckCircle2 } from 'lucide-react';
 
 import {
   Sheet,
@@ -131,9 +131,14 @@ export function NotificationCenter() {
 
   const notificationsQuery = useInfiniteQuery({
     initialPageParam: 1,
-    queryKey: ['notifications'],
     enabled: canReadNotifications,
-    queryFn: ({ pageParam }) => listNotifications({ limit: 10, page: pageParam }),
+    queryKey: ['notifications', inboxFilter],
+    queryFn: ({ pageParam }) =>
+      listNotifications({
+        limit: 20,
+        page: pageParam,
+        ...(inboxFilter === 'unread' ? { unreadOnly: true } : {}),
+      }),
     getNextPageParam: (lastPage) =>
       lastPage.meta.hasNextPage ? lastPage.meta.page + 1 : undefined,
   });
@@ -186,10 +191,17 @@ export function NotificationCenter() {
   }, [currentUserId, canManageDevices, configured, t.notifications.pushPreferenceError]);
 
   useEffect(() => {
-    if (composeOpen && canSend && canReadUsers && !recipientsSearchMutation.data) {
+    if (composeOpen && !sendToAll && canSend && canReadUsers && recipientsSearchMutation.isIdle) {
       searchRecipients('');
     }
-  }, [composeOpen, canReadUsers, canSend, recipientsSearchMutation.data, searchRecipients]);
+  }, [
+    composeOpen,
+    sendToAll,
+    canReadUsers,
+    canSend,
+    recipientsSearchMutation.isIdle,
+    searchRecipients,
+  ]);
 
   const enablePush = async () => {
     if (!currentUserId || !canManageDevices) return;
@@ -258,16 +270,22 @@ export function NotificationCenter() {
     ).values(),
   );
 
-  const visibleNotifications =
-    inboxFilter === 'unread' ? notifications.filter((item) => !item.readAt) : notifications;
+  const handleInboxFilterChange = (nextFilter: InboxFilter) => {
+    setInboxFilter(nextFilter);
+    inboxScrollRef.current?.scrollTo({ top: 0 });
+  };
 
   const recipientItems = recipientsSearchMutation.data?.items.filter(
     (user) => user.id !== currentUserId,
   );
 
   return (
-    <div className="@container/main flex w-full min-w-0 flex-col gap-6">
+    <div
+      data-viewport-fit="true"
+      className="@container/main flex min-h-0 w-full min-w-0 flex-1 flex-col gap-6"
+    >
       <PageHeader
+        className="shrink-0"
         title={t.notifications.title}
         icon={<Bell className="size-5" />}
         description={t.notifications.description}
@@ -321,8 +339,8 @@ export function NotificationCenter() {
       />
 
       {canReadNotifications && (
-        <Card className="gap-0 overflow-hidden py-0">
-          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b px-4 py-4 sm:px-5">
+        <Card className="flex min-h-0 flex-1 flex-col gap-0 overflow-hidden py-0">
+          <CardHeader className="flex shrink-0 flex-row flex-wrap items-center justify-between gap-3 border-b px-4 py-4 sm:px-5">
             <div className="min-w-0 flex-1">
               <CardTitle className="text-base">{t.notifications.inboxTitle}</CardTitle>
               <CardDescription className="mt-0.5 text-xs sm:text-sm">
@@ -333,7 +351,7 @@ export function NotificationCenter() {
             <div className="bg-muted ml-auto inline-flex w-fit shrink-0 rounded-lg p-0.5">
               <button
                 type="button"
-                onClick={() => setInboxFilter('all')}
+                onClick={() => handleInboxFilterChange('all')}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
                   inboxFilter === 'all'
                     ? 'bg-background text-foreground shadow-xs'
@@ -344,7 +362,7 @@ export function NotificationCenter() {
               </button>
               <button
                 type="button"
-                onClick={() => setInboxFilter('unread')}
+                onClick={() => handleInboxFilterChange('unread')}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
                   inboxFilter === 'unread'
                     ? 'bg-background text-foreground shadow-xs'
@@ -356,10 +374,7 @@ export function NotificationCenter() {
             </div>
           </CardHeader>
 
-          <CardContent
-            ref={inboxScrollRef}
-            className="max-h-[min(680px,calc(100dvh-16rem))] min-h-0 flex-1 overflow-y-auto p-0"
-          >
+          <CardContent ref={inboxScrollRef} className="min-h-0 flex-1 overflow-y-auto p-0">
             {notificationsQuery.isPending && (
               <div className="divide-y">
                 {Array.from({ length: 5 }).map((_, i) => (
@@ -386,7 +401,7 @@ export function NotificationCenter() {
 
             {!notificationsQuery.isPending &&
               !notificationsQuery.isError &&
-              visibleNotifications.length === 0 && (
+              notifications.length === 0 && (
                 <EmptyState
                   title={
                     inboxFilter === 'unread'
@@ -406,7 +421,7 @@ export function NotificationCenter() {
                         size="sm"
                         type="button"
                         variant="outline"
-                        onClick={() => setInboxFilter('all')}
+                        onClick={() => handleInboxFilterChange('all')}
                       >
                         {t.shell.allNotifications}
                       </Button>
@@ -415,9 +430,9 @@ export function NotificationCenter() {
                 />
               )}
 
-            {visibleNotifications.length > 0 && (
+            {notifications.length > 0 && (
               <div className="divide-y">
-                {visibleNotifications.map((notification) => {
+                {notifications.map((notification) => {
                   const isUnread = !notification.readAt;
                   return (
                     <button
@@ -557,16 +572,31 @@ export function NotificationCenter() {
                           <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
                           <Input
                             value={search}
-                            className="pl-8"
+                            className="pr-8 pl-8"
                             id="notification-recipient-search"
                             placeholder={t.notifications.searchPlaceholder}
                             onChange={(event) => setSearch(event.target.value)}
                             onKeyDown={(event) => {
                               if (event.key !== 'Enter') return;
                               event.preventDefault();
-                              searchRecipients(search.trim());
+                              const trimmed = search.trim();
+                              if (!trimmed) return;
+                              searchRecipients(trimmed);
                             }}
                           />
+                          {search && (
+                            <button
+                              type="button"
+                              aria-label={t.accessControl.clearSearch}
+                              className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 rounded-xs p-0.5"
+                              onClick={() => {
+                                setSearch('');
+                                searchRecipients('');
+                              }}
+                            >
+                              <X className="size-3.5" />
+                            </button>
+                          )}
                         </div>
                         {recipientsSearchMutation.isPending && (
                           <div className="space-y-2 rounded-lg border p-3">
@@ -590,7 +620,7 @@ export function NotificationCenter() {
                             </div>
                           ) : (
                             <>
-                              <div className="max-h-52 divide-y overflow-y-auto rounded-lg border">
+                              <div className="max-h-66 divide-y overflow-y-auto rounded-lg border">
                                 {recipientItems.map((user) => {
                                   const checked = selectedUserIds.includes(user.id);
                                   return (

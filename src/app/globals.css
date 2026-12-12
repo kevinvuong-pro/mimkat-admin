@@ -149,46 +149,46 @@ These serve as the fallback; there is no separate default.css file. */
   --sidebar-primary-foreground: oklch(0.97 0.014 254.604);
 }
 
+html[data-font='inter'] {
+  --font-sans: var(--font-inter);
+}
+html[data-font='roboto'] {
+  --font-sans: var(--font-roboto);
+}
+html[data-font='poppins'] {
+  --font-sans: var(--font-poppins);
+}
+html[data-font='geist'] {
+  --font-sans: var(--font-geist);
+}
+html[data-font='geistMono'] {
+  --font-sans: var(--font-geist-mono);
+}
+html[data-font='jakarta'] {
+  --font-sans: var(--font-jakarta);
+}
+html[data-font='nunito'] {
+  --font-sans: var(--font-nunito);
+}
+html[data-font='gabriela'] {
+  --font-sans: var(--font-gabriela);
+}
+html[data-font='outfit'] {
+  --font-sans: var(--font-outfit);
+}
+html[data-font='manrope'] {
+  --font-sans: var(--font-manrope);
+}
+html[data-font='dmSans'] {
+  --font-sans: var(--font-dm-sans);
+}
+html[data-font='greatVibes'] {
+  --font-sans: var(--font-great-vibes);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
-  }
-
-  html[data-font='inter'] {
-    --font-sans: var(--font-inter);
-  }
-  html[data-font='roboto'] {
-    --font-sans: var(--font-roboto);
-  }
-  html[data-font='poppins'] {
-    --font-sans: var(--font-poppins);
-  }
-  html[data-font='geist'] {
-    --font-sans: var(--font-geist);
-  }
-  html[data-font='geistMono'] {
-    --font-sans: var(--font-geist-mono);
-  }
-  html[data-font='jakarta'] {
-    --font-sans: var(--font-jakarta);
-  }
-  html[data-font='nunito'] {
-    --font-sans: var(--font-nunito);
-  }
-  html[data-font='gabriela'] {
-    --font-sans: var(--font-gabriela);
-  }
-  html[data-font='outfit'] {
-    --font-sans: var(--font-outfit);
-  }
-  html[data-font='manrope'] {
-    --font-sans: var(--font-manrope);
-  }
-  html[data-font='dmSans'] {
-    --font-sans: var(--font-dm-sans);
-  }
-  html[data-font='greatVibes'] {
-    --font-sans: var(--font-great-vibes);
   }
 
   body {

@@ -454,8 +454,7 @@
     "clearSearch": "Xóa tìm kiếm",
     "unsavedChanges": "Có thay đổi chưa lưu",
     "moreRolesCount": "+{count} vai trò khác",
-    "protectedAccount": "Được bảo vệ",
-    "systemRoleNameLocked": "Không thể đổi tên vai trò hệ thống."
+    "protectedAccount": "Được bảo vệ"
   },
   "pwa": {
     "installTitle": "Cài đặt ứng dụng",
@@ -484,7 +483,6 @@
     "unreadOnly": "Chưa đọc",
     "composeNotification": "Gửi thông báo",
     "noUnreadNotifications": "Bạn đã đọc hết — không còn thông báo chưa đọc.",
-    "clearFilters": "Xóa bộ lọc",
     "discardChanges": "Hoàn tác",
     "passwordReqLength": "Ít nhất 8 ký tự",
     "passwordReqUpper": "Một chữ cái in hoa",

@@ -11,6 +11,7 @@ interface SaveRoleRequest {
 interface ListRolesRequest {
   page: number;
   limit: number;
+  search?: string;
 }
 
 interface ListUsersRequest extends ListRolesRequest {
@@ -29,7 +30,17 @@ interface SavePermissionRequest {
   description: string;
 }
 
-type ListPermissionsRequest = ListRolesRequest;
+interface ListPermissionsRequest {
+  page: number;
+  limit: number;
+  search?: string;
+  resource?: string;
+}
+
+interface PermissionResourceOption {
+  count: number;
+  resource: string;
+}
 
 interface AssignUserRolesRequest {
   userId: string;
@@ -53,6 +64,8 @@ interface SavePermissionResponse extends SuccessResponse<RbacPermission> {}
 
 interface ListPermissionsResponse extends SuccessResponse<PaginatedData<RbacPermission>> {}
 
+interface ListPermissionResourcesResponse extends SuccessResponse<PermissionResourceOption[]> {}
+
 interface AssignUserRolesResponse extends SuccessResponse<null> {}
 
 interface DeletePermissionResponse extends SuccessResponse<null> {}
@@ -67,6 +80,7 @@ export type {
   ListPermissionsRequest,
   AssignUserRolesRequest,
   DeletePermissionRequest,
+  PermissionResourceOption,
 
   // Responses
   SaveRoleResponse,
@@ -77,4 +91,5 @@ export type {
   ListPermissionsResponse,
   AssignUserRolesResponse,
   DeletePermissionResponse,
+  ListPermissionResourcesResponse,
 };

@@ -31,7 +31,7 @@ export function PaginationBar({
   totalPages,
   onPageChange,
   onPageSizeChange,
-  pageSizeOptions = [10, 15, 25, 50],
+  pageSizeOptions = [10, 20, 50],
 }: PaginationBarProps) {
   const { t } = useI18n();
 

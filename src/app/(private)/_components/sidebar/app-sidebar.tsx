@@ -100,7 +100,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   return (
     <Sidebar {...props} variant={sidebarVariant} collapsible={sidebarCollapsible}>
-      <SidebarHeader className="pt-safe">
+      <SidebarHeader className="pt-[calc(0.5rem+env(safe-area-inset-top))]">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild size="lg" className="gap-2.5">
@@ -144,7 +144,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           ]}
         />
       </SidebarContent>
-      <SidebarFooter className="pb-safe">
+      <SidebarFooter className="pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
         <NavUser />
       </SidebarFooter>
     </Sidebar>

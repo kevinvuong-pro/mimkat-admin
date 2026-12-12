@@ -1,8 +1,9 @@
 'use client';
 
 import { useForm } from 'react-hook-form';
-import { useMemo, useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { Plus, Save, Pencil, Trash2, Loader2, KeyRound } from 'lucide-react';
 
 import {
@@ -41,18 +42,16 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { PaginationBar } from './pagination-bar';
 import type { RbacPermission } from '@/types/rbac';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
-import { createPermissionSchema, type PermissionFormValues } from './shared';
+import { listPermissions, listPermissionResources } from '@/services/rbac';
+import { errorMessage, createPermissionSchema, type PermissionFormValues } from './shared';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
 interface PermissionsTabProps {
   isSaving: boolean;
   canManage: boolean;
   isDeleting: boolean;
-  hasNextPage: boolean;
-  onLoadMore: () => void;
-  catalog: RbacPermission[];
-  isFetchingNextPage: boolean;
   onDelete: (permission: RbacPermission) => void;
   onCreate: (values: PermissionFormValues, onSuccess: () => void) => void;
   onUpdate: (
@@ -63,50 +62,58 @@ interface PermissionsTabProps {
 }
 
 export function PermissionsTab({
-  catalog,
   isSaving,
   onCreate,
   onDelete,
   onUpdate,
   canManage,
   isDeleting,
-  onLoadMore,
-  hasNextPage,
-  isFetchingNextPage,
 }: PermissionsTabProps) {
   const { t } = useI18n();
 
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(15);
+  const [pageSize, setPageSize] = useState(10);
   const [resourceFilter, setResourceFilter] = useState('__all__');
   const [dialogMode, setDialogMode] = useState<
     null | { type: 'create' } | { type: 'edit'; permission: RbacPermission }
   >(null);
 
-  const filteredPermissions = useMemo(() => {
-    if (resourceFilter === '__all__') return catalog;
-    return catalog.filter((permission) => permission.resource === resourceFilter);
-  }, [catalog, resourceFilter]);
-  const resourceCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const permission of catalog) {
-      counts.set(permission.resource, (counts.get(permission.resource) ?? 0) + 1);
+  const resourcesQuery = useQuery({
+    queryKey: ['rbac', 'permissions', 'resources'],
+    queryFn: listPermissionResources,
+  });
+
+  const selectedResource = resourceFilter === '__all__' ? undefined : resourceFilter;
+
+  const permissionsQuery = useQuery({
+    placeholderData: keepPreviousData,
+    queryKey: ['rbac', 'permissions', 'list', { page, pageSize, resource: selectedResource }],
+    queryFn: () =>
+      listPermissions({
+        page,
+        limit: pageSize,
+        resource: selectedResource,
+      }),
+  });
+
+  const permissions = permissionsQuery.data?.items ?? [];
+  const meta = permissionsQuery.data?.meta;
+  const total = meta?.total ?? 0;
+  const totalPages = meta?.totalPages ?? 1;
+  const resourceOptions = resourcesQuery.data ?? [];
+  const allResourcesCount = resourceOptions.reduce((sum, item) => sum + item.count, 0);
+
+  useEffect(() => {
+    if (meta?.totalPages !== undefined && meta.totalPages > 0 && page > meta.totalPages) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setPage(meta.totalPages);
     }
-    return [...counts.entries()].sort(([a], [b]) => a.localeCompare(b));
-  }, [catalog]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredPermissions.length / pageSize));
-  const safePage = Math.min(page, totalPages);
-
-  const paginatedPermissions = useMemo(() => {
-    const start = (safePage - 1) * pageSize;
-    return filteredPermissions.slice(start, start + pageSize);
-  }, [filteredPermissions, safePage, pageSize]);
+  }, [meta?.totalPages, page]);
 
   return (
     <>
-      <Card className="gap-0 overflow-hidden py-0">
-        <CardHeader className="flex flex-col gap-3 border-b px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <Card className="max-w-full min-w-0 gap-0 overflow-hidden py-0">
+        <CardHeader className="flex flex-col gap-3 border-b px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div className="min-w-0">
             <CardTitle className="text-base">{t.accessControl.permissionCatalog}</CardTitle>
             <CardDescription className="mt-0.5 text-xs sm:text-sm">
@@ -129,9 +136,10 @@ export function PermissionsTab({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="__all__">
-                  {t.accessControl.allResources} ({catalog.length})
+                  {t.accessControl.allResources}
+                  {resourcesQuery.data ? ` (${allResourcesCount})` : ''}
                 </SelectItem>
-                {resourceCounts.map(([resource, count]) => (
+                {resourceOptions.map(({ count, resource }) => (
                   <SelectItem key={resource} value={resource}>
                     <span className="font-mono">{resource}</span> ({count})
                   </SelectItem>
@@ -152,180 +160,176 @@ export function PermissionsTab({
         </CardHeader>
 
         <CardContent className="p-0">
-          {!paginatedPermissions.length ? (
-            <div className="text-muted-foreground flex flex-col items-center gap-2.5 px-4 py-12 text-center">
-              <KeyRound className="size-8 opacity-40" />
-              <p className="text-sm">
-                {resourceFilter !== '__all__'
-                  ? t.accessControl.noMatchingPermissions
-                  : t.accessControl.noPermissionsAvailable}
+          <div className="p-4 sm:p-5">
+            {permissionsQuery.error && (
+              <p role="alert" className="text-destructive mb-4 text-sm">
+                {errorMessage(permissionsQuery.error, t.accessControl.somethingWentWrong)}
               </p>
-              {resourceFilter !== '__all__' && (
-                <Button
-                  size="sm"
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setResourceFilter('__all__');
-                    setPage(1);
-                  }}
-                >
-                  {t.shell.clearFilters}
-                </Button>
-              )}
-            </div>
-          ) : (
-            <>
-              {/* Desktop compact table */}
-              <div className="hidden md:block">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-muted/40 hover:bg-muted/40">
-                      <TableHead className="w-[12rem] pl-4">
-                        {t.accessControl.resourceLabel}
-                      </TableHead>
-                      <TableHead className="w-[12rem]">{t.accessControl.actionLabel}</TableHead>
-                      <TableHead>{t.accessControl.descriptionLabel}</TableHead>
-                      {canManage && (
-                        <TableHead className="w-[7rem] pr-4 text-right">
-                          {t.accessControl.actionsColumn}
-                        </TableHead>
-                      )}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {paginatedPermissions.map((permission) => {
-                      const isReserved = permission.resource === '*' && permission.action === '*';
+            )}
 
-                      return (
-                        <TableRow key={permission.id}>
-                          <TableCell className="py-2.5 pl-4">
-                            <Badge variant="secondary" className="font-mono font-normal">
-                              {permission.resource}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="py-2.5 font-mono text-sm font-medium">
-                            {permission.action}
-                          </TableCell>
-                          <TableCell className="text-muted-foreground max-w-md truncate py-2.5 text-sm">
-                            {permission.description || t.accessControl.noDescription}
-                          </TableCell>
-                          {canManage && (
-                            <TableCell className="py-2.5 pr-4 text-right">
-                              {isReserved ? (
-                                <Badge variant="outline" className="text-[11px]">
-                                  {t.accessControl.systemOnly}
-                                </Badge>
-                              ) : (
-                                <div className="inline-flex items-center justify-end gap-1">
-                                  <Button
-                                    type="button"
-                                    size="icon-sm"
-                                    variant="ghost"
-                                    aria-label={t.accessControl.editPermission}
-                                    onClick={() => setDialogMode({ permission, type: 'edit' })}
-                                  >
-                                    <Pencil className="size-3.5" />
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    size="icon-sm"
-                                    variant="ghost"
-                                    disabled={isDeleting}
-                                    onClick={() => onDelete(permission)}
-                                    aria-label={t.accessControl.deletePermission}
-                                    className="text-destructive hover:text-destructive"
-                                  >
-                                    <Trash2 className="size-3.5" />
-                                  </Button>
-                                </div>
-                              )}
-                            </TableCell>
-                          )}
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
-
-              {/* Mobile compact list */}
-              <div className="divide-y md:hidden">
-                {paginatedPermissions.map((permission) => {
-                  const isReserved = permission.resource === '*' && permission.action === '*';
-
-                  return (
-                    <div
-                      key={permission.id}
-                      className="flex items-center justify-between gap-3 px-4 py-3"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="truncate font-mono text-sm font-medium">
-                            {permission.resource}/{permission.action}
-                          </span>
-                          {isReserved && (
-                            <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-[10px]">
-                              {t.accessControl.systemOnly}
-                            </Badge>
-                          )}
-                        </div>
-                        <p className="text-muted-foreground mt-0.5 line-clamp-2 text-xs">
-                          {permission.description || t.accessControl.noDescription}
-                        </p>
-                      </div>
-                      {canManage && !isReserved && (
-                        <div className="flex shrink-0 items-center gap-1">
-                          <Button
-                            type="button"
-                            size="icon-sm"
-                            variant="ghost"
-                            aria-label={t.accessControl.editPermission}
-                            onClick={() => setDialogMode({ permission, type: 'edit' })}
-                          >
-                            <Pencil className="size-4" />
-                          </Button>
-                          <Button
-                            type="button"
-                            size="icon-sm"
-                            variant="ghost"
-                            disabled={isDeleting}
-                            onClick={() => onDelete(permission)}
-                            aria-label={t.accessControl.deletePermission}
-                            className="text-destructive hover:text-destructive"
-                          >
-                            <Trash2 className="size-4" />
-                          </Button>
-                        </div>
-                      )}
+            {permissionsQuery.isLoading ? (
+              <div className="divide-y rounded-lg border">
+                {Array.from({ length: 6 }).map((_, index) => (
+                  <div key={index} className="flex items-center justify-between gap-4 px-4 py-3">
+                    <div className="flex items-center gap-4">
+                      <Skeleton className="h-6 w-24" />
+                      <Skeleton className="h-5 w-24" />
                     </div>
-                  );
-                })}
+                    <Skeleton className="hidden h-4 flex-1 md:block" />
+                    <Skeleton className="h-8 w-16" />
+                  </div>
+                ))}
               </div>
-            </>
-          )}
-
-          {hasNextPage && (
-            <div className="border-t px-4 py-2.5 text-center">
-              <Button
-                size="sm"
-                type="button"
-                variant="outline"
-                onClick={onLoadMore}
-                disabled={isFetchingNextPage}
+            ) : !permissions.length ? (
+              <div className="text-muted-foreground flex flex-col items-center gap-2.5 rounded-lg border px-4 py-12 text-center">
+                <KeyRound className="size-8 opacity-40" />
+                <p className="text-sm">
+                  {resourceFilter !== '__all__'
+                    ? t.accessControl.noMatchingPermissions
+                    : t.accessControl.noPermissionsAvailable}
+                </p>
+              </div>
+            ) : (
+              <div
+                className={`transition-opacity ${permissionsQuery.isPlaceholderData ? 'opacity-60' : ''}`}
               >
-                {isFetchingNextPage && <Loader2 className="size-3.5 animate-spin" />}
-                {isFetchingNextPage ? t.accessControl.loadingMore : t.accessControl.loadMore}
-              </Button>
-            </div>
-          )}
+                {/* Desktop compact table */}
+                <div className="hidden max-w-full overflow-x-auto rounded-lg border md:block">
+                  <Table>
+                    <TableHeader className="bg-muted">
+                      <TableRow>
+                        <TableHead className="w-[12rem] pl-4">
+                          {t.accessControl.resourceLabel}
+                        </TableHead>
+                        <TableHead className="w-[12rem]">{t.accessControl.actionLabel}</TableHead>
+                        <TableHead>{t.accessControl.descriptionLabel}</TableHead>
+                        {canManage && (
+                          <TableHead className="w-[7rem] pr-4 text-right">
+                            {t.accessControl.actionsColumn}
+                          </TableHead>
+                        )}
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {permissions.map((permission) => {
+                        const isReserved = permission.resource === '*' && permission.action === '*';
+
+                        return (
+                          <TableRow key={permission.id}>
+                            <TableCell className="py-2.5 pl-4">
+                              <Badge variant="secondary" className="font-mono font-normal">
+                                {permission.resource}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="py-2.5 font-mono text-sm font-medium">
+                              {permission.action}
+                            </TableCell>
+                            <TableCell className="text-muted-foreground max-w-md truncate py-2.5 text-sm">
+                              {permission.description || t.accessControl.noDescription}
+                            </TableCell>
+                            {canManage && (
+                              <TableCell className="py-2.5 pr-4 text-right">
+                                {isReserved ? (
+                                  <Badge variant="outline" className="text-[11px]">
+                                    {t.accessControl.systemOnly}
+                                  </Badge>
+                                ) : (
+                                  <div className="inline-flex items-center justify-end gap-1">
+                                    <Button
+                                      type="button"
+                                      size="icon-sm"
+                                      variant="ghost"
+                                      aria-label={t.accessControl.editPermission}
+                                      onClick={() => setDialogMode({ permission, type: 'edit' })}
+                                    >
+                                      <Pencil className="size-3.5" />
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      size="icon-sm"
+                                      variant="ghost"
+                                      disabled={isDeleting}
+                                      onClick={() => onDelete(permission)}
+                                      aria-label={t.accessControl.deletePermission}
+                                      className="text-destructive hover:text-destructive"
+                                    >
+                                      <Trash2 className="size-3.5" />
+                                    </Button>
+                                  </div>
+                                )}
+                              </TableCell>
+                            )}
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                {/* Mobile compact list */}
+                <div className="divide-y rounded-lg border md:hidden">
+                  {permissions.map((permission) => {
+                    const isReserved = permission.resource === '*' && permission.action === '*';
+
+                    return (
+                      <div
+                        key={permission.id}
+                        className="flex items-center justify-between gap-3 px-4 py-3"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="truncate font-mono text-sm font-medium">
+                              {permission.resource}/{permission.action}
+                            </span>
+                            {isReserved && (
+                              <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-[10px]">
+                                {t.accessControl.systemOnly}
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="text-muted-foreground mt-0.5 line-clamp-2 text-xs">
+                            {permission.description || t.accessControl.noDescription}
+                          </p>
+                        </div>
+                        {canManage && !isReserved && (
+                          <div className="flex shrink-0 items-center gap-1">
+                            <Button
+                              type="button"
+                              size="icon-sm"
+                              variant="ghost"
+                              aria-label={t.accessControl.editPermission}
+                              onClick={() => setDialogMode({ permission, type: 'edit' })}
+                            >
+                              <Pencil className="size-4" />
+                            </Button>
+                            <Button
+                              type="button"
+                              size="icon-sm"
+                              variant="ghost"
+                              disabled={isDeleting}
+                              onClick={() => onDelete(permission)}
+                              aria-label={t.accessControl.deletePermission}
+                              className="text-destructive hover:text-destructive"
+                            >
+                              <Trash2 className="size-4" />
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
 
           <PaginationBar
-            page={safePage}
+            page={page}
+            total={total}
             pageSize={pageSize}
             onPageChange={setPage}
             totalPages={totalPages}
-            total={filteredPermissions.length}
+            isFetching={permissionsQuery.isFetching}
             onPageSizeChange={(nextSize) => {
               setPageSize(nextSize);
               setPage(1);

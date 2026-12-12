@@ -18,9 +18,9 @@ export function PageHeader({ icon, title, actions, className, description }: Pag
         className,
       )}
     >
-      <div className="flex min-w-0 items-start gap-3">
+      <div className="flex min-w-0 items-center gap-3">
         {icon && (
-          <div className="bg-primary/10 text-primary ring-primary/15 mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg ring-1 sm:size-10">
+          <div className="bg-primary/10 text-primary ring-primary/15 flex size-9 shrink-0 items-center justify-center rounded-lg ring-1 sm:size-10">
             {icon}
           </div>
         )}
