@@ -18,14 +18,20 @@ import {
 } from '../auth/auth-token-storage';
 import { getDeviceHeaders } from '../device/device-info';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
+const getApiUrl = (): string => {
+  const url = process.env.NEXT_PUBLIC_API_URL?.trim();
+  if (!url) {
+    throw new Error('NEXT_PUBLIC_API_URL is not configured');
+  }
+  return url.replace(/\/+$/, '');
+};
 
 let isRefreshing = false;
 const refreshQueue = new RefreshQueue();
 
 const apiClient = axios.create({
   timeout: 30_000,
-  baseURL: API_URL,
+  baseURL: process.env.NEXT_PUBLIC_API_URL,
   headers: { 'Content-Type': 'application/json' },
 });
 apiClient.interceptors.request.use(async (config) => {
@@ -78,7 +84,7 @@ apiClient.interceptors.response.use(
           if (!refreshToken) throw new MissingRefreshTokenError();
 
           const refreshResponse = await axios.post(
-            `${API_URL}/auth/refresh`,
+            `${getApiUrl()}/auth/refresh`,
             { refreshToken },
             { timeout: 15_000, headers: await getDeviceHeaders() },
           );
@@ -110,4 +116,4 @@ apiClient.interceptors.response.use(
   },
 );
 
-export { apiClient };
+export { apiClient, getApiUrl };

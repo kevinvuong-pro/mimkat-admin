@@ -15,7 +15,6 @@ interface ListRolesRequest {
 }
 
 interface ListUsersRequest extends ListRolesRequest {
-  search: string;
   isActive?: boolean;
 }
 

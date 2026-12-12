@@ -17,6 +17,7 @@ export interface RbacRole {
 export interface RbacUser {
   id: string;
   email: string;
+  isActive?: boolean;
   avatar: null | string;
   fullName: null | string;
   username: null | string;

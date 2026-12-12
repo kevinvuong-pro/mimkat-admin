@@ -33,7 +33,7 @@ interface ChatConversation {
   members: { user: ChatUser; userId: string }[];
 }
 
-type ChatResponse<T> = { data: T } & SuccessResponse<T>;
+type ChatResponse<T> = SuccessResponse<T>;
 
 // Request
 interface ChatListRequest {

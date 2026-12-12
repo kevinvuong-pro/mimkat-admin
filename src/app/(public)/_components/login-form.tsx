@@ -3,12 +3,12 @@
 import { z } from 'zod';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useSearchParams } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useRef, useMemo, useState, useEffect } from 'react';
 
 import {
   Form,
@@ -30,13 +30,26 @@ export function LoginForm() {
   const searchParams = useSearchParams();
 
   const [showPassword, setShowPassword] = useState(false);
+  const shownOAuthErrorRef = useRef<null | string>(null);
 
   const { mutate, isPending } = useMutation({ mutationFn: login });
 
-  const FormSchema = z.object({
-    email: z.string().email(t.login.invalidEmail),
-    password: z.string().min(1, t.login.passwordRequired),
-  });
+  const oauthError = searchParams.get('error');
+  useEffect(() => {
+    if (oauthError && shownOAuthErrorRef.current !== oauthError) {
+      shownOAuthErrorRef.current = oauthError;
+      toast.error(t.accessControl.somethingWentWrong);
+    }
+  }, [oauthError, t.accessControl.somethingWentWrong]);
+
+  const FormSchema = useMemo(
+    () =>
+      z.object({
+        email: z.string().email(t.login.invalidEmail),
+        password: z.string().min(1, t.login.passwordRequired),
+      }),
+    [t.login.invalidEmail, t.login.passwordRequired],
+  );
 
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),

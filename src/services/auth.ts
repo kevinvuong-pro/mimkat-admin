@@ -14,99 +14,55 @@ import {
   ResendVerificationResponse,
 } from '@/types';
 import { apiClient } from '@/lib/api/api-client';
-import { handleApiError } from '@/lib/api/error-handler';
+import { executeRequest } from '@/lib/api/error-handler';
+import { revokeCurrentPushToken } from '@/lib/notifications/push-sync';
 import { setTokens, clearTokens, getRefreshToken } from '@/lib/auth/auth-token-storage';
 
 const login = async (data: LoginRequest) => {
-  try {
-    const endpoint = '/auth/login';
-
-    const response: LoginResponse = await apiClient.post(endpoint, data);
-    setTokens(response.data.accessToken, response.data.refreshToken, true);
-
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
+  const result = await executeRequest<LoginResponse['data']>(() =>
+    apiClient.post('/auth/login', data),
+  );
+  setTokens(result.accessToken, result.refreshToken, true);
+  return result;
 };
 
 const logout = async () => {
+  await revokeCurrentPushToken();
   try {
-    const endpoint = '/auth/logout';
-
-    const response: LogoutResponse = await apiClient.post(endpoint, {
-      refreshToken: getRefreshToken(),
-    });
-
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
+    return await executeRequest<LogoutResponse['data']>(() =>
+      apiClient.post('/auth/logout', {
+        refreshToken: getRefreshToken(),
+      }),
+    );
   } finally {
     clearTokens();
   }
 };
 
-const register = async (data: RegisterRequest) => {
-  try {
-    const endpoint = '/auth/register';
+const register = (data: RegisterRequest) =>
+  executeRequest<RegisterResponse['data']>(() => apiClient.post('/auth/register', data));
 
-    const response: RegisterResponse = await apiClient.post(endpoint, data);
-
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
-};
-
-const verifyEmail = async (data: VerifyEmailRequest) => {
-  try {
-    const endpoint = '/verification/email';
-
-    const response: VerifyEmailResponse = await apiClient.get(endpoint, {
-      params: { token: data.token },
-    });
-
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
-};
+const verifyEmail = (data: VerifyEmailRequest) =>
+  executeRequest<VerifyEmailResponse['data']>(() =>
+    apiClient.post('/verification/email', { token: data.token }),
+  );
 
 const resetPassword = async (data: ResetPasswordRequest) => {
-  try {
-    const endpoint = '/verification/reset-password';
-
-    const response: ResetPasswordResponse = await apiClient.post(endpoint, data);
-    clearTokens();
-
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
+  const result = await executeRequest<ResetPasswordResponse['data']>(() =>
+    apiClient.post('/verification/reset-password', data),
+  );
+  clearTokens();
+  return result;
 };
 
-const forgotPassword = async (data: ForgotPasswordRequest) => {
-  try {
-    const endpoint = '/verification/forgot-password';
+const forgotPassword = (data: ForgotPasswordRequest) =>
+  executeRequest<ForgotPasswordResponse['data']>(() =>
+    apiClient.post('/verification/forgot-password', data),
+  );
 
-    const response: ForgotPasswordResponse = await apiClient.post(endpoint, data);
-
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
-};
-
-const resendVerification = async (data: ResendVerificationRequest) => {
-  try {
-    const endpoint = '/verification/resend';
-
-    const response: ResendVerificationResponse = await apiClient.post(endpoint, data);
-
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
-};
+const resendVerification = (data: ResendVerificationRequest) =>
+  executeRequest<ResendVerificationResponse['data']>(() =>
+    apiClient.post('/verification/resend', data),
+  );
 
 export { login, logout, register, verifyEmail, resetPassword, forgotPassword, resendVerification };

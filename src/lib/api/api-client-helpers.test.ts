@@ -41,9 +41,10 @@ describe('api-client helpers', () => {
     expect(secondReject).toHaveBeenCalledWith(error);
   });
 
-  it('identifies only login and refresh endpoints', () => {
+  it('identifies login, refresh, and logout endpoints', () => {
     expect(isRefreshEndpoint('/auth/login')).toBe(true);
     expect(isRefreshEndpoint('/auth/refresh')).toBe(true);
+    expect(isRefreshEndpoint('/auth/logout')).toBe(true);
     expect(isRefreshEndpoint('/users/me')).toBe(false);
     expect(isRefreshEndpoint()).toBe(false);
   });

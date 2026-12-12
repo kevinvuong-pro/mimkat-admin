@@ -25,171 +25,76 @@ import type {
   ManageConversationMembersResponse,
 } from '@/types';
 import { apiClient } from '@/lib/api/api-client';
-import { handleApiError } from '@/lib/api/error-handler';
+import { executeRequest } from '@/lib/api/error-handler';
 
-async function getIceServers() {
-  try {
-    const endpoint = '/chat/ice-servers';
+const getIceServers = () =>
+  executeRequest<IceServersResponse['data']>(() => apiClient.get('/chat/ice-servers'));
 
-    const response: IceServersResponse = await apiClient.get(endpoint);
+const searchChatUsers = (data: ChatSearchUsersRequest) =>
+  executeRequest<SearchChatUsersResponse['data']>(() =>
+    apiClient.get('/chat/users', { params: data }),
+  );
 
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
-}
-
-async function searchChatUsers(data: ChatSearchUsersRequest) {
-  try {
-    const endpoint = '/chat/users';
-
-    const response: SearchChatUsersResponse = await apiClient.get(endpoint, { params: data });
-
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
-}
-
-async function sendChatMessage(data: SendChatMessageRequest) {
-  try {
-    const endpoint = `/chat/conversations/${data.conversationId}/messages`;
-
-    const response: SendChatMessageResponse = await apiClient.post(endpoint, {
+const sendChatMessage = (data: SendChatMessageRequest) =>
+  executeRequest<SendChatMessageResponse['data']>(() =>
+    apiClient.post(`/chat/conversations/${data.conversationId}/messages`, {
       content: data.content,
-    });
+    }),
+  );
 
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
-}
+const getUnreadSummary = () =>
+  executeRequest<UnreadSummaryResponse['data']>(() => apiClient.get('/chat/unread-summary'));
 
-async function getUnreadSummary() {
-  try {
-    const endpoint = '/chat/unread-summary';
-
-    const response: UnreadSummaryResponse = await apiClient.get(endpoint);
-
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
-}
-
-async function listChatMessages(data: ListChatMessagesRequest) {
-  try {
-    const endpoint = `/chat/conversations/${data.conversationId}/messages`;
-
-    const response: ListChatMessagesResponse = await apiClient.get(endpoint, {
+const listChatMessages = (data: ListChatMessagesRequest) =>
+  executeRequest<ListChatMessagesResponse['data']>(() =>
+    apiClient.get(`/chat/conversations/${data.conversationId}/messages`, {
       params: { page: data.page, limit: data.limit },
-    });
+    }),
+  );
 
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
-}
+const listConversations = (data: ListConversationsRequest) =>
+  executeRequest<ListConversationsResponse['data']>(() =>
+    apiClient.get('/chat/conversations', { params: data }),
+  );
 
-async function listConversations(data: ListConversationsRequest) {
-  try {
-    const endpoint = '/chat/conversations';
+const markConversationRead = (data: MarkConversationReadRequest) =>
+  executeRequest<MarkConversationReadResponse['data']>(() =>
+    apiClient.post(`/chat/conversations/${data.conversationId}/read`),
+  );
 
-    const response: ListConversationsResponse = await apiClient.get(endpoint, { params: data });
-
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
-}
-
-async function markConversationRead(data: MarkConversationReadRequest) {
-  try {
-    const endpoint = `/chat/conversations/${data.conversationId}/read`;
-
-    const response: MarkConversationReadResponse = await apiClient.post(endpoint);
-
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
-}
-
-async function addConversationMembers(data: ManageConversationMembersRequest) {
-  try {
-    const endpoint = `/chat/conversations/${data.conversationId}/members`;
-
-    const response: ManageConversationMembersResponse = await apiClient.post(endpoint, {
+const addConversationMembers = (data: ManageConversationMembersRequest) =>
+  executeRequest<ManageConversationMembersResponse['data']>(() =>
+    apiClient.post(`/chat/conversations/${data.conversationId}/members`, {
       memberIds: data.memberIds,
-    });
+    }),
+  );
 
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
-}
+const createGroupConversation = (data: CreateGroupConversationRequest) =>
+  executeRequest<CreateGroupConversationResponse['data']>(() =>
+    apiClient.post('/chat/conversations/groups', data),
+  );
 
-async function createGroupConversation(data: CreateGroupConversationRequest) {
-  try {
-    const endpoint = '/chat/conversations/groups';
+const deleteGroupConversation = (data: DeleteGroupConversationRequest) =>
+  executeRequest<DeleteGroupConversationResponse['data']>(() =>
+    apiClient.delete(`/chat/conversations/${data.conversationId}`),
+  );
 
-    const response: CreateGroupConversationResponse = await apiClient.post(endpoint, data);
-
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
-}
-
-async function deleteGroupConversation(data: DeleteGroupConversationRequest) {
-  try {
-    const endpoint = `/chat/conversations/${data.conversationId}`;
-
-    const response: DeleteGroupConversationResponse = await apiClient.delete(endpoint);
-
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
-}
-
-async function updateGroupConversation(data: UpdateGroupConversationRequest) {
-  try {
-    const endpoint = `/chat/conversations/${data.conversationId}`;
-
-    const response: UpdateGroupConversationResponse = await apiClient.patch(endpoint, {
+const updateGroupConversation = (data: UpdateGroupConversationRequest) =>
+  executeRequest<UpdateGroupConversationResponse['data']>(() =>
+    apiClient.patch(`/chat/conversations/${data.conversationId}`, {
       title: data.title,
-    });
+    }),
+  );
 
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
-}
+const createDirectConversation = (data: CreateDirectConversationRequest) =>
+  executeRequest<CreateDirectConversationResponse['data']>(() =>
+    apiClient.post('/chat/conversations/direct', data),
+  );
 
-async function createDirectConversation(data: CreateDirectConversationRequest) {
-  try {
-    const endpoint = '/chat/conversations/direct';
-
-    const response: CreateDirectConversationResponse = await apiClient.post(endpoint, data);
-
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
-}
-
-async function removeConversationMember(data: RemoveConversationMemberRequest) {
-  try {
-    const endpoint = `/chat/conversations/${data.conversationId}/members/${data.memberId}`;
-
-    const response: RemoveConversationMemberResponse = await apiClient.delete(endpoint);
-
-    return response.data;
-  } catch (error) {
-    throw handleApiError(error);
-  }
-}
+const removeConversationMember = (data: RemoveConversationMemberRequest) =>
+  executeRequest<RemoveConversationMemberResponse['data']>(() =>
+    apiClient.delete(`/chat/conversations/${data.conversationId}/members/${data.memberId}`),
+  );
 
 export {
   getIceServers,

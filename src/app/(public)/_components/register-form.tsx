@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { useState, useEffect } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -21,7 +21,11 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/providers/i18n-provider';
 import { register, resendVerification } from '@/services/auth';
-import { PASSWORD_MIN_LENGTH } from '@/lib/validation/password';
+import {
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_COMPLEXITY_REGEX,
+  getPasswordRequirementChecks,
+} from '@/lib/validation/password';
 
 export function RegisterForm() {
   const { t } = useI18n();
@@ -45,16 +49,23 @@ export function RegisterForm() {
     }
   }, [countdown]);
 
-  const FormSchema = z
-    .object({
-      confirmPassword: z.string().min(1, t.register.confirmPasswordRequired),
-      password: z.string().min(PASSWORD_MIN_LENGTH, t.register.passwordMinLength),
-      email: z.string().min(1, t.register.emailRequired).email(t.register.emailInvalid),
-    })
-    .refine((data) => data.password === data.confirmPassword, {
-      path: ['confirmPassword'],
-      message: t.register.passwordsDoNotMatch,
-    });
+  const FormSchema = useMemo(
+    () =>
+      z
+        .object({
+          confirmPassword: z.string().min(1, t.register.confirmPasswordRequired),
+          email: z.string().min(1, t.register.emailRequired).email(t.register.emailInvalid),
+          password: z
+            .string()
+            .min(PASSWORD_MIN_LENGTH, t.register.passwordMinLength)
+            .regex(PASSWORD_COMPLEXITY_REGEX, t.resetPassword.passwordPattern),
+        })
+        .refine((data) => data.password === data.confirmPassword, {
+          path: ['confirmPassword'],
+          message: t.register.passwordsDoNotMatch,
+        }),
+    [t],
+  );
 
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
@@ -66,7 +77,12 @@ export function RegisterForm() {
   });
 
   const watchedPassword = useWatch({ name: 'password', control: form.control }) ?? '';
-  const hasMinLength = watchedPassword.length >= PASSWORD_MIN_LENGTH;
+  const passwordChecks = getPasswordRequirementChecks(watchedPassword, {
+    length: t.shell.passwordReqLength,
+    upper: t.shell.passwordReqUpper,
+    lower: t.shell.passwordReqLower,
+    number: t.shell.passwordReqNumber,
+  });
 
   const formatTime = (seconds: number) => {
     const secs = seconds % 60;
@@ -154,18 +170,23 @@ export function RegisterForm() {
                   </button>
                 </div>
               </FormControl>
-              <p
-                className={`mt-1.5 flex items-center gap-1.5 text-xs ${
-                  hasMinLength ? 'text-success' : 'text-muted-foreground'
-                }`}
-              >
-                {hasMinLength ? (
-                  <CheckCircle2 className="size-3.5 shrink-0" />
-                ) : (
-                  <Circle className="size-3.5 shrink-0 opacity-50" />
-                )}
-                <span>{t.shell.passwordReqLength}</span>
-              </p>
+              <ul className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                {passwordChecks.map(({ met, label }) => (
+                  <li
+                    key={label}
+                    className={`flex items-center gap-1.5 ${
+                      met ? 'text-success' : 'text-muted-foreground'
+                    }`}
+                  >
+                    {met ? (
+                      <CheckCircle2 className="size-3.5 shrink-0" />
+                    ) : (
+                      <Circle className="size-3.5 shrink-0 opacity-50" />
+                    )}
+                    <span>{label}</span>
+                  </li>
+                ))}
+              </ul>
               <FormMessage />
             </FormItem>
           )}

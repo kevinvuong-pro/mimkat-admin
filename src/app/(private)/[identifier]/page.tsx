@@ -30,6 +30,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { DEFAULT_AVATAR_URL } from '@/lib/utils';
+import { PASSWORD_MIN_LENGTH, PASSWORD_COMPLEXITY_REGEX } from '@/lib/validation/password';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
 import { hasPermission } from '@/lib/auth/permissions';
@@ -71,8 +72,8 @@ function createPasswordSchema(
       confirmPassword: z.string().min(1, messages.confirmRequired),
       newPassword: z
         .string()
-        .min(8, messages.minLength)
-        .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/, messages.pattern),
+        .min(PASSWORD_MIN_LENGTH, messages.minLength)
+        .regex(PASSWORD_COMPLEXITY_REGEX, messages.pattern),
     })
     .refine((values) => values.newPassword === values.confirmPassword, {
       path: ['confirmPassword'],

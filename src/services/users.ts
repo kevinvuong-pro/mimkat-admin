@@ -11,19 +11,12 @@ import {
   GetProfileByIdentifierResponse,
 } from '@/types';
 import { apiClient } from '@/lib/api/api-client';
+import { executeRequest } from '@/lib/api/error-handler';
 import { clearTokens } from '@/lib/auth/auth-token-storage';
-import { executeRequest, handleApiError } from '@/lib/api/error-handler';
+import { revokeCurrentPushToken } from '@/lib/notifications/push-sync';
 
 const getMe = (): Promise<CurrentUser> =>
   executeRequest<GetMeResponse['data']>(() => apiClient.get('/users/me'));
-
-const logoutDevice = async (sessionId: string) => {
-  try {
-    await apiClient.delete(`/users/sessions/${sessionId}`);
-  } catch (error) {
-    throw handleApiError(error);
-  }
-};
 
 const uploadAvatar = (data: UploadAvatarRequest) => {
   const formData = new FormData();
@@ -39,6 +32,7 @@ const updateProfile = (data: UpdateProfileRequest) =>
   executeRequest<UpdateProfileResponse['data']>(() => apiClient.put('/users/me', data));
 
 const changePassword = async (data: ChangePasswordRequest) => {
+  await revokeCurrentPushToken();
   const result = await executeRequest<ChangePasswordResponse['data']>(() =>
     apiClient.put('/users/password', data),
   );
@@ -48,7 +42,7 @@ const changePassword = async (data: ChangePasswordRequest) => {
 
 const getProfileByIdentifier = (data: GetProfileByIdentifierRequest) =>
   executeRequest<GetProfileByIdentifierResponse['data']>(() =>
-    apiClient.get(`/users/${data.identifier}`),
+    apiClient.get(`/users/${encodeURIComponent(data.identifier)}`),
   );
 
-export { getMe, logoutDevice, uploadAvatar, updateProfile, changePassword, getProfileByIdentifier };
+export { getMe, uploadAvatar, updateProfile, changePassword, getProfileByIdentifier };

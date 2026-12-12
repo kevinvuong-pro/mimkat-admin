@@ -115,16 +115,18 @@ const withLocalStorageLock = async <T>(task: () => Promise<T>): Promise<T> => {
     acquired = tryAcquire();
   }
 
+  if (!acquired) {
+    throw new Error('Timed out waiting for auth refresh lock');
+  }
+
   try {
     return await task();
   } finally {
-    if (acquired) {
-      try {
-        const current = parseStorageLock(storage.getItem(STORAGE_LOCK_KEY));
-        if (current?.owner === owner) storage.removeItem(STORAGE_LOCK_KEY);
-      } catch {
-        // Ignore storage cleanup errors in privacy-restricted browsers
-      }
+    try {
+      const current = parseStorageLock(storage.getItem(STORAGE_LOCK_KEY));
+      if (current?.owner === owner) storage.removeItem(STORAGE_LOCK_KEY);
+    } catch {
+      // Ignore storage cleanup errors in privacy-restricted browsers
     }
   }
 };
@@ -162,7 +164,7 @@ const isTerminalRefreshError = (error: unknown): boolean => {
 };
 
 const isRefreshEndpoint = (url?: string): boolean =>
-  ['/auth/login', '/auth/refresh'].some((path) => url?.includes(path));
+  ['/auth/login', '/auth/refresh', '/auth/logout'].some((path) => url?.includes(path));
 
 const getCurrentPath = (): string =>
   typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '/';
