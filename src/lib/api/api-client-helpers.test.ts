@@ -84,6 +84,104 @@ describe('api-client helpers', () => {
     await expect(withRefreshLock(async () => 'ok')).resolves.toBe('ok');
   });
 
+  it('serializes concurrent tasks via localStorage lock when Web Locks API is unavailable', async () => {
+    const store = new Map<string, string>();
+    const listeners = new Set<(event: StorageEvent) => void>();
+    const fakeStorage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, value);
+      },
+      removeItem: (key: string) => {
+        store.delete(key);
+        listeners.forEach((listener) => listener({ key } as StorageEvent));
+      },
+    };
+    const originalWindow = globalThis.window;
+    const originalNavigator = globalThis.navigator;
+    Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true });
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: {
+        localStorage: fakeStorage,
+        addEventListener: (_: string, listener: (event: StorageEvent) => void) => {
+          listeners.add(listener);
+        },
+        removeEventListener: (_: string, listener: (event: StorageEvent) => void) => {
+          listeners.delete(listener);
+        },
+      },
+    });
+
+    try {
+      const order: string[] = [];
+      let releaseFirst!: () => void;
+      const firstStarted = new Promise<void>((resolve) => {
+        void withRefreshLock(async () => {
+          order.push('first:start');
+          resolve();
+          await new Promise<void>((done) => {
+            releaseFirst = done;
+          });
+          order.push('first:end');
+          return 'first';
+        });
+      });
+
+      await firstStarted;
+      const secondPromise = withRefreshLock(async () => {
+        order.push('second:start');
+        return 'second';
+      });
+
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(order).toEqual(['first:start']);
+
+      releaseFirst();
+      await expect(secondPromise).resolves.toBe('second');
+      expect(order).toEqual(['first:start', 'first:end', 'second:start']);
+      expect(store.size).toBe(0);
+    } finally {
+      Object.defineProperty(globalThis, 'window', { value: originalWindow, configurable: true });
+      Object.defineProperty(globalThis, 'navigator', {
+        value: originalNavigator,
+        configurable: true,
+      });
+    }
+  });
+
+  it('reclaims an expired localStorage lock', async () => {
+    const store = new Map<string, string>([
+      ['mimkat-auth-refresh-lock', JSON.stringify({ owner: 'crashed-tab', expiresAt: 1 })],
+    ]);
+    const originalWindow = globalThis.window;
+    const originalNavigator = globalThis.navigator;
+    Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true });
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: {
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        localStorage: {
+          getItem: (key: string) => store.get(key) ?? null,
+          setItem: (key: string, value: string) => store.set(key, value),
+          removeItem: (key: string) => store.delete(key),
+        },
+      },
+    });
+
+    try {
+      await expect(withRefreshLock(async () => 'recovered')).resolves.toBe('recovered');
+      expect(store.size).toBe(0);
+    } finally {
+      Object.defineProperty(globalThis, 'window', { value: originalWindow, configurable: true });
+      Object.defineProperty(globalThis, 'navigator', {
+        value: originalNavigator,
+        configurable: true,
+      });
+    }
+  });
+
   it('does not redirect during server-side execution', () => {
     expect(() => redirectToLogin('/sessions')).not.toThrow();
   });

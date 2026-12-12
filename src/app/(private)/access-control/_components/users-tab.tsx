@@ -471,7 +471,8 @@ function UserRoleSheet({
             <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
             <Input
               value={roleSearch}
-              className="h-9 pr-8 pl-8 text-sm"
+              enterKeyHint="search"
+              className="h-9 pr-8 pl-8 md:text-sm"
               placeholder={t.accessControl.searchRolesPlaceholder}
               onChange={(event) => setRoleSearch(event.target.value)}
             />

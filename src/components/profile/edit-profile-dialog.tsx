@@ -17,13 +17,13 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import {
-  Dialog,
-  DialogTitle,
-  DialogFooter,
-  DialogHeader,
-  DialogContent,
-  DialogDescription,
-} from '@/components/ui/dialog';
+  Sheet,
+  SheetTitle,
+  SheetFooter,
+  SheetHeader,
+  SheetContent,
+  SheetDescription,
+} from '@/components/ui/sheet';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { updateProfile } from '@/services/users';
@@ -123,55 +123,78 @@ export function EditProfileDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{t.editProfile.title}</DialogTitle>
-          <DialogDescription>{t.editProfile.description}</DialogDescription>
-        </DialogHeader>
+    <Sheet
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && isPending) return;
+        onOpenChange(nextOpen);
+      }}
+    >
+      <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
+        <SheetHeader className="shrink-0 border-b px-4 py-4 pr-12 sm:px-6">
+          <SheetTitle className="text-base">{t.editProfile.title}</SheetTitle>
+          <SheetDescription className="text-xs sm:text-sm">
+            {t.editProfile.description}
+          </SheetDescription>
+        </SheetHeader>
 
         <Form {...form}>
-          <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)}>
-            <FormField
-              name="fullName"
-              control={form.control}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t.editProfile.fullName}</FormLabel>
-                  <FormControl>
-                    <Input {...field} placeholder={t.editProfile.fullName} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              name="username"
-              control={form.control}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t.editProfile.username}</FormLabel>
-                  <FormControl>
-                    <Input {...field} placeholder={t.editProfile.username} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              name="phoneNumber"
-              control={form.control}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t.editProfile.phoneNumber}</FormLabel>
-                  <FormControl>
-                    <Input {...field} placeholder={t.editProfile.phoneNumber} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <DialogFooter className="pt-2">
+          <form className="flex min-h-0 flex-1 flex-col" onSubmit={form.handleSubmit(onSubmit)}>
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6">
+              <FormField
+                name="fullName"
+                control={form.control}
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t.editProfile.fullName}</FormLabel>
+                    <FormControl>
+                      <Input {...field} autoComplete="name" placeholder={t.editProfile.fullName} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                name="username"
+                control={form.control}
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t.editProfile.username}</FormLabel>
+                    <FormControl>
+                      <Input
+                        {...field}
+                        autoCorrect="off"
+                        spellCheck={false}
+                        autoCapitalize="none"
+                        autoComplete="username"
+                        placeholder={t.editProfile.username}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                name="phoneNumber"
+                control={form.control}
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t.editProfile.phoneNumber}</FormLabel>
+                    <FormControl>
+                      <Input
+                        {...field}
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        placeholder={t.editProfile.phoneNumber}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+            <SheetFooter className="shrink-0 flex-row items-center justify-end gap-2 border-t px-4 py-3 sm:px-6">
               <Button
                 type="button"
                 variant="outline"
@@ -184,10 +207,10 @@ export function EditProfileDialog({
                 {isPending && <Loader2 className="size-4 animate-spin" />}
                 {t.editProfile.submit}
               </Button>
-            </DialogFooter>
+            </SheetFooter>
           </form>
         </Form>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }

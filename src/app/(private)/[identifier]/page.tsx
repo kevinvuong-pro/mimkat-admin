@@ -18,14 +18,14 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import {
-  Dialog,
-  DialogTitle,
-  DialogFooter,
-  DialogHeader,
-  DialogContent,
-  DialogTrigger,
-  DialogDescription,
-} from '@/components/ui/dialog';
+  Sheet,
+  SheetTitle,
+  SheetFooter,
+  SheetHeader,
+  SheetContent,
+  SheetTrigger,
+  SheetDescription,
+} from '@/components/ui/sheet';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -392,9 +392,10 @@ export default function ProfilePage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-1 items-center justify-center">
-                <Dialog
+                <Sheet
                   open={isPasswordDialogOpen}
                   onOpenChange={(open) => {
+                    if (!open && isChangingPassword) return;
                     if (open) {
                       passwordForm.reset({
                         newPassword: '',
@@ -405,77 +406,79 @@ export default function ProfilePage() {
                     setIsPasswordDialogOpen(open);
                   }}
                 >
-                  <DialogTrigger asChild>
+                  <SheetTrigger asChild>
                     <Button type="button" variant="outline" className="w-full sm:w-auto">
                       <KeyRound />
                       {currentUser.hasPassword ? t.profile.changePassword : t.profile.setPassword}
                     </Button>
-                  </DialogTrigger>
-                  <DialogContent>
-                    <DialogHeader>
-                      <DialogTitle>
+                  </SheetTrigger>
+                  <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
+                    <SheetHeader className="shrink-0 border-b px-4 py-4 pr-12 sm:px-6">
+                      <SheetTitle className="text-base">
                         {currentUser.hasPassword ? t.profile.changePassword : t.profile.setPassword}
-                      </DialogTitle>
-                      <DialogDescription>
+                      </SheetTitle>
+                      <SheetDescription className="text-xs sm:text-sm">
                         {currentUser.hasPassword
                           ? t.profile.changePasswordDescription
                           : t.profile.setPasswordDescription}
-                      </DialogDescription>
-                    </DialogHeader>
-                    <Form {...passwordForm}>
-                      <form
-                        id="password-form"
-                        className="space-y-4"
-                        onSubmit={passwordForm.handleSubmit(onPasswordSubmit)}
-                      >
-                        {currentUser.hasPassword && (
+                      </SheetDescription>
+                    </SheetHeader>
+                    <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
+                      <Form {...passwordForm}>
+                        <form
+                          id="password-form"
+                          className="space-y-4"
+                          onSubmit={passwordForm.handleSubmit(onPasswordSubmit)}
+                        >
+                          {currentUser.hasPassword && (
+                            <FormField
+                              name="currentPassword"
+                              control={passwordForm.control}
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel>{t.profile.currentPassword}</FormLabel>
+                                  <FormControl>
+                                    <Input
+                                      type="password"
+                                      autoComplete="current-password"
+                                      {...field}
+                                    />
+                                  </FormControl>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                          )}
                           <FormField
-                            name="currentPassword"
+                            name="newPassword"
                             control={passwordForm.control}
                             render={({ field }) => (
                               <FormItem>
-                                <FormLabel>{t.profile.currentPassword}</FormLabel>
+                                <FormLabel>{t.profile.newPassword}</FormLabel>
                                 <FormControl>
-                                  <Input
-                                    type="password"
-                                    autoComplete="current-password"
-                                    {...field}
-                                  />
+                                  <Input type="password" autoComplete="new-password" {...field} />
                                 </FormControl>
                                 <FormMessage />
                               </FormItem>
                             )}
                           />
-                        )}
-                        <FormField
-                          name="newPassword"
-                          control={passwordForm.control}
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>{t.profile.newPassword}</FormLabel>
-                              <FormControl>
-                                <Input type="password" autoComplete="new-password" {...field} />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        <FormField
-                          name="confirmPassword"
-                          control={passwordForm.control}
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>{t.profile.confirmNewPassword}</FormLabel>
-                              <FormControl>
-                                <Input type="password" autoComplete="new-password" {...field} />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                      </form>
-                    </Form>
-                    <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
+                          <FormField
+                            name="confirmPassword"
+                            control={passwordForm.control}
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>{t.profile.confirmNewPassword}</FormLabel>
+                                <FormControl>
+                                  <Input type="password" autoComplete="new-password" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </form>
+                      </Form>
+                    </div>
+                    <SheetFooter className="shrink-0 flex-row items-center justify-end gap-2 border-t px-4 py-3 sm:px-6">
                       <Button
                         type="button"
                         variant="outline"
@@ -488,9 +491,9 @@ export default function ProfilePage() {
                         {isChangingPassword && <Loader2 className="animate-spin" />}
                         {currentUser.hasPassword ? t.profile.changePassword : t.profile.setPassword}
                       </Button>
-                    </DialogFooter>
-                  </DialogContent>
-                </Dialog>
+                    </SheetFooter>
+                  </SheetContent>
+                </Sheet>
               </CardContent>
             </Card>
           </div>

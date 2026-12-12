@@ -39,12 +39,101 @@ class RefreshQueue {
 }
 
 const REFRESH_LOCK_NAME = 'mimkat-auth-refresh';
+const STORAGE_LOCK_KEY = 'mimkat-auth-refresh-lock';
+const STORAGE_LOCK_TTL_MS = 20_000;
+const STORAGE_LOCK_WAIT_TIMEOUT_MS = 20_000;
+const STORAGE_LOCK_POLL_MS = 50;
+
+type StorageLockRecord = {
+  owner: string;
+  expiresAt: number;
+};
+
+const parseStorageLock = (raw: null | string): null | StorageLockRecord => {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<StorageLockRecord>;
+    if (typeof parsed.owner === 'string' && typeof parsed.expiresAt === 'number') {
+      return { owner: parsed.owner, expiresAt: parsed.expiresAt };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+};
+
+const waitForStorageLockChange = (delayMs: number): Promise<void> =>
+  new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      window.removeEventListener('storage', onStorage);
+      resolve();
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === STORAGE_LOCK_KEY) finish();
+    };
+    const timer = setTimeout(finish, delayMs);
+    window.addEventListener('storage', onStorage);
+  });
+
+const withLocalStorageLock = async <T>(task: () => Promise<T>): Promise<T> => {
+  if (typeof window === 'undefined') return task();
+
+  let storage: Storage;
+  try {
+    storage = window.localStorage;
+  } catch {
+    return task();
+  }
+
+  const owner = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const tryAcquire = (): boolean => {
+    try {
+      const now = Date.now();
+      const existing = parseStorageLock(storage.getItem(STORAGE_LOCK_KEY));
+      if (existing && existing.expiresAt > now) return false;
+
+      storage.setItem(
+        STORAGE_LOCK_KEY,
+        JSON.stringify({ owner, expiresAt: now + STORAGE_LOCK_TTL_MS }),
+      );
+      const confirmed = parseStorageLock(storage.getItem(STORAGE_LOCK_KEY));
+      return confirmed?.owner === owner;
+    } catch {
+      return true;
+    }
+  };
+
+  let acquired = tryAcquire();
+  const deadline = Date.now() + STORAGE_LOCK_WAIT_TIMEOUT_MS;
+  while (!acquired && Date.now() < deadline) {
+    const jitterMs = Math.floor(Math.random() * 25);
+    await waitForStorageLockChange(STORAGE_LOCK_POLL_MS + jitterMs);
+    acquired = tryAcquire();
+  }
+
+  try {
+    return await task();
+  } finally {
+    if (acquired) {
+      try {
+        const current = parseStorageLock(storage.getItem(STORAGE_LOCK_KEY));
+        if (current?.owner === owner) storage.removeItem(STORAGE_LOCK_KEY);
+      } catch {
+        // Ignore storage cleanup errors in privacy-restricted browsers
+      }
+    }
+  }
+};
 
 const withRefreshLock = async <T>(task: () => Promise<T>): Promise<T> => {
   if (typeof navigator !== 'undefined' && typeof navigator.locks?.request === 'function') {
     return navigator.locks.request(REFRESH_LOCK_NAME, task);
   }
-  return task();
+  return withLocalStorageLock(task);
 };
 
 const extractBearerToken = (headers: unknown): null | string => {

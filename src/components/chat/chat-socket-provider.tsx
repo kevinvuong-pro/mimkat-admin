@@ -57,31 +57,45 @@ function useChatSocketConnection(): ChatSocketState {
       auth: (callback) => callback({ token: getAccessToken() }),
     });
     let refreshingSession = false;
+    let refreshTimer: null | ReturnType<typeof setTimeout> = null;
+    const getRefreshDelayMs = () => {
+      const isHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+      return isHidden
+        ? 500 + Math.floor(Math.random() * 1000)
+        : 50 + Math.floor(Math.random() * 150);
+    };
     const refreshSession = () => {
       if (refreshingSession || disposed) return;
       refreshingSession = true;
-      void apiClient
-        .get('/users/me')
-        .then((response: { data?: { permissions?: string[] } }) => {
-          if (disposed) return;
-          if (response?.data) {
-            queryClient.setQueryData(['getMe'], response.data);
-          } else {
-            void queryClient.invalidateQueries({ queryKey: ['getMe'] });
-          }
-          const nextPermissions = response?.data?.permissions;
-          if (Array.isArray(nextPermissions) && !hasChatSocketPermission(nextPermissions)) {
-            connection.disconnect();
-            return;
-          }
-          if (!connection.active) connection.connect();
-        })
-        .catch(() => {
-          if (!disposed) setConnectionFailed(true);
-        })
-        .finally(() => {
+      refreshTimer = setTimeout(() => {
+        refreshTimer = null;
+        if (disposed) {
           refreshingSession = false;
-        });
+          return;
+        }
+        void apiClient
+          .get('/users/me')
+          .then((response: { data?: { permissions?: string[] } }) => {
+            if (disposed) return;
+            if (response?.data) {
+              queryClient.setQueryData(['getMe'], response.data);
+            } else {
+              void queryClient.invalidateQueries({ queryKey: ['getMe'] });
+            }
+            const nextPermissions = response?.data?.permissions;
+            if (Array.isArray(nextPermissions) && !hasChatSocketPermission(nextPermissions)) {
+              connection.disconnect();
+              return;
+            }
+            if (!connection.active) connection.connect();
+          })
+          .catch(() => {
+            if (!disposed) setConnectionFailed(true);
+          })
+          .finally(() => {
+            refreshingSession = false;
+          });
+      }, getRefreshDelayMs());
     };
     const onConnect = () => {
       if (disposed) return;
@@ -105,6 +119,10 @@ function useChatSocketConnection(): ChatSocketState {
     connection.on('connect_error', onConnectError);
     return () => {
       disposed = true;
+      if (refreshTimer) {
+        clearTimeout(refreshTimer);
+        refreshTimer = null;
+      }
       connection.off('connect', onConnect);
       connection.off('disconnect', onDisconnect);
       connection.off('connect_error', onConnectError);

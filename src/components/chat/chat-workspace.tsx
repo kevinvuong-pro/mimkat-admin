@@ -31,13 +31,13 @@ import {
   removeConversationMember,
 } from '@/services/chat';
 import {
-  Dialog,
-  DialogTitle,
-  DialogFooter,
-  DialogHeader,
-  DialogContent,
-  DialogDescription,
-} from '@/components/ui/dialog';
+  Sheet,
+  SheetTitle,
+  SheetFooter,
+  SheetHeader,
+  SheetContent,
+  SheetDescription,
+} from '@/components/ui/sheet';
 import {
   displayUser,
   CHAT_PAGE_SIZE,
@@ -703,7 +703,7 @@ export function ChatWorkspace({
         : contacts;
 
     return (
-      <div ref={contactsRef} className="h-fit max-h-66 overflow-y-auto rounded-md border">
+      <div ref={contactsRef} className="h-fit max-h-full overflow-y-auto rounded-md border">
         {visibleContacts.length > 0 && (
           <div>
             {visibleContacts.map((contact) => {
@@ -800,7 +800,7 @@ export function ChatWorkspace({
     const groupsTotal = groupConversationsQuery.data?.pages[0]?.meta.total;
 
     const renderGroupsList = () => (
-      <div ref={groupSearchRef} className="h-fit max-h-66 overflow-y-auto rounded-md border">
+      <div ref={groupSearchRef} className="h-fit max-h-full overflow-y-auto rounded-md border">
         {searchedGroups.length > 0 && (
           <div>
             {searchedGroups.map((group) => (
@@ -854,9 +854,10 @@ export function ChatWorkspace({
     return (
       <Tabs
         value={searchResultsTab}
+        className="flex min-h-0 flex-1 flex-col gap-3"
         onValueChange={(value) => setSearchResultsTab(value as 'groups' | 'people')}
       >
-        <TabsList className="grid w-full grid-cols-2">
+        <TabsList className="grid w-full shrink-0 grid-cols-2">
           <TabsTrigger value="people">
             <span>{text.people}</span>
             {peopleTotal !== undefined && (
@@ -875,8 +876,8 @@ export function ChatWorkspace({
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="people">
-          <div ref={contactsRef} className="h-fit max-h-66 overflow-y-auto rounded-md border">
+        <TabsContent value="people" className="mt-0 flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div ref={contactsRef} className="h-fit max-h-full overflow-y-auto rounded-md border">
             {contacts.length > 0 && (
               <div>
                 {contacts.map((contact) => (
@@ -925,7 +926,9 @@ export function ChatWorkspace({
           </div>
         </TabsContent>
 
-        <TabsContent value="groups">{renderGroupsList()}</TabsContent>
+        <TabsContent value="groups" className="mt-0 flex min-h-0 flex-1 flex-col overflow-hidden">
+          {renderGroupsList()}
+        </TabsContent>
       </Tabs>
     );
   };
@@ -935,9 +938,10 @@ export function ChatWorkspace({
       <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
       <Input
         value={search}
+        enterKeyHint="search"
         aria-label={placeholder}
         placeholder={placeholder}
-        className="h-9 pr-8 pl-8 text-sm"
+        className="h-9 pr-8 pl-8 md:text-sm"
         onChange={(event) => setSearch(event.target.value)}
       />
       {search && (
@@ -1239,7 +1243,7 @@ export function ChatWorkspace({
                           <Input
                             required
                             maxLength={100}
-                            className="h-8 text-sm"
+                            className="h-8 md:text-sm"
                             value={groupTitleDraft}
                             aria-label={text.groupName}
                             onChange={(event) => setGroupTitleDraft(event.target.value)}
@@ -1444,69 +1448,88 @@ export function ChatWorkspace({
         </div>
       </section>
 
-      <Dialog
+      <Sheet
         open={activeDialog === 'create-group'}
-        onOpenChange={(open) => !open && closeDialog()}
+        onOpenChange={(open) => {
+          if (!open && !createGroupMutation.isPending) closeDialog();
+        }}
       >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{text.createGroup}</DialogTitle>
-            <DialogDescription>{text.createGroupDescription}</DialogDescription>
-          </DialogHeader>
-          <Input
-            maxLength={100}
-            value={groupTitle}
-            aria-label={text.groupName}
-            placeholder={text.groupName}
-            onChange={(event) => setGroupTitle(event.target.value)}
-          />
-          {selectedMembers.length > 0 && (
-            <div className="bg-muted/30 space-y-2 rounded-lg border p-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-muted-foreground text-xs font-medium tabular-nums">
-                  {t.accessControl.selectedOnly.replace('{count}', String(selectedMembers.length))}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedMembers([])}
-                  className="text-muted-foreground hover:text-foreground text-xs transition-colors"
-                >
-                  {t.accessControl.clearAll}
-                </button>
-              </div>
-              <div className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
-                {selectedMembers.map((member) => (
-                  <span
-                    key={member.id}
-                    className="bg-background inline-flex max-w-full items-center gap-1.5 rounded-full border py-0.5 pr-1 pl-1 text-xs shadow-2xs"
-                  >
-                    <Avatar className="size-5 shrink-0">
-                      <AvatarImage
-                        alt={displayUser(member)}
-                        src={member.avatar || DEFAULT_AVATAR_URL}
-                      />
-                      <AvatarFallback className="text-[10px]">
-                        {member.fullName?.[0] || member.username?.[0] || '?'}
-                      </AvatarFallback>
-                    </Avatar>
-                    <span className="max-w-32 truncate font-medium">{displayUser(member)}</span>
-                    <button
-                      type="button"
-                      onClick={() => toggleMember(member)}
-                      aria-label={`${text.removeMember} ${displayUser(member)}`}
-                      className="text-muted-foreground hover:bg-muted hover:text-foreground flex size-4 shrink-0 items-center justify-center rounded-full transition-colors"
-                    >
-                      <X className="size-3" />
-                    </button>
+        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
+          <SheetHeader className="shrink-0 border-b px-4 py-4 pr-12 sm:px-6">
+            <SheetTitle className="text-base">{text.createGroup}</SheetTitle>
+            <SheetDescription className="text-xs sm:text-sm">
+              {text.createGroupDescription}
+            </SheetDescription>
+          </SheetHeader>
+
+          <div className="shrink-0 space-y-3 border-b px-4 py-3 sm:px-6">
+            <Input
+              maxLength={100}
+              value={groupTitle}
+              aria-label={text.groupName}
+              placeholder={text.groupName}
+              onChange={(event) => setGroupTitle(event.target.value)}
+            />
+            {selectedMembers.length > 0 && (
+              <div className="bg-muted/30 space-y-2 rounded-lg border p-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground text-xs font-medium tabular-nums">
+                    {t.accessControl.selectedOnly.replace(
+                      '{count}',
+                      String(selectedMembers.length),
+                    )}
                   </span>
-                ))}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMembers([])}
+                    className="text-muted-foreground hover:text-foreground text-xs transition-colors"
+                  >
+                    {t.accessControl.clearAll}
+                  </button>
+                </div>
+                <div className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
+                  {selectedMembers.map((member) => (
+                    <span
+                      key={member.id}
+                      className="bg-background inline-flex max-w-full items-center gap-1.5 rounded-full border py-0.5 pr-1 pl-1 text-xs shadow-2xs"
+                    >
+                      <Avatar className="size-5 shrink-0">
+                        <AvatarImage
+                          alt={displayUser(member)}
+                          src={member.avatar || DEFAULT_AVATAR_URL}
+                        />
+                        <AvatarFallback className="text-[10px]">
+                          {member.fullName?.[0] || member.username?.[0] || '?'}
+                        </AvatarFallback>
+                      </Avatar>
+                      <span className="max-w-32 truncate font-medium">{displayUser(member)}</span>
+                      <button
+                        type="button"
+                        onClick={() => toggleMember(member)}
+                        aria-label={`${text.removeMember} ${displayUser(member)}`}
+                        className="text-muted-foreground hover:bg-muted hover:text-foreground flex size-4 shrink-0 items-center justify-center rounded-full transition-colors"
+                      >
+                        <X className="size-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
-          {renderSearchInput(text.searchPeople)}
-          {hasSubmittedContactSearch && renderContactPicker('group')}
-          <DialogFooter className="flex-row justify-end">
-            <Button type="button" variant="outline" onClick={closeDialog}>
+            )}
+            {renderSearchInput(text.searchPeople)}
+          </div>
+
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-3 sm:px-6">
+            {hasSubmittedContactSearch && renderContactPicker('group')}
+          </div>
+
+          <SheetFooter className="shrink-0 flex-row items-center justify-end gap-2 border-t px-4 py-3 sm:px-6">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={closeDialog}
+              disabled={createGroupMutation.isPending}
+            >
               {text.cancel}
             </Button>
             <Button
@@ -1517,134 +1540,158 @@ export function ChatWorkspace({
               {createGroupMutation.isPending && <LoaderCircle className="animate-spin" />}
               {text.createGroup}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
 
-      <Dialog
+      <Sheet
         open={activeDialog === 'find-conversations'}
         onOpenChange={(open) => !open && closeDialog()}
       >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{text.findConversations}</DialogTitle>
-            <DialogDescription>{text.searchConversations}</DialogDescription>
-          </DialogHeader>
-          {renderSearchInput(text.searchConversations)}
-          {hasSubmittedContactSearch && renderConversationSearchResults()}
-        </DialogContent>
-      </Dialog>
+        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
+          <SheetHeader className="shrink-0 border-b px-4 py-4 pr-12 sm:px-6">
+            <SheetTitle className="text-base">{text.findConversations}</SheetTitle>
+            <SheetDescription className="text-xs sm:text-sm">
+              {text.searchConversations}
+            </SheetDescription>
+          </SheetHeader>
+          <div className="shrink-0 border-b px-4 py-3 sm:px-6">
+            {renderSearchInput(text.searchConversations)}
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-3 sm:px-6">
+            {hasSubmittedContactSearch && renderConversationSearchResults()}
+          </div>
+        </SheetContent>
+      </Sheet>
 
-      <Dialog
+      <Sheet
         onOpenChange={(open) => !open && closeDialog()}
         open={activeDialog === 'members' && activeConversation?.type === 'GROUP'}
       >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
+        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
+          <SheetHeader className="shrink-0 border-b px-4 py-4 pr-12 sm:px-6">
+            <SheetTitle className="truncate text-base">
               {activeConversation ? conversationLabel(activeConversation) : text.members}
-            </DialogTitle>
-            <DialogDescription>{`${activeConversation?.members.length ?? 0} ${text.members}`}</DialogDescription>
-          </DialogHeader>
-          {(() => {
-            const renderMembersList = () => (
-              <div ref={membersRef} className="h-fit max-h-78 overflow-y-auto rounded-md border">
-                <div>
-                  {visibleMembers.map((member) => {
-                    const isSelf = member.userId === currentUserId;
-                    return (
-                      <div
-                        key={member.userId}
-                        className="hover:bg-muted/50 flex items-center gap-2.5 border-b px-3 py-2 last:border-b-0"
-                      >
-                        <Avatar className="size-7 shrink-0">
-                          <AvatarImage
-                            alt={displayUser(member.user)}
-                            src={member.user.avatar || '/images/default-avatar.png'}
-                          />
-                          <AvatarFallback>
-                            {member.user.fullName?.[0] || member.user.username?.[0] || '?'}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            <span className="truncate text-sm font-medium">
-                              {displayUser(member.user)}
-                            </span>
-                            {isSelf && (
-                              <Badge
-                                variant="secondary"
-                                className="h-4 shrink-0 px-1.5 text-[10px]"
-                              >
-                                {text.you}
-                              </Badge>
+            </SheetTitle>
+            <SheetDescription className="text-xs sm:text-sm">
+              {`${activeConversation?.members.length ?? 0} ${text.members}`}
+            </SheetDescription>
+          </SheetHeader>
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-4 sm:px-6">
+            {(() => {
+              const renderMembersList = () => (
+                <div
+                  ref={membersRef}
+                  className="h-fit max-h-full overflow-y-auto rounded-md border"
+                >
+                  <div>
+                    {visibleMembers.map((member) => {
+                      const isSelf = member.userId === currentUserId;
+                      return (
+                        <div
+                          key={member.userId}
+                          className="hover:bg-muted/50 flex items-center gap-2.5 border-b px-3 py-2 last:border-b-0"
+                        >
+                          <Avatar className="size-7 shrink-0">
+                            <AvatarImage
+                              alt={displayUser(member.user)}
+                              src={member.user.avatar || '/images/default-avatar.png'}
+                            />
+                            <AvatarFallback>
+                              {member.user.fullName?.[0] || member.user.username?.[0] || '?'}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="truncate text-sm font-medium">
+                                {displayUser(member.user)}
+                              </span>
+                              {isSelf && (
+                                <Badge
+                                  variant="secondary"
+                                  className="h-4 shrink-0 px-1.5 text-[10px]"
+                                >
+                                  {text.you}
+                                </Badge>
+                              )}
+                            </div>
+                            {member.user.fullName && member.user.username && (
+                              <p className="text-muted-foreground truncate text-xs">
+                                @{member.user.username}
+                              </p>
                             )}
                           </div>
-                          {member.user.fullName && member.user.username && (
-                            <p className="text-muted-foreground truncate text-xs">
-                              @{member.user.username}
-                            </p>
+
+                          {canManageGroups && !isSelf && (
+                            <Button
+                              type="button"
+                              size="icon-sm"
+                              variant="ghost"
+                              title={text.removeMember}
+                              aria-label={text.removeMember}
+                              disabled={removeMemberMutation.isPending}
+                              onClick={() => void manageMember(member.user)}
+                              className="text-muted-foreground hover:text-destructive shrink-0"
+                            >
+                              <X />
+                            </Button>
                           )}
                         </div>
+                      );
+                    })}
+                  </div>
 
-                        {canManageGroups && !isSelf && (
-                          <Button
-                            type="button"
-                            size="icon-sm"
-                            variant="ghost"
-                            title={text.removeMember}
-                            aria-label={text.removeMember}
-                            disabled={removeMemberMutation.isPending}
-                            onClick={() => void manageMember(member.user)}
-                            className="text-muted-foreground hover:text-destructive shrink-0"
-                          >
-                            <X />
-                          </Button>
-                        )}
-                      </div>
-                    );
-                  })}
+                  {activeConversation && visibleMemberCount < activeConversation.members.length && (
+                    <div className="-mt-1 h-1" data-member-list-sentinel />
+                  )}
+
+                  {!visibleMembers.length && (
+                    <p className="text-muted-foreground p-3 text-sm">{text.noPeople}</p>
+                  )}
                 </div>
+              );
 
-                {activeConversation && visibleMemberCount < activeConversation.members.length && (
-                  <div className="-mt-1 h-1" data-member-list-sentinel />
-                )}
+              if (!canManageGroups) return renderMembersList();
 
-                {!visibleMembers.length && (
-                  <p className="text-muted-foreground p-3 text-sm">{text.noPeople}</p>
-                )}
-              </div>
-            );
+              return (
+                <Tabs
+                  value={membersDialogTab}
+                  className="flex min-h-0 flex-1 flex-col gap-3"
+                  onValueChange={(value) => setMembersDialogTab(value as 'add' | 'members')}
+                >
+                  <TabsList className="grid w-full shrink-0 grid-cols-2">
+                    <TabsTrigger value="members">
+                      <Users />
+                      <span>{text.groupMembers}</span>
+                    </TabsTrigger>
+                    <TabsTrigger value="add">
+                      <UserPlus />
+                      <span>{text.addMember}</span>
+                    </TabsTrigger>
+                  </TabsList>
 
-            if (!canManageGroups) return renderMembersList();
+                  <TabsContent
+                    value="members"
+                    className="mt-0 flex min-h-0 flex-1 flex-col overflow-hidden"
+                  >
+                    {renderMembersList()}
+                  </TabsContent>
 
-            return (
-              <Tabs
-                value={membersDialogTab}
-                onValueChange={(value) => setMembersDialogTab(value as 'add' | 'members')}
-              >
-                <TabsList className="grid w-full grid-cols-2">
-                  <TabsTrigger value="members">
-                    <Users />
-                    <span>{text.groupMembers}</span>
-                  </TabsTrigger>
-                  <TabsTrigger value="add">
-                    <UserPlus />
-                    <span>{text.addMember}</span>
-                  </TabsTrigger>
-                </TabsList>
-
-                <TabsContent value="members">{renderMembersList()}</TabsContent>
-
-                <TabsContent value="add" className="space-y-3">
-                  {renderSearchInput(text.searchPeople)}
-                  {hasSubmittedContactSearch && renderContactPicker('add')}
-                </TabsContent>
-              </Tabs>
-            );
-          })()}
-        </DialogContent>
-      </Dialog>
+                  <TabsContent
+                    value="add"
+                    className="mt-0 flex min-h-0 flex-1 flex-col gap-3 overflow-hidden"
+                  >
+                    <div className="shrink-0">{renderSearchInput(text.searchPeople)}</div>
+                    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                      {hasSubmittedContactSearch && renderContactPicker('add')}
+                    </div>
+                  </TabsContent>
+                </Tabs>
+              );
+            })()}
+          </div>
+        </SheetContent>
+      </Sheet>
 
       <AlertDialog open={deleteGroupDialogOpen} onOpenChange={setDeleteGroupDialogOpen}>
         <AlertDialogContent>

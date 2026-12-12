@@ -23,13 +23,13 @@ import {
   TableHeader,
 } from '@/components/ui/table';
 import {
-  Dialog,
-  DialogTitle,
-  DialogFooter,
-  DialogHeader,
-  DialogContent,
-  DialogDescription,
-} from '@/components/ui/dialog';
+  Sheet,
+  SheetTitle,
+  SheetFooter,
+  SheetHeader,
+  SheetContent,
+  SheetDescription,
+} from '@/components/ui/sheet';
 import {
   Select,
   SelectItem,
@@ -384,59 +384,91 @@ function PermissionDialog({ mode, onClose, isSaving, onSubmit }: PermissionDialo
   const isEdit = mode?.type === 'edit';
 
   return (
-    <Dialog
+    <Sheet
       open={mode !== null}
       onOpenChange={(open) => {
         if (!open && !isSaving) onClose();
       }}
     >
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>
+      <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
+        <SheetHeader className="shrink-0 border-b px-4 py-4 pr-12 sm:px-6">
+          <SheetTitle className="text-base">
             {isEdit ? t.accessControl.editPermissionTitle : t.accessControl.addPermissionTitle}
-          </DialogTitle>
-          <DialogDescription>
+          </SheetTitle>
+          <SheetDescription className="text-xs sm:text-sm">
             {isEdit
               ? t.accessControl.editPermissionDescription
               : t.accessControl.addPermissionDescription}
-          </DialogDescription>
-        </DialogHeader>
+          </SheetDescription>
+        </SheetHeader>
 
         <Form {...form}>
-          <form noValidate className="space-y-4" onSubmit={form.handleSubmit(onSubmit)}>
-            <div className="grid gap-3 sm:grid-cols-2">
+          <form
+            noValidate
+            className="flex min-h-0 flex-1 flex-col"
+            onSubmit={form.handleSubmit(onSubmit)}
+          >
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField
+                  name="resource"
+                  control={form.control}
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t.accessControl.resourceLabel}</FormLabel>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          maxLength={50}
+                          autoCorrect="off"
+                          spellCheck={false}
+                          autoCapitalize="none"
+                          className="font-mono md:text-sm"
+                          aria-label={t.accessControl.resourceAriaLabel}
+                          placeholder={t.accessControl.resourcePlaceholder}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  name="action"
+                  control={form.control}
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t.accessControl.actionLabel}</FormLabel>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          maxLength={50}
+                          autoCorrect="off"
+                          spellCheck={false}
+                          autoCapitalize="none"
+                          className="font-mono md:text-sm"
+                          aria-label={t.accessControl.actionAriaLabel}
+                          placeholder={t.accessControl.actionPlaceholder}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
               <FormField
-                name="resource"
+                name="description"
                 control={form.control}
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{t.accessControl.resourceLabel}</FormLabel>
+                    <FormLabel>{t.accessControl.descriptionLabel}</FormLabel>
                     <FormControl>
                       <Input
                         {...field}
-                        maxLength={50}
-                        className="font-mono text-sm"
-                        aria-label={t.accessControl.resourceAriaLabel}
-                        placeholder={t.accessControl.resourcePlaceholder}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                name="action"
-                control={form.control}
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t.accessControl.actionLabel}</FormLabel>
-                    <FormControl>
-                      <Input
-                        {...field}
-                        maxLength={50}
-                        className="font-mono text-sm"
-                        aria-label={t.accessControl.actionAriaLabel}
-                        placeholder={t.accessControl.actionPlaceholder}
+                        maxLength={200}
+                        className="md:text-sm"
+                        aria-label={t.accessControl.descriptionAriaLabel}
+                        placeholder={t.accessControl.descriptionPlaceholder}
                       />
                     </FormControl>
                     <FormMessage />
@@ -445,27 +477,7 @@ function PermissionDialog({ mode, onClose, isSaving, onSubmit }: PermissionDialo
               />
             </div>
 
-            <FormField
-              name="description"
-              control={form.control}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t.accessControl.descriptionLabel}</FormLabel>
-                  <FormControl>
-                    <Input
-                      {...field}
-                      maxLength={200}
-                      className="text-sm"
-                      aria-label={t.accessControl.descriptionAriaLabel}
-                      placeholder={t.accessControl.descriptionPlaceholder}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <DialogFooter>
+            <SheetFooter className="shrink-0 flex-row items-center justify-end gap-2 border-t px-4 py-3 sm:px-6">
               <Button type="button" onClick={onClose} variant="outline" disabled={isSaving}>
                 {t.accessControl.cancel}
               </Button>
@@ -483,10 +495,10 @@ function PermissionDialog({ mode, onClose, isSaving, onSubmit }: PermissionDialo
                     ? t.accessControl.save
                     : t.accessControl.addPermission}
               </Button>
-            </DialogFooter>
+            </SheetFooter>
           </form>
         </Form>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }
