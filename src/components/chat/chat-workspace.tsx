@@ -23,6 +23,7 @@ import {
   sendChatMessage,
   listChatMessages,
   listConversations,
+  markConversationRead,
   addConversationMembers,
   createGroupConversation,
   deleteGroupConversation,
@@ -31,36 +32,17 @@ import {
   removeConversationMember,
 } from '@/services/chat';
 import {
-  Sheet,
-  SheetTitle,
-  SheetFooter,
-  SheetHeader,
-  SheetContent,
-  SheetDescription,
-} from '@/components/ui/sheet';
-import {
   displayUser,
   CHAT_PAGE_SIZE,
   addMessageToCache,
   formatConversationTime,
   formatMessageDateLabel,
 } from '@/components/chat/chat-utils';
-import {
-  AlertDialog,
-  AlertDialogTitle,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogContent,
-  AlertDialogDescription,
-} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
-import { markConversationRead } from '@/services/chat';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/ui/state-display';
 import { useChatCall } from '@/components/chat/chat-call-provider';
@@ -69,6 +51,7 @@ import { useChatSocket } from '@/components/chat/chat-socket-provider';
 import type { ChatUser, ChatMessage, ChatConversation } from '@/types';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { ChatMessageComposer } from '@/components/chat/chat-message-composer';
+import { ChatWorkspaceSheets } from '@/components/chat/chat-workspace-sheets';
 import { useChatUnreadStore } from '@/stores/chat-unread/chat-unread-provider';
 import { Tabs, TabsList, TabsContent, TabsTrigger } from '@/components/ui/tabs';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -480,8 +463,12 @@ export function ChatWorkspace({
     }
 
     if (!lastMessageId) return;
-    element.scrollTop = element.scrollHeight;
-  }, [activeConversation?.id, firstMessageId, lastMessageId]);
+    const lastMessage = messages[messages.length - 1];
+    const distanceFromBottom = element.scrollHeight - element.scrollTop - element.clientHeight;
+    if (distanceFromBottom < 180 || lastMessage?.senderId === currentUserId) {
+      element.scrollTop = element.scrollHeight;
+    }
+  }, [activeConversation?.id, firstMessageId, lastMessageId, messages, currentUserId]);
   const openDirect = async (target: ChatUser) => {
     if (!canSendMessages) return;
     try {
@@ -734,7 +721,7 @@ export function ChatWorkspace({
                       <Avatar className="ml-1 size-6 shrink-0">
                         <AvatarImage
                           alt={displayUser(contact)}
-                          src={contact.avatar || '/images/default-avatar.png'}
+                          src={contact.avatar || DEFAULT_AVATAR_URL}
                         />
                         <AvatarFallback>
                           {contact.fullName?.[0] || contact.username?.[0] || '?'}
@@ -759,7 +746,7 @@ export function ChatWorkspace({
                       <Avatar className="mr-1 size-6 shrink-0">
                         <AvatarImage
                           alt={displayUser(contact)}
-                          src={contact.avatar || '/images/default-avatar.png'}
+                          src={contact.avatar || DEFAULT_AVATAR_URL}
                         />
                         <AvatarFallback>
                           {contact.fullName?.[0] || contact.username?.[0] || '?'}
@@ -893,7 +880,7 @@ export function ChatWorkspace({
                       <Avatar className="mr-1 size-6 shrink-0">
                         <AvatarImage
                           alt={displayUser(contact)}
-                          src={contact.avatar || '/images/default-avatar.png'}
+                          src={contact.avatar || DEFAULT_AVATAR_URL}
                         />
                         <AvatarFallback>
                           {contact.fullName?.[0] || contact.username?.[0] || '?'}
@@ -1404,7 +1391,7 @@ export function ChatWorkspace({
                               </p>
                               {!isSameAsNext && (
                                 <time className="mt-1 block text-right text-[10px] tabular-nums opacity-65">
-                                  {new Date(message.createdAt).toLocaleTimeString([], {
+                                  {new Date(message.createdAt).toLocaleTimeString(locale, {
                                     hour: '2-digit',
                                     minute: '2-digit',
                                   })}
@@ -1448,275 +1435,36 @@ export function ChatWorkspace({
         </div>
       </section>
 
-      <Sheet
-        open={activeDialog === 'create-group'}
-        onOpenChange={(open) => {
-          if (!open && !createGroupMutation.isPending) closeDialog();
-        }}
-      >
-        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
-          <SheetHeader className="shrink-0 border-b px-4 py-4 pr-12 sm:px-6">
-            <SheetTitle className="text-base">{text.createGroup}</SheetTitle>
-            <SheetDescription className="text-xs sm:text-sm">
-              {text.createGroupDescription}
-            </SheetDescription>
-          </SheetHeader>
-
-          <div className="shrink-0 space-y-3 border-b px-4 py-3 sm:px-6">
-            <Input
-              maxLength={100}
-              value={groupTitle}
-              aria-label={text.groupName}
-              placeholder={text.groupName}
-              onChange={(event) => setGroupTitle(event.target.value)}
-            />
-            {selectedMembers.length > 0 && (
-              <div className="bg-muted/30 space-y-2 rounded-lg border p-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted-foreground text-xs font-medium tabular-nums">
-                    {t.accessControl.selectedOnly.replace(
-                      '{count}',
-                      String(selectedMembers.length),
-                    )}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedMembers([])}
-                    className="text-muted-foreground hover:text-foreground text-xs transition-colors"
-                  >
-                    {t.accessControl.clearAll}
-                  </button>
-                </div>
-                <div className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
-                  {selectedMembers.map((member) => (
-                    <span
-                      key={member.id}
-                      className="bg-background inline-flex max-w-full items-center gap-1.5 rounded-full border py-0.5 pr-1 pl-1 text-xs shadow-2xs"
-                    >
-                      <Avatar className="size-5 shrink-0">
-                        <AvatarImage
-                          alt={displayUser(member)}
-                          src={member.avatar || DEFAULT_AVATAR_URL}
-                        />
-                        <AvatarFallback className="text-[10px]">
-                          {member.fullName?.[0] || member.username?.[0] || '?'}
-                        </AvatarFallback>
-                      </Avatar>
-                      <span className="max-w-32 truncate font-medium">{displayUser(member)}</span>
-                      <button
-                        type="button"
-                        onClick={() => toggleMember(member)}
-                        aria-label={`${text.removeMember} ${displayUser(member)}`}
-                        className="text-muted-foreground hover:bg-muted hover:text-foreground flex size-4 shrink-0 items-center justify-center rounded-full transition-colors"
-                      >
-                        <X className="size-3" />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-            {renderSearchInput(text.searchPeople)}
-          </div>
-
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-3 sm:px-6">
-            {hasSubmittedContactSearch && renderContactPicker('group')}
-          </div>
-
-          <SheetFooter className="shrink-0 flex-row items-center justify-end gap-2 border-t px-4 py-3 sm:px-6">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={closeDialog}
-              disabled={createGroupMutation.isPending}
-            >
-              {text.cancel}
-            </Button>
-            <Button
-              type="button"
-              onClick={() => void submitGroup()}
-              disabled={!groupTitle.trim() || createGroupMutation.isPending}
-            >
-              {createGroupMutation.isPending && <LoaderCircle className="animate-spin" />}
-              {text.createGroup}
-            </Button>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
-
-      <Sheet
-        open={activeDialog === 'find-conversations'}
-        onOpenChange={(open) => !open && closeDialog()}
-      >
-        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
-          <SheetHeader className="shrink-0 border-b px-4 py-4 pr-12 sm:px-6">
-            <SheetTitle className="text-base">{text.findConversations}</SheetTitle>
-            <SheetDescription className="text-xs sm:text-sm">
-              {text.searchConversations}
-            </SheetDescription>
-          </SheetHeader>
-          <div className="shrink-0 border-b px-4 py-3 sm:px-6">
-            {renderSearchInput(text.searchConversations)}
-          </div>
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-3 sm:px-6">
-            {hasSubmittedContactSearch && renderConversationSearchResults()}
-          </div>
-        </SheetContent>
-      </Sheet>
-
-      <Sheet
-        onOpenChange={(open) => !open && closeDialog()}
-        open={activeDialog === 'members' && activeConversation?.type === 'GROUP'}
-      >
-        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
-          <SheetHeader className="shrink-0 border-b px-4 py-4 pr-12 sm:px-6">
-            <SheetTitle className="truncate text-base">
-              {activeConversation ? conversationLabel(activeConversation) : text.members}
-            </SheetTitle>
-            <SheetDescription className="text-xs sm:text-sm">
-              {`${activeConversation?.members.length ?? 0} ${text.members}`}
-            </SheetDescription>
-          </SheetHeader>
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-4 sm:px-6">
-            {(() => {
-              const renderMembersList = () => (
-                <div
-                  ref={membersRef}
-                  className="h-fit max-h-full overflow-y-auto rounded-md border"
-                >
-                  <div>
-                    {visibleMembers.map((member) => {
-                      const isSelf = member.userId === currentUserId;
-                      return (
-                        <div
-                          key={member.userId}
-                          className="hover:bg-muted/50 flex items-center gap-2.5 border-b px-3 py-2 last:border-b-0"
-                        >
-                          <Avatar className="size-7 shrink-0">
-                            <AvatarImage
-                              alt={displayUser(member.user)}
-                              src={member.user.avatar || '/images/default-avatar.png'}
-                            />
-                            <AvatarFallback>
-                              {member.user.fullName?.[0] || member.user.username?.[0] || '?'}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
-                              <span className="truncate text-sm font-medium">
-                                {displayUser(member.user)}
-                              </span>
-                              {isSelf && (
-                                <Badge
-                                  variant="secondary"
-                                  className="h-4 shrink-0 px-1.5 text-[10px]"
-                                >
-                                  {text.you}
-                                </Badge>
-                              )}
-                            </div>
-                            {member.user.fullName && member.user.username && (
-                              <p className="text-muted-foreground truncate text-xs">
-                                @{member.user.username}
-                              </p>
-                            )}
-                          </div>
-
-                          {canManageGroups && !isSelf && (
-                            <Button
-                              type="button"
-                              size="icon-sm"
-                              variant="ghost"
-                              title={text.removeMember}
-                              aria-label={text.removeMember}
-                              disabled={removeMemberMutation.isPending}
-                              onClick={() => void manageMember(member.user)}
-                              className="text-muted-foreground hover:text-destructive shrink-0"
-                            >
-                              <X />
-                            </Button>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {activeConversation && visibleMemberCount < activeConversation.members.length && (
-                    <div className="-mt-1 h-1" data-member-list-sentinel />
-                  )}
-
-                  {!visibleMembers.length && (
-                    <p className="text-muted-foreground p-3 text-sm">{text.noPeople}</p>
-                  )}
-                </div>
-              );
-
-              if (!canManageGroups) return renderMembersList();
-
-              return (
-                <Tabs
-                  value={membersDialogTab}
-                  className="flex min-h-0 flex-1 flex-col gap-3"
-                  onValueChange={(value) => setMembersDialogTab(value as 'add' | 'members')}
-                >
-                  <TabsList className="grid w-full shrink-0 grid-cols-2">
-                    <TabsTrigger value="members">
-                      <Users />
-                      <span>{text.groupMembers}</span>
-                    </TabsTrigger>
-                    <TabsTrigger value="add">
-                      <UserPlus />
-                      <span>{text.addMember}</span>
-                    </TabsTrigger>
-                  </TabsList>
-
-                  <TabsContent
-                    value="members"
-                    className="mt-0 flex min-h-0 flex-1 flex-col overflow-hidden"
-                  >
-                    {renderMembersList()}
-                  </TabsContent>
-
-                  <TabsContent
-                    value="add"
-                    className="mt-0 flex min-h-0 flex-1 flex-col gap-3 overflow-hidden"
-                  >
-                    <div className="shrink-0">{renderSearchInput(text.searchPeople)}</div>
-                    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                      {hasSubmittedContactSearch && renderContactPicker('add')}
-                    </div>
-                  </TabsContent>
-                </Tabs>
-              );
-            })()}
-          </div>
-        </SheetContent>
-      </Sheet>
-
-      <AlertDialog open={deleteGroupDialogOpen} onOpenChange={setDeleteGroupDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="text-destructive">{text.deleteGroup}</AlertDialogTitle>
-            <AlertDialogDescription>{text.confirmDeleteGroup}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteGroupMutation.isPending}>
-              {text.cancel}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              disabled={deleteGroupMutation.isPending}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={(event) => {
-                event.preventDefault();
-                void removeGroup();
-              }}
-            >
-              {deleteGroupMutation.isPending && <LoaderCircle className="animate-spin" />}
-              {text.deleteGroup}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ChatWorkspaceSheets
+        groupTitle={groupTitle}
+        membersRef={membersRef}
+        activeDialog={activeDialog}
+        currentUserId={currentUserId}
+        onCloseDialog={closeDialog}
+        onSubmitGroup={() => void submitGroup()}
+        onRemoveGroup={() => void removeGroup()}
+        onToggleMember={toggleMember}
+        onManageMember={(member) => void manageMember(member)}
+        visibleMembers={visibleMembers}
+        canManageGroups={canManageGroups}
+        isCreatingGroup={createGroupMutation.isPending}
+        isDeletingGroup={deleteGroupMutation.isPending}
+        selectedMembers={selectedMembers}
+        isRemovingMember={removeMemberMutation.isPending}
+        membersDialogTab={membersDialogTab}
+        activeConversation={activeConversation}
+        onGroupTitleChange={setGroupTitle}
+        visibleMemberCount={visibleMemberCount}
+        renderSearchInput={renderSearchInput}
+        renderContactPicker={renderContactPicker}
+        getConversationLabel={conversationLabel}
+        deleteGroupDialogOpen={deleteGroupDialogOpen}
+        onClearSelectedMembers={() => setSelectedMembers([])}
+        onMembersDialogTabChange={setMembersDialogTab}
+        hasSubmittedContactSearch={hasSubmittedContactSearch}
+        onDeleteGroupDialogOpenChange={setDeleteGroupDialogOpen}
+        renderConversationSearchResults={renderConversationSearchResults}
+      />
     </div>
   );
 }

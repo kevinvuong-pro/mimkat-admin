@@ -27,7 +27,7 @@ import { Button } from '@/components/ui/button';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { FontKey, fontOptions } from '@/lib/fonts/font-options';
 import { applyThemePreset } from '@/lib/preferences/theme-utils';
-import { useI18n, getInitialLocale } from '@/providers/i18n-provider';
+import { useI18n } from '@/providers/i18n-provider';
 import { persistPreference } from '@/lib/preferences/preferences-storage';
 import { PREFERENCE_DEFAULTS } from '@/lib/preferences/preferences-config';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -38,7 +38,7 @@ import { ThemeMode, ThemePreset, THEME_PRESET_OPTIONS } from '@/lib/preferences/
 export function LayoutControls() {
   const isMobile = useIsMobile();
 
-  const { t, locale, setLocale } = useI18n();
+  const { t, locale, setLocale, resetLocale } = useI18n();
 
   const font = usePreferencesStore((s) => s.font);
   const setFont = usePreferencesStore((s) => s.setFont);
@@ -56,48 +56,48 @@ export function LayoutControls() {
   const setSidebarVariant = usePreferencesStore((s) => s.setSidebarVariant);
   const setSidebarCollapsible = usePreferencesStore((s) => s.setSidebarCollapsible);
 
-  const onThemePresetChange = async (preset: '' | ThemePreset) => {
+  const onThemePresetChange = (preset: '' | ThemePreset) => {
     if (!preset) return;
     applyThemePreset(preset);
     setThemePreset(preset);
     persistPreference('theme_preset', preset);
   };
 
-  const onThemeModeChange = async (mode: '' | ThemeMode) => {
+  const onThemeModeChange = (mode: '' | ThemeMode) => {
     if (!mode) return;
     setThemeMode(mode);
     persistPreference('theme_mode', mode);
   };
 
-  const onContentLayoutChange = async (layout: '' | ContentLayout) => {
+  const onContentLayoutChange = (layout: '' | ContentLayout) => {
     if (!layout) return;
     applyContentLayout(layout);
     setContentLayout(layout);
     persistPreference('content_layout', layout);
   };
 
-  const onNavbarStyleChange = async (style: '' | NavbarStyle) => {
+  const onNavbarStyleChange = (style: '' | NavbarStyle) => {
     if (!style) return;
     applyNavbarStyle(style);
     setNavbarStyle(style);
     persistPreference('navbar_style', style);
   };
 
-  const onSidebarStyleChange = async (value: '' | SidebarVariant) => {
+  const onSidebarStyleChange = (value: '' | SidebarVariant) => {
     if (!value) return;
     setSidebarVariant(value);
     applySidebarVariant(value);
     persistPreference('sidebar_variant', value);
   };
 
-  const onSidebarCollapseModeChange = async (value: '' | SidebarCollapsible) => {
+  const onSidebarCollapseModeChange = (value: '' | SidebarCollapsible) => {
     if (!value) return;
     setSidebarCollapsible(value);
     applySidebarCollapsible(value);
     persistPreference('sidebar_collapsible', value);
   };
 
-  const onFontChange = async (value: '' | FontKey) => {
+  const onFontChange = (value: '' | FontKey) => {
     if (!value) return;
     applyFont(value);
     setFont(value);
@@ -112,13 +112,7 @@ export function LayoutControls() {
     onContentLayoutChange(PREFERENCE_DEFAULTS.content_layout);
     onSidebarStyleChange(PREFERENCE_DEFAULTS.sidebar_variant);
     onSidebarCollapseModeChange(PREFERENCE_DEFAULTS.sidebar_collapsible);
-    try {
-      localStorage.removeItem('locale');
-    } catch {
-      // Ignore storage access errors
-    }
-
-    setLocale(getInitialLocale());
+    resetLocale();
   };
 
   return (

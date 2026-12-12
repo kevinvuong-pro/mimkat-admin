@@ -31,13 +31,14 @@ export const getInitialLocale = (): Locale => {
 };
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
-  const [isReady, setIsReady] = useState(false);
   const [locale, setLocaleState] = useState<Locale>('en');
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLocaleState(getInitialLocale()); // Locale is initialized from browser storage after hydration to avoid server/client mismatches.
-    setIsReady(true);
+    const detected = getInitialLocale();
+    if (detected !== 'en') {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setLocaleState(detected);
+    }
   }, []);
   useEffect(() => {
     if (typeof document !== 'undefined') {
@@ -55,12 +56,19 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const contextValue = useMemo<I18nContextType>(
-    () => ({ locale, setLocale, t: messages[locale] ?? messages.en }),
-    [locale, setLocale],
-  );
+  const resetLocale = useCallback(() => {
+    try {
+      localStorage.removeItem('locale');
+    } catch {
+      // Ignore storage access errors
+    }
+    setLocaleState(getInitialLocale());
+  }, []);
 
-  if (!isReady) return null;
+  const contextValue = useMemo<I18nContextType>(
+    () => ({ locale, setLocale, resetLocale, t: messages[locale] ?? messages.en }),
+    [locale, setLocale, resetLocale],
+  );
 
   return <I18nContext.Provider value={contextValue}>{children}</I18nContext.Provider>;
 }

@@ -69,10 +69,12 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
           sidebarCollapsible={sidebar_collapsible}
         >
           <QueryProvider>
-            <I18nProvider>{children}</I18nProvider>
+            <I18nProvider>
+              {children}
+              <Toaster position="top-center" />
+              <PwaServiceWorker />
+            </I18nProvider>
           </QueryProvider>
-          <Toaster position="top-center" />
-          <PwaServiceWorker />
         </PreferencesStoreProvider>
       </body>
     </html>

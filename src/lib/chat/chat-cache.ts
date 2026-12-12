@@ -1,9 +1,9 @@
 import type { QueryClient, InfiniteData } from '@tanstack/react-query';
 
-import type { ChatMessage } from '@/types';
+import type { ChatMessage, PaginationMeta } from '@/types';
 
 type ChatMessagesPage = {
-  meta: unknown;
+  meta: PaginationMeta;
   items: ChatMessage[];
 };
 

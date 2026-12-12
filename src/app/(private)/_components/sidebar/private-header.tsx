@@ -1,13 +1,18 @@
+'use client';
+
 import Link from 'next/link';
 import { Monitor, LayoutDashboard } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { LayoutControls } from './layout-controls';
+import { useI18n } from '@/providers/i18n-provider';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { MobileProfileLink } from '@/components/profile/mobile-profile-link';
 
 export function PrivateHeader() {
+  const { t } = useI18n();
+
   return (
     <header
       className={cn(
@@ -22,12 +27,12 @@ export function PrivateHeader() {
         </div>
         <div className="flex flex-1 items-center justify-evenly md:hidden">
           <Button asChild size="icon-sm" variant="ghost">
-            <Link href="/home" prefetch={false} aria-label="Home">
+            <Link href="/home" prefetch={false} aria-label={t.sidebar.home}>
               <LayoutDashboard />
             </Link>
           </Button>
           <Button asChild size="icon-sm" variant="ghost">
-            <Link href="/sessions" prefetch={false} aria-label="Sessions">
+            <Link href="/sessions" prefetch={false} aria-label={t.sessions.title}>
               <Monitor />
             </Link>
           </Button>

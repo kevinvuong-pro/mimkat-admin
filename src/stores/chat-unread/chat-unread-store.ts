@@ -1,9 +1,8 @@
 import { createStore } from 'zustand/vanilla';
 
-export type ConversationUnreadEntry = {
-  unreadCount: number;
-  conversationId: string;
-};
+import type { UnreadSummaryEntry } from '@/types';
+
+export type ConversationUnreadEntry = UnreadSummaryEntry;
 
 export type ChatUnreadState = {
   notificationUnreadCount: number;
