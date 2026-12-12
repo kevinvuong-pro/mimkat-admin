@@ -21,7 +21,7 @@ export function EmptyState({ icon, title, action, className, description }: Empt
       )}
     >
       {icon && (
-        <div className="bg-muted/70 text-muted-foreground flex size-11 items-center justify-center rounded-full">
+        <div className="bg-muted/70 text-muted-foreground ring-border/60 flex size-11 items-center justify-center rounded-full ring-1">
           {icon}
         </div>
       )}
@@ -57,7 +57,7 @@ export function ErrorState({
         className,
       )}
     >
-      <div className="bg-destructive/10 text-destructive flex size-11 items-center justify-center rounded-full">
+      <div className="bg-destructive/10 text-destructive ring-destructive/20 flex size-11 items-center justify-center rounded-full ring-1">
         <AlertCircle className="size-5" />
       </div>
       <div className="max-w-md space-y-1">
