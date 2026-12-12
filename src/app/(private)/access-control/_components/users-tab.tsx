@@ -32,6 +32,7 @@ import {
 import type { RbacUser } from '@/types/rbac';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { getNextPageParam } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { PaginationBar } from './pagination-bar';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -411,8 +412,7 @@ function UserRoleSheet({
         search: submittedRoleSearch,
         limit: ASSIGN_ROLES_PAGE_SIZE,
       }),
-    getNextPageParam: (lastPage) =>
-      lastPage.meta.hasNextPage ? lastPage.meta.page + 1 : undefined,
+    getNextPageParam,
   });
 
   const currentRoleIds = useMemo(
@@ -426,9 +426,7 @@ function UserRoleSheet({
 
   const handleRoleSearchSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const trimmed = roleSearch.trim();
-    if (!trimmed) return;
-    setSubmittedRoleSearch(trimmed);
+    setSubmittedRoleSearch(roleSearch.trim());
   };
 
   const hasChanges =

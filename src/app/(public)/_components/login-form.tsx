@@ -3,11 +3,11 @@
 import { z } from 'zod';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { useSearchParams } from 'next/navigation';
+import { useRef, useMemo, useEffect } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
 
 import {
@@ -23,20 +23,33 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { resolveSameOriginPath } from '@/lib/utils';
 import { useI18n } from '@/providers/i18n-provider';
+import { PasswordInput } from '@/components/ui/password-input';
 
 export function LoginForm() {
   const { t } = useI18n();
 
   const searchParams = useSearchParams();
 
-  const [showPassword, setShowPassword] = useState(false);
+  const shownOAuthErrorRef = useRef<null | string>(null);
 
   const { mutate, isPending } = useMutation({ mutationFn: login });
 
-  const FormSchema = z.object({
-    email: z.string().email(t.login.invalidEmail),
-    password: z.string().min(1, t.login.passwordRequired),
-  });
+  const oauthError = searchParams.get('error');
+  useEffect(() => {
+    if (oauthError && shownOAuthErrorRef.current !== oauthError) {
+      shownOAuthErrorRef.current = oauthError;
+      toast.error(t.accessControl.somethingWentWrong);
+    }
+  }, [oauthError, t.accessControl.somethingWentWrong]);
+
+  const FormSchema = useMemo(
+    () =>
+      z.object({
+        email: z.string().email(t.login.invalidEmail),
+        password: z.string().min(1, t.login.passwordRequired),
+      }),
+    [t.login.invalidEmail, t.login.passwordRequired],
+  );
 
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
@@ -95,24 +108,13 @@ export function LoginForm() {
                 </Link>
               </div>
               <FormControl>
-                <div className="relative">
-                  <Input
-                    id="password"
-                    className="pr-10"
-                    placeholder={t.login.password}
-                    autoComplete="current-password"
-                    type={showPassword ? 'text' : 'password'}
-                    {...field}
-                  />
-                  <button
-                    type="button"
-                    aria-label={t.home.togglePasswordVisibility}
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2 transition-colors"
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
+                <PasswordInput
+                  id="password"
+                  placeholder={t.login.password}
+                  autoComplete="current-password"
+                  toggleLabel={t.home.togglePasswordVisibility}
+                  {...field}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>

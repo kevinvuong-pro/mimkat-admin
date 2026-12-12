@@ -8,7 +8,7 @@ import { AuthShell } from '../_components/auth-shell';
 import { LoginForm } from '../_components/login-form';
 import { GoogleButton } from '../_components/social-auth/google-button';
 
-export default function LoginV1() {
+export default function LoginPage() {
   const { t } = useI18n();
 
   return (

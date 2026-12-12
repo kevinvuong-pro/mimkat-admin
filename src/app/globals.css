@@ -9,6 +9,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
   --color-card: var(--card);
   --color-ring: var(--ring);
   --radius-lg: var(--radius);
@@ -64,9 +66,9 @@ These serve as the fallback; there is no separate default.css file. */
   --radius: 0.625rem;
   --card: oklch(1 0 0);
   --popover: oklch(1 0 0);
-  --ring: oklch(0.708 0 0);
+  --ring: oklch(0.546 0.245 262.881 / 45%);
   --background: oklch(1 0 0);
-  --sidebar: oklch(0.985 0 0);
+  --sidebar: oklch(0.985 0.002 286.3);
   --font-sans: var(--font-inter);
   --sidebar-ring: oklch(0.708 0 0);
   --font-mono: var(--font-geist-mono);
@@ -89,7 +91,7 @@ These serve as the fallback; there is no separate default.css file. */
   --warning-foreground: oklch(0.2 0.03 65);
   --info: oklch(0.58 0.18 248.5);
   --info-foreground: oklch(0.985 0 0);
-  --surface: oklch(0.985 0.002 286.3);
+  --surface: oklch(0.978 0.003 286.3);
   --surface-elevated: oklch(1 0 0);
   --foreground: oklch(0.141 0.005 285.823);
   --sidebar-border: oklch(0.92 0.004 286.32);
@@ -107,20 +109,20 @@ These serve as the fallback; there is no separate default.css file. */
 }
 
 .dark {
-  --ring: oklch(0.556 0 0);
+  --ring: oklch(0.623 0.214 259.815 / 50%);
   --input: oklch(1 0 0 / 15%);
   --border: oklch(1 0 0 / 10%);
   --foreground: oklch(0.985 0 0);
-  --sidebar-ring: oklch(0.439 0 0);
-  --card: oklch(0.21 0.006 285.885);
+  --sidebar-ring: oklch(0.623 0.214 259.815 / 50%);
+  --card: oklch(0.205 0.006 285.885);
   --card-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.274 0.006 286.033);
-  --accent: oklch(0.274 0.006 286.033);
-  --popover: oklch(0.21 0.006 285.885);
-  --sidebar: oklch(0.21 0.006 285.885);
+  --muted: oklch(0.268 0.006 286.033);
+  --accent: oklch(0.268 0.006 286.033);
+  --popover: oklch(0.205 0.006 285.885);
+  --sidebar: oklch(0.185 0.006 285.885);
   --sidebar-border: oklch(1 0 0 / 10%);
   --accent-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.488 0.243 264.376);
+  --primary: oklch(0.623 0.214 259.815);
   --chart-1: oklch(0.809 0.105 251.813);
   --chart-2: oklch(0.623 0.214 259.815);
   --chart-3: oklch(0.546 0.245 262.881);

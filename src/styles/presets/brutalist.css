@@ -55,6 +55,7 @@ value: brutalist
   --foreground: oklch(1 0 0);
   --muted: oklch(0.3211 0 0);
   --destructive: oklch(1 0 0);
+  --destructive-foreground: oklch(0 0 0);
   --popover: oklch(0.3211 0 0);
   --sidebar-border: oklch(1 0 0);
   --card-foreground: oklch(1 0 0);

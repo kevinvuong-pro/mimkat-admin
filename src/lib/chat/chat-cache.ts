@@ -1,10 +1,10 @@
 import type { QueryClient, InfiniteData } from '@tanstack/react-query';
 
-import type { ChatMessage } from '@/types';
+import type { ChatMessage, PaginationMeta } from '@/types';
 
 type ChatMessagesPage = {
-  meta: unknown;
   items: ChatMessage[];
+  meta: PaginationMeta;
 };
 
 export function prependChatMessageToCache(

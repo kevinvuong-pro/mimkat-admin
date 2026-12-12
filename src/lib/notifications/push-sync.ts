@@ -5,7 +5,7 @@ import {
   setSyncedPushToken,
   clearSyncedPushToken,
 } from '@/lib/auth/auth-token-storage';
-import { registerFcmToken } from '@/services/notifications';
+import { revokeFcmToken, registerFcmToken } from '@/services/notifications';
 
 const PUSH_DISABLED_KEY_PREFIX = 'mimkat-admin-push-disabled';
 
@@ -60,10 +60,31 @@ const syncPushTokenForUser = async (userId: string, token: string): Promise<void
   }
 };
 
+const extractSyncedTokenValue = (syncedKey: null | string): null | string => {
+  if (!syncedKey) return null;
+  const separatorIndex = syncedKey.indexOf(':');
+  if (separatorIndex === -1) return null;
+  const token = syncedKey.slice(separatorIndex + 1).trim();
+  return token || null;
+};
+
+const revokeCurrentPushToken = async (): Promise<void> => {
+  const token = extractSyncedTokenValue(getSyncedPushToken());
+  clearSyncedPushToken();
+  if (!token) return;
+  try {
+    await revokeFcmToken({ token });
+  } catch {
+    // Best-effort revocation; never block logout or password change
+  }
+};
+
 export {
   registerWebPushToken,
   syncPushTokenForUser,
   clearSyncedPushToken,
   isPushDisabledForUser,
   setPushDisabledForUser,
+  revokeCurrentPushToken,
+  extractSyncedTokenValue,
 };

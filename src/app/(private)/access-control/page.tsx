@@ -30,6 +30,7 @@ import {
   AlertDialogContent,
   AlertDialogDescription,
 } from '@/components/ui/alert-dialog';
+import { getNextPageParam } from '@/lib/utils';
 import { RolesTab } from './_components/roles-tab';
 import { UsersTab } from './_components/users-tab';
 import type { RbacPermission } from '@/types/rbac';
@@ -66,16 +67,23 @@ export default function AccessControlPage() {
   const canReadPermissions = hasPermission(permissions, 'permissions', 'read');
   const canManagePermissions = hasPermission(permissions, 'permissions', 'manage');
   const canViewAssignments = canAssignRoles && canReadUsers;
+  const availableTabs: AccessControlTab[] = [
+    ...(canViewAssignments ? (['users'] as const) : []),
+    ...(canReadRoles ? (['roles'] as const) : []),
+    ...(canReadPermissions ? (['permissions'] as const) : []),
+  ];
 
-  const activeTab: AccessControlTab = selectedTab ?? (canViewAssignments ? 'users' : 'roles');
+  const activeTab: AccessControlTab =
+    selectedTab && availableTabs.includes(selectedTab)
+      ? selectedTab
+      : (availableTabs[0] ?? 'roles');
 
   const permissionsCatalogQuery = useInfiniteQuery({
     initialPageParam: 1,
     queryKey: ['rbac', 'permissions', 'catalog'],
     enabled: canReadPermissions && (Boolean(selectedRoleId) || isCreatingRole),
     queryFn: ({ pageParam }) => listPermissions({ page: pageParam, limit: RBAC_CATALOG_PAGE_SIZE }),
-    getNextPageParam: (lastPage) =>
-      lastPage.meta.hasNextPage ? lastPage.meta.page + 1 : undefined,
+    getNextPageParam,
   });
 
   const permissionsCatalog =
@@ -172,18 +180,18 @@ export default function AccessControlPage() {
       ? deleteRoleMutation.isPending
       : deleteTarget?.type === 'permission' && deletePermissionMutation.isPending;
 
-  if (!canReadRoles) {
+  if (availableTabs.length === 0) {
     return (
       <EmptyState title={t.accessControl.noPermission} icon={<ShieldCheck className="size-5" />} />
     );
   }
 
-  const visibleTabCount = 1 + (canViewAssignments ? 1 : 0) + (canReadPermissions ? 1 : 0);
+  const visibleTabCount = availableTabs.length;
   const tabGridCols =
     visibleTabCount === 3 ? 'grid-cols-3' : visibleTabCount === 2 ? 'grid-cols-2' : 'grid-cols-1';
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-4 sm:gap-5">
+    <div className="@container/main flex min-w-0 flex-col gap-5 sm:gap-6">
       <PageHeader
         title={t.accessControl.title}
         description={t.accessControl.description}
@@ -207,12 +215,14 @@ export default function AccessControlPage() {
               icon={<UsersRound className="size-4" />}
             />
           )}
-          <SectionTab
-            tabValue="roles"
-            label={t.accessControl.roles}
-            detail={t.accessControl.rolesDetail}
-            icon={<ShieldCheck className="size-4" />}
-          />
+          {canReadRoles && (
+            <SectionTab
+              tabValue="roles"
+              label={t.accessControl.roles}
+              detail={t.accessControl.rolesDetail}
+              icon={<ShieldCheck className="size-4" />}
+            />
+          )}
           {canReadPermissions && (
             <SectionTab
               tabValue="permissions"
@@ -235,43 +245,45 @@ export default function AccessControlPage() {
           </TabsContent>
         )}
 
-        <TabsContent value="roles" className="mt-0">
-          <RolesTab
-            canCreate={canCreateRoles}
-            canDelete={canDeleteRoles}
-            canUpdate={canUpdateRoles}
-            catalog={permissionsCatalog}
-            isSystemAdmin={isSystemAdmin}
-            isCreatingRole={isCreatingRole}
-            selectedRoleId={selectedRoleId}
-            isSaving={saveRoleMutation.isPending}
-            isDeleting={deleteRoleMutation.isPending}
-            onSaveRole={(data) => saveRoleMutation.mutate(data)}
-            hasNextPermissionsPage={permissionsCatalogQuery.hasNextPage}
-            onLoadMorePermissions={() => permissionsCatalogQuery.fetchNextPage()}
-            isFetchingNextPermissions={permissionsCatalogQuery.isFetchingNextPage}
-            onStartCreateRole={() => {
-              setIsCreatingRole(true);
-              setSelectedRoleId('');
-            }}
-            onCloseMobileEditor={() => {
-              setIsCreatingRole(false);
-              setSelectedRoleId('');
-            }}
-            onSelectRole={(roleId) => {
-              setIsCreatingRole(false);
-              setSelectedRoleId(roleId);
-            }}
-            onDeleteRole={(role) =>
-              setDeleteTarget({
-                id: role.id,
-                type: 'role',
-                userCount: role._count.users,
-                label: formatRoleName(role.name, t.accessControl),
-              })
-            }
-          />
-        </TabsContent>
+        {canReadRoles && (
+          <TabsContent value="roles" className="mt-0">
+            <RolesTab
+              canCreate={canCreateRoles}
+              canDelete={canDeleteRoles}
+              canUpdate={canUpdateRoles}
+              catalog={permissionsCatalog}
+              isSystemAdmin={isSystemAdmin}
+              isCreatingRole={isCreatingRole}
+              selectedRoleId={selectedRoleId}
+              isSaving={saveRoleMutation.isPending}
+              isDeleting={deleteRoleMutation.isPending}
+              onSaveRole={(data) => saveRoleMutation.mutate(data)}
+              hasNextPermissionsPage={permissionsCatalogQuery.hasNextPage}
+              onLoadMorePermissions={() => permissionsCatalogQuery.fetchNextPage()}
+              isFetchingNextPermissions={permissionsCatalogQuery.isFetchingNextPage}
+              onStartCreateRole={() => {
+                setIsCreatingRole(true);
+                setSelectedRoleId('');
+              }}
+              onCloseMobileEditor={() => {
+                setIsCreatingRole(false);
+                setSelectedRoleId('');
+              }}
+              onSelectRole={(roleId) => {
+                setIsCreatingRole(false);
+                setSelectedRoleId(roleId);
+              }}
+              onDeleteRole={(role) =>
+                setDeleteTarget({
+                  id: role.id,
+                  type: 'role',
+                  userCount: role._count.users,
+                  label: formatRoleName(role.name, t.accessControl),
+                })
+              }
+            />
+          </TabsContent>
+        )}
 
         {canReadPermissions && (
           <TabsContent className="mt-0" value="permissions">
@@ -358,7 +370,7 @@ function SectionTab({
   return (
     <TabsTrigger
       value={tabValue}
-      className="bg-card hover:bg-accent/50 data-[state=active]:border-primary data-[state=active]:bg-primary/5 h-auto w-full min-w-0 justify-center overflow-hidden rounded-lg border px-2 py-2.5 text-left shadow-none transition-colors data-[state=active]:shadow-xs sm:justify-start sm:px-3.5 sm:py-3"
+      className="bg-card hover:bg-accent/50 data-[state=active]:border-primary data-[state=active]:bg-primary/5 dark:data-[state=active]:border-primary/60 dark:data-[state=active]:bg-primary/10 h-auto w-full min-w-0 justify-center overflow-hidden rounded-xl border px-2.5 py-2.5 text-left shadow-none transition-all data-[state=active]:shadow-xs sm:justify-start sm:px-3.5 sm:py-3"
     >
       <div className="flex w-full min-w-0 flex-col items-center gap-1 sm:flex-row sm:items-center sm:gap-3">
         <div className="bg-muted text-muted-foreground hidden shrink-0 rounded-lg p-2 sm:flex">

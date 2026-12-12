@@ -4,8 +4,8 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { LogOut, Monitor, EllipsisVertical } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { LogOut, Monitor, ChevronRight, EllipsisVertical } from 'lucide-react';
 
 import {
   useSidebar,
@@ -114,6 +114,7 @@ export function NavUser() {
                       {currentUser?.email}
                     </span>
                   </div>
+                  <ChevronRight className="text-muted-foreground ml-auto size-4 shrink-0" />
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuSeparator />

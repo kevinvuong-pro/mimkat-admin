@@ -9,30 +9,20 @@ import {
   useCallback,
   createContext,
 } from 'react';
-import {
-  Mic,
-  Video,
-  MicOff,
-  Volume2,
-  VolumeX,
-  PhoneOff,
-  LoaderCircle,
-  SwitchCamera,
-} from 'lucide-react';
 
 import {
-  Dialog,
-  DialogTitle,
-  DialogFooter,
-  DialogHeader,
-  DialogContent,
-  DialogDescription,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
+  AUDIO_CONSTRAINTS,
+  resolveFacingMode,
+  stopPeerConnection,
+  requestCameraStream,
+  createPeerConnection,
+  type CameraFacingMode,
+} from '@/components/chat/chat-call-webrtc';
 import { getIceServers } from '@/services/chat';
 import { useI18n } from '@/providers/i18n-provider';
 import { hasPermission } from '@/lib/auth/permissions';
-import { isStandalone, isMobileBrowser } from '@/lib/pwa/pwa-install';
+import { isMobileBrowser } from '@/lib/pwa/pwa-install';
+import { ChatCallDialog } from '@/components/chat/chat-call-dialog';
 import { useChatSocket } from '@/components/chat/chat-socket-provider';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 
@@ -53,121 +43,17 @@ interface ChatCallContextValue {
 
 const ChatCallContext = createContext<null | ChatCallContextValue>(null);
 
-const AUDIO_CONSTRAINTS: MediaTrackConstraints = {
-  autoGainControl: true,
-  echoCancellation: true,
-  noiseSuppression: true,
-};
-
-function createPeerConnection(
-  socket: NonNullable<ReturnType<typeof useChatSocket>['socket']>,
-  conversationId: string,
-  iceServers: RTCIceServer[],
-  onRemoteVideoStream: (stream: MediaStream) => void,
-  onRemoteAudioStream: (stream: MediaStream) => void,
-  onRemoteTrackReady: () => void,
-  onError: () => void,
-) {
-  const peer = new RTCPeerConnection({ iceServers });
-  const remoteVideoTracks = new Map<string, MediaStreamTrack>();
-  const remoteAudioTracks = new Map<string, MediaStreamTrack>();
-
-  peer.onicecandidate = ({ candidate }) => {
-    if (candidate) {
-      socket.emit('call:signal', {
-        conversationId,
-        kind: 'ice-candidate',
-        candidate: candidate.toJSON(),
-      });
-    }
-  };
-  peer.ontrack = (event) => {
-    const incomingTracks = event.streams[0]?.getTracks().length
-      ? event.streams[0].getTracks()
-      : [event.track];
-    let audioChanged = false;
-    let videoChanged = false;
-
-    for (const track of incomingTracks) {
-      if (track.kind === 'audio') {
-        for (const [id, existing] of remoteAudioTracks.entries()) {
-          if (existing.readyState === 'ended') remoteAudioTracks.delete(id);
-        }
-        if (!remoteAudioTracks.has(track.id)) {
-          remoteAudioTracks.set(track.id, track);
-          audioChanged = true;
-        }
-      } else if (track.kind === 'video') {
-        for (const [id, existing] of remoteVideoTracks.entries()) {
-          if (existing.readyState === 'ended') remoteVideoTracks.delete(id);
-        }
-        if (!remoteVideoTracks.has(track.id)) {
-          remoteVideoTracks.set(track.id, track);
-          videoChanged = true;
-        }
-      }
-      track.onunmute = () => {
-        onRemoteTrackReady();
-      };
-    }
-
-    if (videoChanged && remoteVideoTracks.size > 0) {
-      onRemoteVideoStream(new MediaStream(Array.from(remoteVideoTracks.values())));
-    }
-    if (audioChanged && remoteAudioTracks.size > 0) {
-      onRemoteAudioStream(new MediaStream(Array.from(remoteAudioTracks.values())));
-    }
-    onRemoteTrackReady();
-  };
-  peer.onconnectionstatechange = () => {
-    if (peer.connectionState === 'failed') onError();
-  };
-  return peer;
-}
-
-type CameraFacingMode = 'user' | 'environment';
-
-const resolveFacingMode = (
-  track: undefined | MediaStreamTrack,
-  fallback: CameraFacingMode = 'user',
-): CameraFacingMode => {
-  const mode = track?.getSettings?.().facingMode;
-
-  return mode === 'environment' || mode === 'user' ? mode : fallback;
-};
-
-const requestCameraStream = async (
-  targetFacingMode: CameraFacingMode,
-  previousDeviceId?: string,
-): Promise<MediaStream> => {
-  try {
-    return await navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: { facingMode: { exact: targetFacingMode } },
-    });
-  } catch {
-    if (navigator.mediaDevices.enumerateDevices) {
-      const devices = await navigator.mediaDevices.enumerateDevices();
-      const videoInputs = devices.filter((device) => device.kind === 'videoinput');
-      const nextDevice = videoInputs.find(
-        (device) => device.deviceId && device.deviceId !== previousDeviceId,
-      );
-      if (nextDevice) {
-        return navigator.mediaDevices.getUserMedia({
-          audio: false,
-          video: { deviceId: { exact: nextDevice.deviceId } },
-        });
-      }
-    }
-
-    return navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: { facingMode: targetFacingMode },
-    });
-  }
-};
-
 const displayPeer = (peer: CallSignal['sender']) => peer?.fullName || peer?.username || peer?.id;
+
+const isCallRelatedException = (payload: unknown): boolean => {
+  const message =
+    typeof payload === 'string'
+      ? payload
+      : payload && typeof payload === 'object' && 'message' in payload
+        ? String((payload as { message?: unknown }).message ?? '')
+        : '';
+  return /call|video|ice|session description/i.test(message);
+};
 
 export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   const { t } = useI18n();
@@ -177,6 +63,8 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   const currentPermissions = useCurrentUserStore((state) => state.currentUser?.permissions);
 
   const callAttemptRef = useRef(0);
+  const socketRef = useRef(socket);
+  const callBusyRef = useRef(false);
   const remoteAudioMutedRef = useRef(false);
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteAudioRef = useRef<HTMLAudioElement>(null);
@@ -205,6 +93,13 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   const [remoteVideoStream, setRemoteVideoStream] = useState<null | MediaStream>(null);
   const [incomingOffer, setIncomingOffer] = useState<null | RTCSessionDescriptionInit>(null);
 
+  useEffect(() => {
+    socketRef.current = socket;
+  }, [socket]);
+  useEffect(() => {
+    callBusyRef.current = callBusy;
+  }, [callBusy]);
+
   const finishCall = useCallback(
     (notifyPeer: boolean) => {
       callAttemptRef.current += 1;
@@ -212,28 +107,8 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       if (notifyPeer && conversationId && socket) {
         socket.emit('call:signal', { kind: 'end', conversationId });
       }
-      const peer = peerRef.current;
+      stopPeerConnection(peerRef.current);
       peerRef.current = null;
-      if (peer) {
-        peer.ontrack = null;
-        peer.onicecandidate = null;
-        peer.onconnectionstatechange = null;
-        peer.getSenders().forEach((sender) => {
-          sender.track?.stop();
-          try {
-            peer.removeTrack(sender);
-          } catch {
-            // Ignore if the connection is already closed.
-          }
-        });
-        peer.getReceivers().forEach((receiver) => {
-          if (receiver.track) {
-            receiver.track.onunmute = null;
-            receiver.track.stop();
-          }
-        });
-        peer.close();
-      }
       localStreamRef.current?.getTracks().forEach((track) => track.stop());
       localStreamRef.current = null;
       remoteVideoStreamRef.current?.getTracks().forEach((track) => {
@@ -346,8 +221,13 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
         }
       }
     };
-    const onException = () => {
-      if (callConversationIdRef.current) showCallError();
+    const onException = (payload: unknown) => {
+      if (
+        callConversationIdRef.current &&
+        (callBusyRef.current || isCallRelatedException(payload))
+      ) {
+        showCallError();
+      }
     };
     const onDisconnect = () => {
       if (callConversationIdRef.current) finishCall(false);
@@ -381,7 +261,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   }, [canCall, connected, finishCall, showCallError, socket, text.otherParticipant]);
 
   useEffect(() => {
-    if (!localStream || !isStandalone()) return;
+    if (!localStream) return;
     let cancelled = false;
     const detectCameras = async () => {
       const mobileFallback =
@@ -501,10 +381,65 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   useEffect(
     () => () => {
       callAttemptRef.current += 1;
+      const conversationId = callConversationIdRef.current;
+      if (conversationId && socketRef.current) {
+        socketRef.current.emit('call:signal', { kind: 'end', conversationId });
+      }
+      stopPeerConnection(peerRef.current);
+      peerRef.current = null;
       localStreamRef.current?.getTracks().forEach((track) => track.stop());
-      peerRef.current?.close();
+      remoteVideoStreamRef.current?.getTracks().forEach((track) => {
+        track.onunmute = null;
+        track.stop();
+      });
+      remoteAudioStreamRef.current?.getTracks().forEach((track) => {
+        track.onunmute = null;
+        track.stop();
+      });
     },
     [],
+  );
+
+  const prepareCallSession = useCallback(
+    async (
+      activeSocket: NonNullable<typeof socket>,
+      conversationId: string,
+      attemptId: number,
+      acquiredStream: { current: null | MediaStream },
+    ) => {
+      const [{ iceServers }, stream] = await Promise.all([
+        getIceServers(),
+        navigator.mediaDevices
+          .getUserMedia({
+            audio: AUDIO_CONSTRAINTS,
+            video: { facingMode: 'user' },
+          })
+          .then((mediaStream) => {
+            acquiredStream.current = mediaStream;
+            return mediaStream;
+          }),
+      ]);
+      if (callAttemptRef.current !== attemptId) {
+        stream.getTracks().forEach((track) => track.stop());
+        return null;
+      }
+      localStreamRef.current = stream;
+      setAudioTrackEnded(false);
+      setCameraFacingMode(resolveFacingMode(stream.getVideoTracks()[0], 'user'));
+      setLocalStream(stream);
+      const peer = createPeerConnection(
+        activeSocket,
+        conversationId,
+        iceServers,
+        handleRemoteVideoStream,
+        handleRemoteAudioStream,
+        attemptRemotePlayback,
+        showCallError,
+      );
+      peerRef.current = peer;
+      return { peer, stream };
+    },
+    [attemptRemotePlayback, handleRemoteAudioStream, handleRemoteVideoStream, showCallError],
   );
 
   const startCall = useCallback(
@@ -519,36 +454,14 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       setCallError('');
       const acquiredStream: { current: null | MediaStream } = { current: null };
       try {
-        const [{ iceServers }, stream] = await Promise.all([
-          getIceServers(),
-          navigator.mediaDevices
-            .getUserMedia({
-              audio: AUDIO_CONSTRAINTS,
-              video: { facingMode: 'user' },
-            })
-            .then((mediaStream) => {
-              acquiredStream.current = mediaStream;
-              return mediaStream;
-            }),
-        ]);
-        if (callAttemptRef.current !== attemptId) {
-          stream.getTracks().forEach((track) => track.stop());
-          return;
-        }
-        localStreamRef.current = stream;
-        setAudioTrackEnded(false);
-        setCameraFacingMode(resolveFacingMode(stream.getVideoTracks()[0], 'user'));
-        setLocalStream(stream);
-        const peer = createPeerConnection(
+        const prepared = await prepareCallSession(
           socket,
           conversationId,
-          iceServers,
-          handleRemoteVideoStream,
-          handleRemoteAudioStream,
-          attemptRemotePlayback,
-          showCallError,
+          attemptId,
+          acquiredStream,
         );
-        peerRef.current = peer;
+        if (!prepared) return;
+        const { peer, stream } = prepared;
         stream.getTracks().forEach((track) => peer.addTrack(track, stream));
         const offer = await peer.createOffer();
         if (callAttemptRef.current !== attemptId) return;
@@ -566,54 +479,24 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
         if (callAttemptRef.current === attemptId) showCallError();
       }
     },
-    [
-      attemptRemotePlayback,
-      canCall,
-      handleRemoteAudioStream,
-      handleRemoteVideoStream,
-      socket,
-      callBusy,
-      showCallError,
-    ],
+    [canCall, socket, callBusy, prepareCallSession, showCallError],
   );
 
-  const answerCall = async () => {
+  const answerCall = useCallback(async () => {
     if (!socket || !callConversationId || !incomingOffer || callBusy) return;
     const attemptId = ++callAttemptRef.current;
     setCallBusy(true);
     setCallError('');
     const acquiredStream: { current: null | MediaStream } = { current: null };
     try {
-      const [{ iceServers }, stream] = await Promise.all([
-        getIceServers(),
-        navigator.mediaDevices
-          .getUserMedia({
-            audio: AUDIO_CONSTRAINTS,
-            video: { facingMode: 'user' },
-          })
-          .then((mediaStream) => {
-            acquiredStream.current = mediaStream;
-            return mediaStream;
-          }),
-      ]);
-      if (callAttemptRef.current !== attemptId) {
-        stream.getTracks().forEach((track) => track.stop());
-        return;
-      }
-      localStreamRef.current = stream;
-      setAudioTrackEnded(false);
-      setCameraFacingMode(resolveFacingMode(stream.getVideoTracks()[0], 'user'));
-      setLocalStream(stream);
-      const peer = createPeerConnection(
+      const prepared = await prepareCallSession(
         socket,
         callConversationId,
-        iceServers,
-        handleRemoteVideoStream,
-        handleRemoteAudioStream,
-        attemptRemotePlayback,
-        showCallError,
+        attemptId,
+        acquiredStream,
       );
-      peerRef.current = peer;
+      if (!prepared) return;
+      const { peer, stream } = prepared;
       await peer.setRemoteDescription(incomingOffer);
       if (callAttemptRef.current !== attemptId) return;
       stream.getTracks().forEach((track) => peer.addTrack(track, stream));
@@ -635,7 +518,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       acquiredStream.current?.getTracks().forEach((track) => track.stop());
       if (callAttemptRef.current === attemptId) showCallError();
     }
-  };
+  }, [socket, callConversationId, incomingOffer, callBusy, prepareCallSession, showCallError]);
 
   const switchCamera = useCallback(async () => {
     const currentStream = localStreamRef.current;
@@ -667,7 +550,6 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
     };
 
     try {
-      // Release the current camera before opening the other lens on mobile PWAs.
       previousVideoTrack?.stop();
       const nextStream = await requestCameraStream(nextFacingMode, previousDeviceId);
       if (callAttemptRef.current !== attemptId) {
@@ -748,125 +630,31 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
     <ChatCallContext.Provider value={contextValue}>
       {children}
       <audio autoPlay playsInline className="hidden" ref={remoteAudioRef} />
-      <Dialog
+      <ChatCallDialog
+        callBusy={callBusy}
+        micMuted={micMuted}
+        callError={callError}
         open={callDialogOpen}
+        onToggleMic={toggleMic}
+        localVideoRef={localVideoRef}
+        remoteVideoRef={remoteVideoRef}
+        showCallVideos={showCallVideos}
+        canSwitchCamera={canSwitchCamera}
+        peerDisplayName={peerDisplayName}
+        switchingCamera={switchingCamera}
+        onAnswer={() => void answerCall()}
+        onEndCall={() => finishCall(true)}
+        remoteAudioMuted={remoteAudioMuted}
+        isIncomingWaiting={isIncomingWaiting}
+        showAudioControls={showAudioControls}
+        onToggleRemoteAudio={toggleRemoteAudio}
+        onSwitchCamera={() => void switchCamera()}
+        onRemoteLoadedMetadata={attemptRemotePlayback}
         onOpenChange={(open) => {
           if (open) setCallDialogOpen(true);
           else finishCall(true);
         }}
-      >
-        <DialogContent className={showCallVideos ? 'sm:max-w-3xl' : 'sm:max-w-md'}>
-          {isIncomingWaiting ? (
-            <>
-              <DialogHeader className="items-center text-center">
-                <div className="bg-primary/10 text-primary mb-2 flex size-12 items-center justify-center rounded-full">
-                  <Video className="size-6" />
-                </div>
-                <DialogTitle>{text.incomingCall}</DialogTitle>
-                <DialogDescription>
-                  {text.incomingCallFrom}{' '}
-                  <span className="text-foreground font-medium">{peerDisplayName}</span>
-                </DialogDescription>
-              </DialogHeader>
-              <DialogFooter className="gap-2 pt-2 sm:justify-center">
-                <Button type="button" variant="outline" onClick={() => finishCall(true)}>
-                  <PhoneOff />
-                  {text.decline}
-                </Button>
-                <Button type="button" disabled={callBusy} onClick={() => void answerCall()}>
-                  <Video />
-                  {text.answer}
-                </Button>
-              </DialogFooter>
-            </>
-          ) : (
-            <>
-              <DialogHeader>
-                <DialogTitle>{text.videoCall}</DialogTitle>
-                {callError && (
-                  <DialogDescription className="text-destructive">{callError}</DialogDescription>
-                )}
-              </DialogHeader>
-              {showCallVideos && (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="flex flex-col space-y-1">
-                    <p className="text-muted-foreground text-xs font-medium">{peerDisplayName}</p>
-                    <video
-                      muted
-                      autoPlay
-                      playsInline
-                      ref={remoteVideoRef}
-                      onLoadedMetadata={attemptRemotePlayback}
-                      className="bg-muted aspect-video w-full rounded-md object-cover"
-                    />
-                  </div>
-                  <div className="flex flex-col space-y-1">
-                    <p className="text-muted-foreground text-xs font-medium">{text.you}</p>
-                    <video
-                      muted
-                      autoPlay
-                      playsInline
-                      ref={localVideoRef}
-                      className="bg-muted aspect-video w-full rounded-md object-cover"
-                    />
-                  </div>
-                </div>
-              )}
-              {callBusy && (
-                <p className="text-muted-foreground flex items-center justify-center gap-2 text-sm">
-                  <LoaderCircle className="size-4 animate-spin" />
-                  {text.connectingCall}
-                </p>
-              )}
-              {showCallVideos && (
-                <DialogFooter className="flex-row flex-wrap justify-center gap-2 sm:justify-end">
-                  {showAudioControls && (
-                    <>
-                      <Button
-                        type="button"
-                        onClick={toggleMic}
-                        aria-pressed={micMuted}
-                        variant={micMuted ? 'secondary' : 'outline'}
-                      >
-                        {micMuted ? <MicOff /> : <Mic />}
-                        {micMuted ? text.unmuteMic : text.muteMic}
-                      </Button>
-                      <Button
-                        type="button"
-                        onClick={toggleRemoteAudio}
-                        aria-pressed={remoteAudioMuted}
-                        variant={remoteAudioMuted ? 'secondary' : 'outline'}
-                      >
-                        {remoteAudioMuted ? <VolumeX /> : <Volume2 />}
-                        {remoteAudioMuted ? text.unmuteSpeaker : text.muteSpeaker}
-                      </Button>
-                    </>
-                  )}
-                  {canSwitchCamera && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={switchingCamera}
-                      onClick={() => void switchCamera()}
-                    >
-                      {switchingCamera ? (
-                        <LoaderCircle className="animate-spin" />
-                      ) : (
-                        <SwitchCamera />
-                      )}
-                      {text.switchCamera}
-                    </Button>
-                  )}
-                  <Button type="button" variant="destructive" onClick={() => finishCall(true)}>
-                    <PhoneOff />
-                    {text.endCall}
-                  </Button>
-                </DialogFooter>
-              )}
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+      />
     </ChatCallContext.Provider>
   );
 }

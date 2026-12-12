@@ -7,6 +7,7 @@ type Messages = typeof en;
 interface I18nContextType {
   t: Messages;
   locale: Locale;
+  resetLocale: () => void;
   setLocale: (locale: Locale) => void;
 }
 

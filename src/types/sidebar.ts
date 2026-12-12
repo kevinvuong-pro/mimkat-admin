@@ -4,7 +4,6 @@ import { LucideIcon } from 'lucide-react';
 export interface NavSubItem {
   url: string;
   title: string;
-  isNew?: boolean;
   newTab?: boolean;
   badge?: ReactNode;
   icon?: LucideIcon;
@@ -14,7 +13,6 @@ export interface NavSubItem {
 export interface NavMainItem {
   url: string;
   title: string;
-  isNew?: boolean;
   newTab?: boolean;
   badge?: ReactNode;
   icon?: LucideIcon;

@@ -5,10 +5,13 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { resolveSameOriginPath } from '@/lib/utils';
+import { useI18n } from '@/providers/i18n-provider';
 import { getAccessToken } from '@/lib/auth/auth-token-storage';
 
 export function PwaServiceWorker() {
   const router = useRouter();
+
+  const { t } = useI18n();
 
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
@@ -28,7 +31,7 @@ export function PwaServiceWorker() {
         ...(safePath
           ? {
               action: {
-                label: 'View',
+                label: t.chat.view,
                 onClick: () => router.push(safePath),
               },
             }
@@ -37,7 +40,7 @@ export function PwaServiceWorker() {
     };
     navigator.serviceWorker.addEventListener('message', handleMessage);
     return () => navigator.serviceWorker.removeEventListener('message', handleMessage);
-  }, [router]);
+  }, [router, t.chat.view]);
 
   return null;
 }

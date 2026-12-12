@@ -7,6 +7,7 @@ import { useRef, useEffect, useCallback } from 'react';
 
 import type { ChatMessage } from '@/types';
 import { getUnreadSummary } from '@/services/chat';
+import { useI18n } from '@/providers/i18n-provider';
 import { hasPermission } from '@/lib/auth/permissions';
 import { prependChatMessageToCache } from '@/lib/chat/chat-cache';
 import { getUnreadNotificationCount } from '@/services/notifications';
@@ -14,16 +15,10 @@ import { useChatSocket } from '@/components/chat/chat-socket-provider';
 import { useChatUnreadStore } from '@/stores/chat-unread/chat-unread-provider';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 
-export interface ChatRealtimeOptions {
-  onMessage?: (payload: {
-    unreadCount: number;
-    conversationId: string;
-    message: { id: string; content: string; senderId: string; createdAt: string };
-  }) => void;
-}
-
-export function useChatRealtime(options: ChatRealtimeOptions = {}) {
+export function useChatRealtime() {
   const router = useRouter();
+
+  const { t } = useI18n();
 
   const queryClient = useQueryClient();
 
@@ -42,18 +37,13 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
 
   const currentUser = useCurrentUserStore((state) => state.currentUser);
 
-  const optionsRef = useRef(options);
   const lastUnreadSyncAtRef = useRef(0);
   const activeConversationIdRef = useRef(activeConversationId);
 
   useEffect(() => {
-    optionsRef.current = options;
-  }, [options]);
-  useEffect(() => {
     activeConversationIdRef.current = activeConversationId;
   }, [activeConversationId]);
 
-  // Thông báo mới (sidebar badge + làm mới danh sách inbox nếu đang mở)
   const handleNotificationNew = useCallback(() => {
     incrementNotificationUnread();
     void queryClient.invalidateQueries({ queryKey: ['notifications'] });
@@ -68,11 +58,9 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
       })
       .catch(() => {});
   }, [setUnreadSummary]);
-  // Cập nhật thông tin cuộc hội thoại (đổi tên nhóm, thêm/xoá thành viên)
   const handleConversationUpdated = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
   }, [queryClient]);
-  // Xóa / rời khỏi cuộc hội thoại
   const handleConversationChange = useCallback(
     (payload: { conversationId: string }) => {
       markConversationReadStore(payload.conversationId);
@@ -84,37 +72,19 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
   const permissions = currentUser?.permissions ?? [];
   const canReadChat = hasPermission(permissions, 'chat', 'read');
   const canReadNotifications = hasPermission(permissions, 'notifications', 'read');
-
   const currentUserId = currentUser?.id;
 
-  // Khi nhận tin nhắn mới (dù có chọn cuộc hội thoại hay không)
   const handleMessageNew = useCallback(
-    (payload: {
-      unreadCount: number;
-      conversationId: string;
-      message: {
-        id: string;
-        content: string;
-        senderId: string;
-        createdAt: string;
-        sender?: { fullName?: null | string; username?: null | string };
-      };
-    }) => {
+    (payload: { unreadCount: number; message: ChatMessage; conversationId: string }) => {
       const { message, unreadCount, conversationId } = payload;
 
-      // Cập nhật badge unread chính xác trên từng item hội thoại (số đã tính từ server)
       setConversationUnread(conversationId, unreadCount);
-
-      // Cập nhật cache tin nhắn nếu đang mở hội thoại đó
-      prependChatMessageToCache(queryClient, conversationId, message as ChatMessage);
-
-      // Invalidate danh sách hội thoại để cập nhật lần cuối / unread realtime
+      prependChatMessageToCache(queryClient, conversationId, message);
       void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
 
-      // Hiển thị toast trên mọi màn hình (trừ tin nhắn của chính bản thân gửi hoặc đang xem đúng cuộc hội thoại đó)
       const isHidden = document.visibilityState !== 'visible';
-      const senderName = message.sender?.fullName || message.sender?.username || 'Người dùng';
-      const isCurrentTabFocused = document.hasFocus();
+      const senderName =
+        message.sender?.fullName || message.sender?.username || t.chat.otherParticipant;
       const isOwnMessage = message.senderId === (currentUserId ?? '');
       const isViewingConversation = activeConversationIdRef.current === conversationId;
 
@@ -123,7 +93,7 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
           className: 'chat-realtime-toast',
           id: `chat-message-${message.id}`,
           action: {
-            label: 'Xem',
+            label: t.chat.view,
             onClick: () => {
               toast.dismiss(`chat-message-${message.id}`);
               if (typeof window !== 'undefined') {
@@ -131,17 +101,20 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
               }
             },
           },
-          ...(isHidden || !isCurrentTabFocused ? { requireInteraction: true } : {}),
           ...(isHidden ? { icon: '💬' } : {}),
         });
       }
-
-      optionsRef.current.onMessage?.({ message, unreadCount, conversationId });
     },
-    [router, setConversationUnread, queryClient, currentUserId],
+    [
+      router,
+      setConversationUnread,
+      queryClient,
+      currentUserId,
+      t.chat.otherParticipant,
+      t.chat.view,
+    ],
   );
 
-  // Khi tạo cuộc hội thoại mới (bên phía người được thêm / người nhận)
   const handleConversationNew = useCallback(
     (conversation: {
       id: string;
@@ -154,11 +127,11 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
       refreshChatUnreadSummary();
       if (conversation.type === 'DIRECT') return;
       if (conversation.createdById && conversation.createdById === currentUserId) return;
-      toast('Cuộc hội thoại mới', {
+      toast(t.chat.newConversation, {
         className: 'chat-realtime-toast',
         id: `chat-conversation-${conversation.id}`,
         action: {
-          label: 'Xem',
+          label: t.chat.view,
           onClick: () => {
             toast.dismiss(`chat-conversation-${conversation.id}`);
             if (typeof window !== 'undefined') {
@@ -168,7 +141,14 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
         },
       });
     },
-    [router, queryClient, refreshChatUnreadSummary, currentUserId],
+    [
+      router,
+      queryClient,
+      refreshChatUnreadSummary,
+      currentUserId,
+      t.chat.newConversation,
+      t.chat.view,
+    ],
   );
 
   const syncUnreadCounts = useCallback(
@@ -184,7 +164,6 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
         setUnreadSummary({ unreadConversationCount: 0, conversationUnreadCounts: [] });
       }
       if (canReadNotifications) {
-        // Khởi tạo badge thông báo chưa đọc từ server
         void getUnreadNotificationCount()
           .then((result) => {
             setNotificationUnreadCount(result?.unreadCount ?? 0);
@@ -243,29 +222,7 @@ export function useChatRealtime(options: ChatRealtimeOptions = {}) {
     handleConversationChange,
   ]);
 
-  // Khởi tạo unread summary khi mount
   useEffect(() => {
     syncUnreadCounts(true);
   }, [syncUnreadCounts]);
-
-  // Làm mới badge thông báo chưa đọc (gọi sau khi đọc thông báo ở NotificationCenter)
-  const refreshNotificationUnreadCount = useCallback(async () => {
-    if (!canReadNotifications) {
-      setNotificationUnreadCount(0);
-      return;
-    }
-    try {
-      const result = await getUnreadNotificationCount();
-      setNotificationUnreadCount(result?.unreadCount ?? 0);
-    } catch {
-      // swallow lỗi réseau, badge sẽ được khôi phục sau lần kết nối lại
-    }
-  }, [canReadNotifications, setNotificationUnreadCount]);
-
-  return {
-    setConversationUnread,
-    markConversationReadStore,
-    setNotificationUnreadCount,
-    refreshNotificationUnreadCount,
-  };
 }

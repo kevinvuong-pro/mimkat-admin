@@ -26,11 +26,12 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { logoutDevice } from '@/services/users';
+import { logoutDevice } from '@/services/sessions';
 import { useI18n } from '@/providers/i18n-provider';
 import type { Locale, Messages } from '@/types/i18n';
 import { formatDate } from '@/lib/formatting/formatters';
 import { clearTokens } from '@/lib/auth/auth-token-storage';
+import { revokeCurrentPushToken } from '@/lib/notifications/push-sync';
 import { SessionLocationMap } from '@/components/session-location/session-location-map';
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header';
 
@@ -56,7 +57,12 @@ export function SessionActions({ session }: { session: Session }) {
 
   const { mutate, isPending } = useMutation({
     onError: (error: Error) => toast.error(error.message),
-    mutationFn: () => logoutDevice(session.id),
+    mutationFn: async () => {
+      if (session.isCurrent) {
+        await revokeCurrentPushToken();
+      }
+      await logoutDevice(session.id);
+    },
     onSuccess: () => {
       toast.success(t.sessions.logoutSuccess);
       setIsDialogOpen(false);

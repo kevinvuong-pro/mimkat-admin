@@ -1,6 +1,5 @@
 'use client';
 
-import axios from 'axios';
 import { Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { StoreApi, useStore } from 'zustand';
@@ -16,11 +15,19 @@ import { clearTokens, getAccessToken } from '@/lib/auth/auth-token-storage';
 
 const CurrentUserStoreContext = createContext<null | StoreApi<CurrentUserState>>(null);
 
-const isAuthError = (error: unknown): boolean => {
-  if (!error) return false;
-  if (axios.isAxiosError(error)) {
-    const status = error.response?.status;
-    return status === 401 || status === 403;
+export const isAuthError = (error: unknown): boolean => {
+  if (!error || typeof error !== 'object') return false;
+  if ('statusCode' in error && typeof error.statusCode === 'number') {
+    return error.statusCode === 401 || error.statusCode === 403;
+  }
+  if (
+    'response' in error &&
+    error.response &&
+    typeof error.response === 'object' &&
+    'status' in error.response &&
+    typeof error.response.status === 'number'
+  ) {
+    return error.response.status === 401 || error.response.status === 403;
   }
   return false;
 };

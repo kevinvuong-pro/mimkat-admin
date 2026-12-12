@@ -2,22 +2,13 @@
 
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, useEffect, useCallback } from 'react';
+import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
-import { X, Bell, Send, Search, BellOff, Loader2, ArrowUpRight, CheckCircle2 } from 'lucide-react';
+import { Bell, Send, BellOff, Loader2, ArrowUpRight, CheckCircle2 } from 'lucide-react';
 
-import {
-  Sheet,
-  SheetTitle,
-  SheetFooter,
-  SheetHeader,
-  SheetContent,
-  SheetDescription,
-} from '@/components/ui/sheet';
 import {
   revokeFcmToken,
   listNotifications,
-  createNotification,
   markNotificationRead,
   getUnreadNotificationCount,
 } from '@/services/notifications';
@@ -28,9 +19,7 @@ import {
   isPushDisabledForUser,
   setPushDisabledForUser,
 } from '@/lib/notifications/push-sync';
-import { listUsers } from '@/services/rbac';
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import {
   removePushToken,
@@ -39,15 +28,16 @@ import {
   getExistingPushToken,
 } from '@/lib/notifications/firebase-messaging';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Textarea } from '@/components/ui/textarea';
 import { useI18n } from '@/providers/i18n-provider';
 import { hasPermission } from '@/lib/auth/permissions';
 import { PageHeader } from '@/components/ui/page-header';
-import { toggleListItem, resolveSameOriginPath } from '@/lib/utils';
+import { formatDate } from '@/lib/formatting/formatters';
+import { getNextPageParam, resolveSameOriginPath } from '@/lib/utils';
 import { EmptyState, ErrorState } from '@/components/ui/state-display';
-import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { useIntersectionObserver } from '@/hooks/use-intersection-observer';
 import { useChatUnreadStore } from '@/stores/chat-unread/chat-unread-provider';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
+import { NotificationComposeSheet } from '@/components/notifications/notification-compose-sheet';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
 type InboxFilter = 'all' | 'unread';
@@ -65,17 +55,10 @@ export function NotificationCenter() {
 
   const currentUser = useCurrentUserStore((state) => state.currentUser);
 
-  const [url, setUrl] = useState('');
-  const [body, setBody] = useState('');
-  const [title, setTitle] = useState('');
-  const [search, setSearch] = useState('');
-  const [sendToAll, setSendToAll] = useState(true);
-  const [type, setType] = useState('announcement');
   const [composeOpen, setComposeOpen] = useState(false);
   const [pushEnabled, setPushEnabled] = useState(false);
   const [isPushUpdating, setIsPushUpdating] = useState(false);
   const [inboxFilter, setInboxFilter] = useState<InboxFilter>('all');
-  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [permission, setPermission] = useState<NotificationPermission>(() =>
     typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'default',
   );
@@ -95,25 +78,6 @@ export function NotificationCenter() {
     onSuccess: async () => {
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
       await refreshNotificationUnreadCount();
-    },
-  });
-  const recipientsSearchMutation = useMutation({
-    mutationFn: (searchTerm: string) =>
-      listUsers({ page: 1, limit: 100, isActive: true, search: searchTerm }),
-  });
-  const sendMutation = useMutation({
-    onError: (error) => toast.error(error.message),
-    mutationFn: createNotification,
-    onSuccess: async (result) => {
-      toast.success(t.notifications.savedForUsers.replace('{count}', String(result.created)));
-      setSendToAll(true);
-      setSelectedUserIds([]);
-      setTitle('');
-      setBody('');
-      setUrl('');
-      setComposeOpen(false);
-
-      await queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },
   });
 
@@ -139,28 +103,19 @@ export function NotificationCenter() {
         page: pageParam,
         ...(inboxFilter === 'unread' ? { unreadOnly: true } : {}),
       }),
-    getNextPageParam: (lastPage) =>
-      lastPage.meta.hasNextPage ? lastPage.meta.page + 1 : undefined,
+    getNextPageParam,
   });
 
   const { hasNextPage, fetchNextPage, isFetchingNextPage } = notificationsQuery;
+  const loadMoreNotifications = useCallback(() => {
+    void fetchNextPage();
+  }, [fetchNextPage]);
 
-  useEffect(() => {
-    const trigger = loadMoreRef.current;
-    if (!trigger || !hasNextPage || isFetchingNextPage) return;
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) void fetchNextPage();
-      },
-      { rootMargin: '120px', root: inboxScrollRef.current },
-    );
-    observer.observe(trigger);
-
-    return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
-
-  const searchRecipients = recipientsSearchMutation.mutate;
+  useIntersectionObserver(loadMoreRef, {
+    rootRef: inboxScrollRef,
+    onIntersect: loadMoreNotifications,
+    enabled: Boolean(hasNextPage && !isFetchingNextPage),
+  });
 
   useEffect(() => {
     if (!currentUserId || !canManageDevices) return;
@@ -189,19 +144,6 @@ export function NotificationCenter() {
       active = false;
     };
   }, [currentUserId, canManageDevices, configured, t.notifications.pushPreferenceError]);
-
-  useEffect(() => {
-    if (composeOpen && !sendToAll && canSend && canReadUsers && recipientsSearchMutation.isIdle) {
-      searchRecipients('');
-    }
-  }, [
-    composeOpen,
-    sendToAll,
-    canReadUsers,
-    canSend,
-    recipientsSearchMutation.isIdle,
-    searchRecipients,
-  ]);
 
   const enablePush = async () => {
     if (!currentUserId || !canManageDevices) return;
@@ -239,35 +181,17 @@ export function NotificationCenter() {
     }
   };
 
-  const toggleRecipient = (userId: string) => {
-    if (!selectedUserIds.includes(userId) && selectedUserIds.length >= 500) {
-      toast.error(t.notifications.maxRecipientsError);
-      return;
-    }
-
-    setSelectedUserIds((selected) => toggleListItem(selected, userId));
-  };
-
-  const submitNotification = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!sendToAll && selectedUserIds.length === 0) return;
-    sendMutation.mutate({
-      sendToAll,
-      body: body.trim(),
-      type: type.trim(),
-      title: title.trim(),
-      userIds: sendToAll ? [] : selectedUserIds,
-      ...(url.trim() && { url: url.trim() }),
-    });
-  };
-
-  const notifications = Array.from(
-    new Map(
-      (notificationsQuery.data?.pages.flatMap(({ items }) => items) ?? []).map((item) => [
-        item.id,
-        item,
-      ]),
-    ).values(),
+  const notifications = useMemo(
+    () =>
+      Array.from(
+        new Map(
+          (notificationsQuery.data?.pages.flatMap(({ items }) => items) ?? []).map((item) => [
+            item.id,
+            item,
+          ]),
+        ).values(),
+      ),
+    [notificationsQuery.data],
   );
 
   const handleInboxFilterChange = (nextFilter: InboxFilter) => {
@@ -275,9 +199,9 @@ export function NotificationCenter() {
     inboxScrollRef.current?.scrollTo({ top: 0 });
   };
 
-  const recipientItems = recipientsSearchMutation.data?.items.filter(
-    (user) => user.id !== currentUserId,
-  );
+  if (!canReadNotifications && !canSend && !canManageDevices) {
+    return <EmptyState icon={<Bell className="size-5" />} title={t.accessControl.noPermission} />;
+  }
 
   return (
     <div
@@ -438,8 +362,8 @@ export function NotificationCenter() {
                     <button
                       type="button"
                       key={notification.id}
-                      className={`hover:bg-muted/50 group flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors sm:px-5 ${
-                        isUnread ? 'bg-primary/[0.03]' : ''
+                      className={`hover:bg-muted/50 focus-visible:ring-ring group flex w-full cursor-pointer items-start gap-3 px-4 py-3.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset sm:px-5 ${
+                        isUnread ? 'bg-primary/[0.04] dark:bg-primary/[0.09]' : ''
                       }`}
                       onClick={() => {
                         if (isUnread) markReadMutation.mutate({ notificationId: notification.id });
@@ -469,7 +393,7 @@ export function NotificationCenter() {
                             {notification.title}
                           </span>
                           <time className="text-muted-foreground shrink-0 text-xs tabular-nums">
-                            {new Date(notification.createdAt).toLocaleString(locale)}
+                            {formatDate(notification.createdAt, locale)}
                           </time>
                         </div>
                         {notification.body && (
@@ -487,9 +411,9 @@ export function NotificationCenter() {
                             </Badge>
                           )}
                           {notification.url && (
-                            <span className="text-primary inline-flex items-center gap-0.5 text-xs font-medium opacity-80 group-hover:opacity-100">
-                              {notification.url}
-                              <ArrowUpRight className="size-3" />
+                            <span className="text-primary inline-flex max-w-xs items-center gap-0.5 text-xs font-medium opacity-85 group-hover:opacity-100">
+                              <span className="truncate">{notification.url}</span>
+                              <ArrowUpRight className="size-3 shrink-0" />
                             </span>
                           )}
                         </div>
@@ -519,246 +443,12 @@ export function NotificationCenter() {
       )}
 
       {canSend && (
-        <Sheet
+        <NotificationComposeSheet
           open={composeOpen}
-          onOpenChange={(open) => {
-            if (!open && sendMutation.isPending) return;
-            setComposeOpen(open);
-          }}
-        >
-          <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
-            <SheetHeader className="border-b px-5 py-4 pr-10">
-              <SheetTitle className="text-base">{t.notifications.sendTitle}</SheetTitle>
-              <SheetDescription className="text-xs">
-                {t.notifications.sendDescription}
-              </SheetDescription>
-            </SheetHeader>
-
-            {!canReadUsers ? (
-              <div className="p-5">
-                <p role="alert" className="text-destructive text-sm">
-                  {t.notifications.readUsersRequired}
-                </p>
-              </div>
-            ) : (
-              <form
-                onSubmit={submitNotification}
-                id="compose-notification-form"
-                className="flex min-h-0 flex-1 flex-col"
-              >
-                <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <label
-                        htmlFor="notification-recipient-search"
-                        className="text-xs font-semibold tracking-wide uppercase"
-                      >
-                        {t.notifications.recipients}
-                      </label>
-                      <label className="flex cursor-pointer items-center gap-2 text-xs font-medium">
-                        <input
-                          type="checkbox"
-                          checked={sendToAll}
-                          className="accent-primary size-4 rounded"
-                          onChange={(event) => setSendToAll(event.target.checked)}
-                        />
-                        <span>{t.notifications.sendToAllLabel}</span>
-                      </label>
-                    </div>
-
-                    {!sendToAll && (
-                      <div className="space-y-2">
-                        <div className="relative">
-                          <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-                          <Input
-                            value={search}
-                            className="pr-8 pl-8"
-                            id="notification-recipient-search"
-                            placeholder={t.notifications.searchPlaceholder}
-                            onChange={(event) => setSearch(event.target.value)}
-                            onKeyDown={(event) => {
-                              if (event.key !== 'Enter') return;
-                              event.preventDefault();
-                              const trimmed = search.trim();
-                              if (!trimmed) return;
-                              searchRecipients(trimmed);
-                            }}
-                          />
-                          {search && (
-                            <button
-                              type="button"
-                              aria-label={t.accessControl.clearSearch}
-                              className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 rounded-xs p-0.5"
-                              onClick={() => {
-                                setSearch('');
-                                searchRecipients('');
-                              }}
-                            >
-                              <X className="size-3.5" />
-                            </button>
-                          )}
-                        </div>
-                        {recipientsSearchMutation.isPending && (
-                          <div className="space-y-2 rounded-lg border p-3">
-                            <Skeleton className="h-7 w-full" />
-                            <Skeleton className="h-7 w-full" />
-                          </div>
-                        )}
-                        {recipientsSearchMutation.isError && (
-                          <div className="rounded-lg border p-3">
-                            <p role="alert" className="text-destructive text-sm">
-                              {recipientsSearchMutation.error.message}
-                            </p>
-                          </div>
-                        )}
-                        {recipientItems &&
-                          (recipientItems.length === 0 ? (
-                            <div className="rounded-lg border p-4 text-center">
-                              <p className="text-muted-foreground text-sm">
-                                {t.notifications.noMatchingUsers}
-                              </p>
-                            </div>
-                          ) : (
-                            <>
-                              <div className="max-h-66 divide-y overflow-y-auto rounded-lg border">
-                                {recipientItems.map((user) => {
-                                  const checked = selectedUserIds.includes(user.id);
-                                  return (
-                                    <label
-                                      key={user.id}
-                                      className={`hover:bg-muted/60 flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm transition-colors ${
-                                        checked ? 'bg-primary/5' : ''
-                                      }`}
-                                    >
-                                      <input
-                                        type="checkbox"
-                                        checked={checked}
-                                        onChange={() => toggleRecipient(user.id)}
-                                        className="accent-primary size-4 shrink-0"
-                                      />
-                                      <Avatar className="size-6 shrink-0">
-                                        <AvatarImage
-                                          src={user.avatar || '/images/default-avatar.png'}
-                                          alt={user.fullName || user.username || user.email}
-                                        />
-                                        <AvatarFallback className="text-[10px]">
-                                          {(user.fullName ||
-                                            user.username ||
-                                            user.email)[0]?.toUpperCase() || '?'}
-                                        </AvatarFallback>
-                                      </Avatar>
-                                      <div className="min-w-0 flex-1">
-                                        <p className="truncate text-sm font-medium">
-                                          {user.fullName || user.username || user.email}
-                                        </p>
-                                        <p className="text-muted-foreground truncate text-xs">
-                                          {user.email}
-                                        </p>
-                                      </div>
-                                    </label>
-                                  );
-                                })}
-                              </div>
-                              {selectedUserIds.length > 0 && (
-                                <p className="text-muted-foreground text-xs tabular-nums">
-                                  {t.notifications.selectedSummary.replace(
-                                    '{count}',
-                                    String(selectedUserIds.length),
-                                  )}
-                                </p>
-                              )}
-                            </>
-                          ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="space-y-3.5">
-                    <label className="flex flex-col gap-1.5 text-sm font-medium">
-                      {t.notifications.fieldTitle}
-                      <Input
-                        required
-                        value={title}
-                        maxLength={120}
-                        onChange={(event) => setTitle(event.target.value)}
-                      />
-                    </label>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <label className="flex flex-col gap-1.5 text-sm font-medium">
-                        {t.notifications.fieldType}
-                        <Input
-                          required
-                          value={type}
-                          maxLength={60}
-                          pattern="[a-z0-9._\-]{1,60}"
-                          className="font-mono text-sm"
-                          onChange={(event) => setType(event.target.value)}
-                        />
-                      </label>
-                      <label className="flex flex-col gap-1.5 text-sm font-medium">
-                        {t.notifications.fieldUrl}
-                        <Input
-                          value={url}
-                          maxLength={256}
-                          placeholder="/home"
-                          pattern="/(?![\\/]).*"
-                          onChange={(event) => setUrl(event.target.value)}
-                        />
-                      </label>
-                    </div>
-                    <label className="flex flex-col gap-1.5 text-sm font-medium">
-                      {t.notifications.fieldMessage}
-                      <Textarea
-                        required
-                        value={body}
-                        maxLength={4000}
-                        className="min-h-28"
-                        onChange={(event) => setBody(event.target.value)}
-                      />
-                    </label>
-                  </div>
-                </div>
-
-                <SheetFooter className="flex-row items-center justify-end gap-2 border-t px-5 py-3.5">
-                  <Button
-                    size="sm"
-                    type="button"
-                    variant="outline"
-                    disabled={sendMutation.isPending}
-                    onClick={() => setComposeOpen(false)}
-                  >
-                    {t.home.cancel}
-                  </Button>
-                  <Button
-                    size="sm"
-                    type="submit"
-                    disabled={
-                      sendMutation.isPending ||
-                      !title.trim() ||
-                      !type.trim() ||
-                      !body.trim() ||
-                      (!sendToAll && selectedUserIds.length === 0)
-                    }
-                  >
-                    {sendMutation.isPending ? (
-                      <Loader2 className="animate-spin" />
-                    ) : (
-                      <Send className="size-3.5" />
-                    )}
-                    {sendToAll
-                      ? t.notifications.sendToAll
-                      : selectedUserIds.length
-                        ? t.notifications.sendToSelected.replace(
-                            '{count}',
-                            String(selectedUserIds.length),
-                          )
-                        : t.notifications.sendNotification}
-                  </Button>
-                </SheetFooter>
-              </form>
-            )}
-          </SheetContent>
-        </Sheet>
+          canReadUsers={canReadUsers}
+          currentUserId={currentUserId}
+          onOpenChange={setComposeOpen}
+        />
       )}
     </div>
   );

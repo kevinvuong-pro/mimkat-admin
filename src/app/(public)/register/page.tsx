@@ -4,7 +4,7 @@ import { useI18n } from '@/providers/i18n-provider';
 import { AuthShell } from '../_components/auth-shell';
 import { RegisterForm } from '../_components/register-form';
 
-export default function RegisterV1() {
+export default function RegisterPage() {
   const { t } = useI18n();
 
   return (

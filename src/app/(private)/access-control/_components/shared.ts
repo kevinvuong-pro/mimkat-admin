@@ -26,13 +26,7 @@ export const formatRoleName = (name: string, messages: Messages['accessControl']
   return builtInNames[name] ?? name;
 };
 
-export const getUserInitials = (label: string) => {
-  const parts = label.trim().split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-  }
-  return label.trim().slice(0, 2).toUpperCase() || '?';
-};
+export { getUserInitials } from '@/lib/utils';
 
 export const createPermissionSchema = (messages: Messages['accessControl']) =>
   z.object({

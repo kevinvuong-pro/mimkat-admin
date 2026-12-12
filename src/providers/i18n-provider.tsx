@@ -13,7 +13,7 @@ const messages: Record<Locale, Messages> = { en, vi };
 const isValidLocale = (value: null | string): value is Locale =>
   value !== null && Object.prototype.hasOwnProperty.call(messages, value);
 
-export const getInitialLocale = (): Locale => {
+const getInitialLocale = (): Locale => {
   if (typeof window === 'undefined') return 'en';
 
   try {
@@ -31,13 +31,14 @@ export const getInitialLocale = (): Locale => {
 };
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
-  const [isReady, setIsReady] = useState(false);
   const [locale, setLocaleState] = useState<Locale>('en');
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLocaleState(getInitialLocale()); // Locale is initialized from browser storage after hydration to avoid server/client mismatches.
-    setIsReady(true);
+    const detected = getInitialLocale();
+    if (detected !== 'en') {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setLocaleState(detected);
+    }
   }, []);
   useEffect(() => {
     if (typeof document !== 'undefined') {
@@ -45,6 +46,14 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     }
   }, [locale]);
 
+  const resetLocale = useCallback(() => {
+    try {
+      localStorage.removeItem('locale');
+    } catch {
+      // Ignore storage access errors
+    }
+    setLocaleState(getInitialLocale());
+  }, []);
   const setLocale = useCallback((newLocale: Locale) => {
     if (!isValidLocale(newLocale)) return;
     setLocaleState(newLocale);
@@ -56,11 +65,9 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const contextValue = useMemo<I18nContextType>(
-    () => ({ locale, setLocale, t: messages[locale] ?? messages.en }),
-    [locale, setLocale],
+    () => ({ locale, setLocale, resetLocale, t: messages[locale] ?? messages.en }),
+    [locale, setLocale, resetLocale],
   );
-
-  if (!isReady) return null;
 
   return <I18nContext.Provider value={contextValue}>{children}</I18nContext.Provider>;
 }

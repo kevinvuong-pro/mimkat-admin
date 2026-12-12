@@ -187,7 +187,7 @@ export function NavMain({ items }: NavMainProps) {
     if (subItems?.length) {
       return subItems.some((sub) => path.startsWith(sub.url));
     }
-    return path === url;
+    return path === url || path.startsWith(`${url}/`);
   };
 
   const isSubmenuOpen = (subItems?: NavMainItem['subItems']) => {
@@ -222,10 +222,13 @@ export function NavMain({ items }: NavMainProps) {
                             {item.icon && <item.icon />}
                             <span>{item.title}</span>
                             {item.badge && (
-                              <span
-                                aria-hidden="true"
-                                className="bg-destructive absolute top-1.5 right-1.5 size-2 rounded-full"
-                              />
+                              <>
+                                <span
+                                  aria-hidden="true"
+                                  className="bg-destructive ring-sidebar absolute top-1.5 right-1.5 size-2 rounded-full ring-2"
+                                />
+                                <span className="sr-only">{item.badge}</span>
+                              </>
                             )}
                           </Link>
                         </SidebarMenuButton>
