@@ -42,38 +42,5 @@ export function PwaServiceWorker() {
     return () => navigator.serviceWorker.removeEventListener('message', handleMessage);
   }, [router, t.chat.view]);
 
-  useEffect(() => {
-    const isPwaOrTouch =
-      document.documentElement.getAttribute('data-pwa') === 'true' ||
-      window.matchMedia('(display-mode: standalone)').matches ||
-      window.matchMedia('(pointer: coarse)').matches;
-
-    if (!isPwaOrTouch) return;
-
-    const shouldDismiss = (el: EventTarget | null): el is HTMLInputElement =>
-      el instanceof HTMLInputElement && el.dataset.keepKeyboard !== 'true';
-
-    const handleSubmit = () => {
-      if (shouldDismiss(document.activeElement)) {
-        document.activeElement.blur();
-      }
-    };
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
-      if (!shouldDismiss(event.target)) return;
-      if (!event.target.form) {
-        event.target.blur();
-      }
-    };
-
-    document.addEventListener('submit', handleSubmit, true);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('submit', handleSubmit, true);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, []);
-
   return null;
 }
