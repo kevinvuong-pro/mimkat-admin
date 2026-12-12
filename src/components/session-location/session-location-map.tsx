@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { MapPin } from 'lucide-react';
 
 import {
   Dialog,
@@ -60,16 +59,12 @@ export function SessionLocationMap({ session }: { session: Session }) {
         onClick={() => setIsOpen(true)}
         className="h-auto gap-1 p-0 text-left text-xs break-words whitespace-normal has-[>svg]:px-0 sm:text-sm"
       >
-        <MapPin className="size-3.5 shrink-0" />
         {location}
       </Button>
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <MapPin className="text-primary size-4 shrink-0" />
-              {location}
-            </DialogTitle>
+            <DialogTitle className="flex items-center gap-2">{location}</DialogTitle>
             <DialogDescription className="font-mono text-xs">{`${latitude.toFixed(5)}, ${longitude.toFixed(5)}`}</DialogDescription>
           </DialogHeader>
           <iframe
