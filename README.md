@@ -30,7 +30,6 @@ A modern admin dashboard built with Next.js 16, React 19, and TypeScript.
 - **Realtime & Push:** Socket.IO Client, Firebase Cloud Messaging
 - **Tables:** TanStack Table
 - **Forms:** React Hook Form + Zod
-- **Drag & Drop:** dnd-kit
 - **Testing:** Vitest
 
 ## Getting Started
@@ -71,7 +70,7 @@ Set `NEXT_PUBLIC_API_URL` in `.env` to the URL where the API is running:
 NEXT_PUBLIC_API_URL=http://localhost:3000
 ```
 
-For browser and PWA push notifications, also configure the Firebase Web App and public VAPID values shown in `.env.example` (see [Environment Variables](documents/setup/environment-variables.md)). The API must have its Firebase service-account credential configured. A global `PushTokenSync` automatically syncs an existing granted browser FCM token on login for users with `notifications:manage_devices` permission (unless the user has opted out). Foreground pushes in `sw.js` forward the notification (including `url`) only to the focused/visible tab, and incoming call pushes (`type: "chat_call"`) notify the single focused/visible tab (or display a persistent incoming-call notification in the background). The **Notifications** page includes the inbox, browser opt-in controls, and a recipient composer for users with the required RBAC permissions. Setup and API details are documented in the API repository at `documents/modules/push-notifications.md`. For production Docker deployment, see [Self-Hosting](self-host/README.md).
+For browser and PWA push notifications, also configure the Firebase Web App and public VAPID values shown in `.env.example` (see [Environment Variables](documents/setup/environment-variables.md)). The API must have its Firebase service-account credential configured. A global `PushTokenSync` automatically syncs an existing granted browser FCM token on login for users with `notifications:manage_devices` permission (unless the user has opted out), and `revokeCurrentPushToken` revokes the browser token on logout, password change, or current-session termination. Foreground pushes in `sw.js` forward the notification (including `url`) only to the focused/visible tab, and incoming call pushes (`type: "chat_call"`) notify the single focused/visible tab (or display a persistent incoming-call notification in the background). The **Notifications** page includes the inbox, browser opt-in controls, and a recipient composer for users with the required RBAC permissions. Setup and API details are documented in the API repository at `documents/modules/push-notifications.md`. For production Docker deployment, see [Self-Hosting](self-host/README.md).
 
 4. Run the development server:
 
@@ -93,6 +92,8 @@ pnpm dev
 - `npm run lint` - Run ESLint
 - `npm run lint:fix` - Fix ESLint errors
 - `npm run format` - Format code with Prettier
+- `npm run format:beauty` - Run custom ESLint import/hook sorting formatter across the repo
+- `npm run format:beauty:file` - Run custom ESLint formatter on specific file(s)
 - `npm run generate:presets` - Generate theme presets
 - `npm test` - Run Vitest tests
 
@@ -114,7 +115,7 @@ src/
 │   └── ui/                 # shadcn/ui components
 ├── hooks/                  # Custom React hooks
 ├── i18n/                   # Locale dictionaries (en, vi)
-├── lib/                    # API client, auth, chat, device, fonts, formatting, notifications, preferences, PWA, sessions, storage & utils
+├── lib/                    # API client, auth, chat, device, fonts, formatting, notifications, preferences, PWA, sessions, storage, validation & utils
 ├── providers/              # React Query & i18n providers
 ├── scripts/                # Build/code-generation scripts (theme presets)
 ├── services/               # API service modules
