@@ -136,10 +136,10 @@ export function ChatWorkspace({
   const { startCall, callActive, callConversationId } = useChatCall();
 
   const listRef = useRef<HTMLDivElement>(null);
+  const workspaceRef = useRef<HTMLElement>(null);
   const membersRef = useRef<HTMLDivElement>(null);
   const contactsRef = useRef<HTMLDivElement>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
-  const workspaceRef = useRef<HTMLElement>(null);
   const groupSearchRef = useRef<HTMLDivElement>(null);
   const markingReadIdsRef = useRef<Set<string>>(new Set());
   const scrolledConversationIdRef = useRef<null | string>(null);
@@ -147,7 +147,6 @@ export function ChatWorkspace({
 
   const [notice, setNotice] = useState('');
   const [search, setSearch] = useState('');
-  const [draggingChatListWidth, setDraggingChatListWidth] = useState<null | number>(null);
   const [selection, setSelection] = useState<{
     hasUserSelection: boolean;
     conversation: null | ChatConversation;
@@ -165,18 +164,17 @@ export function ChatWorkspace({
   const [selectedMembers, setSelectedMembers] = useState<ChatUser[]>([]);
   const [visibleMemberCount, setVisibleMemberCount] = useState(PAGE_SIZE);
   const [deleteGroupDialogOpen, setDeleteGroupDialogOpen] = useState(false);
+  const [prevInitialId, setPrevInitialId] = useState(initialConversationId);
+  const [hasSubmittedContactSearch, setHasSubmittedContactSearch] = useState(false);
+  const [membersDialogTab, setMembersDialogTab] = useState<'add' | 'members'>('members');
+  const [draggingChatListWidth, setDraggingChatListWidth] = useState<null | number>(null);
+  const [searchResultsTab, setSearchResultsTab] = useState<'groups' | 'people'>('people');
+
   const persistedChatListWidth = useSyncExternalStore(
     subscribeChatListWidth,
     getChatListWidthSnapshot,
     () => CHAT_LIST_DEFAULT_WIDTH,
   );
-  const [prevInitialId, setPrevInitialId] = useState(initialConversationId);
-
-  const [hasSubmittedContactSearch, setHasSubmittedContactSearch] = useState(false);
-
-  const [membersDialogTab, setMembersDialogTab] = useState<'add' | 'members'>('members');
-
-  const [searchResultsTab, setSearchResultsTab] = useState<'groups' | 'people'>('people');
 
   const clampChatListWidth = useCallback((rawWidth: number) => {
     const containerWidth = workspaceRef.current?.getBoundingClientRect().width ?? 0;
@@ -189,7 +187,6 @@ export function ChatWorkspace({
         : CHAT_LIST_MAX_WIDTH;
     return Math.round(Math.min(maxWidth, Math.max(CHAT_LIST_MIN_WIDTH, rawWidth)));
   }, []);
-
   const resetChatListWidth = useCallback(() => {
     setStoredChatListWidth(clampChatListWidth(CHAT_LIST_DEFAULT_WIDTH));
   }, [clampChatListWidth]);
