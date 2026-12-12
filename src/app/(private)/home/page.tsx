@@ -16,6 +16,7 @@ export default function HomePage() {
   const { t } = useI18n();
 
   const currentUser = useCurrentUserStore((state) => state.currentUser);
+
   const notificationUnreadCount = useChatUnreadStore((state) => state.notificationUnreadCount);
   const unreadConversationCount = useChatUnreadStore((state) => state.unreadConversationCount);
 
@@ -34,8 +35,8 @@ export default function HomePage() {
             href: '/messages',
             icon: MessageCircle,
             title: t.sidebar.messages,
-            description: t.home.messagesDesc,
             badge: unreadConversationCount,
+            description: t.home.messagesDesc,
           },
         ]
       : []),
@@ -44,20 +45,20 @@ export default function HomePage() {
           {
             icon: Bell,
             href: '/notifications',
+            badge: notificationUnreadCount,
             title: t.sidebar.notifications,
             description: t.home.notificationsDesc,
-            badge: notificationUnreadCount,
           },
         ]
       : []),
     ...(canReadRoles
       ? [
           {
+            badge: 0,
             icon: ShieldCheck,
             href: '/access-control',
             title: t.sidebar.accessControl,
             description: t.home.accessControlDesc,
-            badge: 0,
           },
         ]
       : []),
@@ -66,8 +67,8 @@ export default function HomePage() {
   return (
     <div className="@container/main flex min-w-0 flex-col gap-6">
       <PageHeader
-        icon={<LayoutDashboard className="size-5" />}
         description={t.home.dashboardSubtitle}
+        icon={<LayoutDashboard className="size-5" />}
         title={`${t.home.welcomeBack}, ${displayName}`}
       />
 

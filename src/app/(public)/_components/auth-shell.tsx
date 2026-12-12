@@ -23,6 +23,7 @@ export function AuthShell({
   variant = 'centered',
 }: AuthShellProps) {
   const { t } = useI18n();
+
   const brand = t.landing.brand;
 
   if (variant === 'split') {
@@ -37,8 +38,8 @@ export function AuthShell({
             <div className="bg-primary/10 ring-primary/15 flex size-9 items-center justify-center rounded-lg ring-1">
               <Image
                 width={22}
-                height={22}
                 alt={brand}
+                height={22}
                 src="/images/logo.png"
                 className="size-5.5 object-contain"
               />
@@ -74,8 +75,8 @@ export function AuthShell({
                 >
                   <Image
                     width={26}
-                    height={26}
                     alt={brand}
+                    height={26}
                     src="/images/logo.png"
                     className="size-6.5 object-contain"
                   />
@@ -101,8 +102,8 @@ export function AuthShell({
           >
             <Image
               width={26}
-              height={26}
               alt={brand}
+              height={26}
               src="/images/logo.png"
               className="size-6.5 object-contain"
             />

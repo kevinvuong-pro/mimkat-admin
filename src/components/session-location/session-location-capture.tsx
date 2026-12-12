@@ -8,6 +8,7 @@ import { collectSessionLocationAfterLogin } from '@/lib/sessions/session-locatio
 
 export function SessionLocationCapture() {
   const { t } = useI18n();
+
   const started = useRef(false);
 
   useEffect(() => {

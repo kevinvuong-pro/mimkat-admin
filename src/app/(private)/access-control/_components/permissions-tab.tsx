@@ -15,14 +15,6 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import {
-  Table,
-  TableRow,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-} from '@/components/ui/table';
-import {
   Sheet,
   SheetTitle,
   SheetFooter,
@@ -30,6 +22,14 @@ import {
   SheetContent,
   SheetDescription,
 } from '@/components/ui/sheet';
+import {
+  Table,
+  TableRow,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+} from '@/components/ui/table';
 import {
   Select,
   SelectItem,
@@ -405,8 +405,8 @@ function PermissionDialog({ mode, onClose, isSaving, onSubmit }: PermissionDialo
         <Form {...form}>
           <form
             noValidate
-            className="flex min-h-0 flex-1 flex-col"
             onSubmit={form.handleSubmit(onSubmit)}
+            className="flex min-h-0 flex-1 flex-col"
           >
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6">
               <div className="grid gap-4 sm:grid-cols-2">

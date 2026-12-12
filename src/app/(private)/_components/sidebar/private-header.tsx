@@ -13,6 +13,7 @@ import { MobileProfileLink } from '@/components/profile/mobile-profile-link';
 
 export function PrivateHeader() {
   const { t } = useI18n();
+
   const pathname = usePathname();
 
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);

@@ -12,9 +12,9 @@ const badgeVariants = cva(
     },
     variants: {
       variant: {
-        info: 'border-info/25 bg-info/12 text-sky-700 dark:text-info dark:bg-info/15 [a&]:hover:bg-info/20',
         outline: 'text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground',
         default: 'border-transparent bg-primary text-primary-foreground [a&]:hover:bg-primary/90',
+        info: 'border-info/25 bg-info/12 text-sky-700 dark:text-info dark:bg-info/15 [a&]:hover:bg-info/20',
         secondary:
           'border-transparent bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90',
         success:

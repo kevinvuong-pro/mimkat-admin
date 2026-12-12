@@ -61,6 +61,10 @@ export function RoleEditor({
 }: RoleEditorProps) {
   const { t } = useI18n();
 
+  const initialPermissionIds = useMemo(
+    () => (role?.permissions.map(({ permission }) => permission.id) ?? []).sort(),
+    [role],
+  );
   const schema = useMemo(() => createRoleSchema(t.accessControl), [t.accessControl]);
 
   const form = useForm<RoleFormValues>({
@@ -70,11 +74,6 @@ export function RoleEditor({
       description: role?.description ?? '',
     },
   });
-
-  const initialPermissionIds = useMemo(
-    () => (role?.permissions.map(({ permission }) => permission.id) ?? []).sort(),
-    [role],
-  );
 
   const [permSearch, setPermSearch] = useState('');
   const [showSelectedOnly, setShowSelectedOnly] = useState(false);
@@ -155,8 +154,8 @@ export function RoleEditor({
                       {...field}
                       maxLength={50}
                       className="h-9 text-sm"
-                      placeholder={t.accessControl.roleNamePlaceholder}
                       disabled={!isEditable || Boolean(role?.isSystem)}
+                      placeholder={t.accessControl.roleNamePlaceholder}
                     />
                   </FormControl>
                   <FormMessage />
@@ -175,8 +174,8 @@ export function RoleEditor({
                     <Input
                       {...field}
                       maxLength={200}
-                      className="h-9 text-sm"
                       disabled={!isEditable}
+                      className="h-9 text-sm"
                       placeholder={t.accessControl.roleDescriptionPlaceholder}
                     />
                   </FormControl>
@@ -186,7 +185,7 @@ export function RoleEditor({
             />
           </div>
 
-          <div role="group" aria-label={t.accessControl.permissionsLegend} className="space-y-3">
+          <div role="group" className="space-y-3" aria-label={t.accessControl.permissionsLegend}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-sm font-medium">{t.accessControl.permissionsLegend}</p>
@@ -201,8 +200,8 @@ export function RoleEditor({
               <SearchInput
                 value={permSearch}
                 onChange={setPermSearch}
-                className="h-8 text-xs sm:text-sm"
                 onClear={() => setPermSearch('')}
+                className="h-8 text-xs sm:text-sm"
                 containerClassName="min-w-0 flex-1"
                 clearLabel={t.accessControl.clearSearch}
                 placeholder={t.accessControl.searchPermissionsPlaceholder}

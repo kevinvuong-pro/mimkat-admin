@@ -44,12 +44,15 @@ type InboxFilter = 'all' | 'unread';
 
 export function NotificationCenter() {
   const router = useRouter();
+
   const { t, locale } = useI18n();
+
   const queryClient = useQueryClient();
 
   const setNotificationUnreadCount = useChatUnreadStore(
     (state) => state.setNotificationUnreadCount,
   );
+
   const currentUser = useCurrentUserStore((state) => state.currentUser);
 
   const [composeOpen, setComposeOpen] = useState(false);
@@ -197,7 +200,7 @@ export function NotificationCenter() {
   };
 
   if (!canReadNotifications && !canSend && !canManageDevices) {
-    return <EmptyState title={t.accessControl.noPermission} icon={<Bell className="size-5" />} />;
+    return <EmptyState icon={<Bell className="size-5" />} title={t.accessControl.noPermission} />;
   }
 
   return (

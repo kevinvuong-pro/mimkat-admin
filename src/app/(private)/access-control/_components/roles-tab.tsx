@@ -11,18 +11,18 @@ import {
   SheetContent,
   SheetDescription,
 } from '@/components/ui/sheet';
+import { RoleEditor } from './role-editor';
 import { listRoles } from '@/services/rbac';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { getNextPageParam } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
+import { errorMessage, formatRoleName } from './shared';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { SearchInput } from '@/components/ui/search-input';
 import { ErrorState } from '@/components/ui/state-display';
 import type { RbacRole, RbacPermission } from '@/types/rbac';
-import { errorMessage, formatRoleName } from './shared';
-import { RoleEditor } from './role-editor';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
 const ROLES_PAGE_SIZE = 20;
@@ -168,8 +168,8 @@ export function RolesTab({
             </div>
             <form onSubmit={handleRoleSearchSubmit}>
               <SearchInput
-                value={roleSearch}
                 className="h-8"
+                value={roleSearch}
                 onChange={setRoleSearch}
                 clearLabel={t.accessControl.clearSearch}
                 placeholder={t.accessControl.searchRolesPlaceholder}

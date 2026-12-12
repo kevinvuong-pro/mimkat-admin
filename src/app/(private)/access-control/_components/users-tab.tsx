@@ -32,11 +32,11 @@ import {
 import type { RbacUser } from '@/types/rbac';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { getNextPageParam } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { PaginationBar } from './pagination-bar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
-import { getNextPageParam } from '@/lib/utils';
 import { listRoles, listUsers } from '@/services/rbac';
 import { errorMessage, formatRoleName, getUserInitials } from './shared';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';

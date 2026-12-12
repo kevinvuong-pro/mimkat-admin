@@ -26,8 +26,8 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { DEFAULT_AVATAR_URL } from '@/lib/utils';
 import { useI18n } from '@/providers/i18n-provider';
-import { displayUser } from '@/components/chat/chat-utils';
 import type { ChatUser, ChatConversation } from '@/types';
+import { displayUser } from '@/components/chat/chat-utils';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Tabs, TabsList, TabsContent, TabsTrigger } from '@/components/ui/tabs';
 
@@ -38,28 +38,28 @@ interface ChatWorkspaceSheetsProps {
   isCreatingGroup: boolean;
   isDeletingGroup: boolean;
   isRemovingMember: boolean;
-  selectedMembers: ChatUser[];
+  onCloseDialog: () => void;
+  onRemoveGroup: () => void;
+  onSubmitGroup: () => void;
   visibleMemberCount: number;
+  selectedMembers: ChatUser[];
   deleteGroupDialogOpen: boolean;
   hasSubmittedContactSearch: boolean;
-  membersDialogTab: 'add' | 'members';
-  activeConversation: null | ChatConversation;
-  membersRef: RefObject<HTMLDivElement | null>;
-  visibleMembers: ChatConversation['members'];
-  activeDialog: null | 'members' | 'create-group' | 'find-conversations';
-  onCloseDialog: () => void;
-  onSubmitGroup: () => void;
-  onRemoveGroup: () => void;
   onClearSelectedMembers: () => void;
-  onGroupTitleChange: (value: string) => void;
-  onToggleMember: (member: ChatUser) => void;
+  membersDialogTab: 'add' | 'members';
   onManageMember: (member: ChatUser) => void;
+  onToggleMember: (member: ChatUser) => void;
+  activeConversation: null | ChatConversation;
+  onGroupTitleChange: (value: string) => void;
+  visibleMembers: ChatConversation['members'];
+  membersRef: RefObject<null | HTMLDivElement>;
+  renderConversationSearchResults: () => ReactNode;
+  renderSearchInput: (placeholder: string) => ReactNode;
   onDeleteGroupDialogOpenChange: (open: boolean) => void;
+  renderContactPicker: (mode: 'add' | 'group') => ReactNode;
   onMembersDialogTabChange: (tab: 'add' | 'members') => void;
   getConversationLabel: (conversation: ChatConversation) => string;
-  renderSearchInput: (placeholder: string) => ReactNode;
-  renderContactPicker: (mode: 'add' | 'group') => ReactNode;
-  renderConversationSearchResults: () => ReactNode;
+  activeDialog: null | 'members' | 'create-group' | 'find-conversations';
 }
 
 export function ChatWorkspaceSheets({
@@ -68,10 +68,10 @@ export function ChatWorkspaceSheets({
   activeDialog,
   currentUserId,
   onCloseDialog,
-  onSubmitGroup,
   onRemoveGroup,
-  onToggleMember,
+  onSubmitGroup,
   onManageMember,
+  onToggleMember,
   visibleMembers,
   canManageGroups,
   isCreatingGroup,
@@ -79,10 +79,10 @@ export function ChatWorkspaceSheets({
   selectedMembers,
   isRemovingMember,
   membersDialogTab,
+  renderSearchInput,
   activeConversation,
   onGroupTitleChange,
   visibleMemberCount,
-  renderSearchInput,
   renderContactPicker,
   getConversationLabel,
   deleteGroupDialogOpen,
@@ -93,6 +93,7 @@ export function ChatWorkspaceSheets({
   renderConversationSearchResults,
 }: ChatWorkspaceSheetsProps) {
   const { t } = useI18n();
+
   const text = t.chat;
 
   const renderMembersList = () => (
@@ -134,8 +135,8 @@ export function ChatWorkspaceSheets({
                   size="icon-sm"
                   variant="ghost"
                   title={text.removeMember}
-                  aria-label={text.removeMember}
                   disabled={isRemovingMember}
+                  aria-label={text.removeMember}
                   onClick={() => onManageMember(member.user)}
                   className="text-muted-foreground hover:text-destructive shrink-0"
                 >

@@ -143,17 +143,17 @@ describe('api-client helpers', () => {
       expect(order).toEqual(['first:start', 'first:end', 'second:start']);
       expect(store.size).toBe(0);
     } finally {
-      Object.defineProperty(globalThis, 'window', { value: originalWindow, configurable: true });
+      Object.defineProperty(globalThis, 'window', { configurable: true, value: originalWindow });
       Object.defineProperty(globalThis, 'navigator', {
-        value: originalNavigator,
         configurable: true,
+        value: originalNavigator,
       });
     }
   });
 
   it('reclaims an expired localStorage lock', async () => {
     const store = new Map<string, string>([
-      ['mimkat-auth-refresh-lock', JSON.stringify({ owner: 'crashed-tab', expiresAt: 1 })],
+      ['mimkat-auth-refresh-lock', JSON.stringify({ expiresAt: 1, owner: 'crashed-tab' })],
     ]);
     const originalWindow = globalThis.window;
     const originalNavigator = globalThis.navigator;
@@ -164,9 +164,9 @@ describe('api-client helpers', () => {
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
         localStorage: {
+          removeItem: (key: string) => store.delete(key),
           getItem: (key: string) => store.get(key) ?? null,
           setItem: (key: string, value: string) => store.set(key, value),
-          removeItem: (key: string) => store.delete(key),
         },
       },
     });
@@ -175,10 +175,10 @@ describe('api-client helpers', () => {
       await expect(withRefreshLock(async () => 'recovered')).resolves.toBe('recovered');
       expect(store.size).toBe(0);
     } finally {
-      Object.defineProperty(globalThis, 'window', { value: originalWindow, configurable: true });
+      Object.defineProperty(globalThis, 'window', { configurable: true, value: originalWindow });
       Object.defineProperty(globalThis, 'navigator', {
-        value: originalNavigator,
         configurable: true,
+        value: originalNavigator,
       });
     }
   });

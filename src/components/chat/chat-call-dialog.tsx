@@ -1,6 +1,5 @@
 'use client';
 
-import type { RefObject } from 'react';
 import {
   Mic,
   Video,
@@ -11,6 +10,7 @@ import {
   LoaderCircle,
   SwitchCamera,
 } from 'lucide-react';
+import type { RefObject } from 'react';
 
 import {
   Dialog,
@@ -28,47 +28,48 @@ interface ChatCallDialogProps {
   callBusy: boolean;
   callError: string;
   micMuted: boolean;
+  onAnswer: () => void;
+  onEndCall: () => void;
+  onToggleMic: () => void;
   peerDisplayName: string;
   showCallVideos: boolean;
   canSwitchCamera: boolean;
   switchingCamera: boolean;
   remoteAudioMuted: boolean;
-  showAudioControls: boolean;
   isIncomingWaiting: boolean;
-  localVideoRef: RefObject<HTMLVideoElement | null>;
-  remoteVideoRef: RefObject<HTMLVideoElement | null>;
-  onAnswer: () => void;
-  onEndCall: () => void;
-  onToggleMic: () => void;
   onSwitchCamera: () => void;
+  showAudioControls: boolean;
   onToggleRemoteAudio: () => void;
-  onOpenChange: (open: boolean) => void;
   onRemoteLoadedMetadata: () => void;
+  onOpenChange: (open: boolean) => void;
+  localVideoRef: RefObject<null | HTMLVideoElement>;
+  remoteVideoRef: RefObject<null | HTMLVideoElement>;
 }
 
 export function ChatCallDialog({
   open,
   callBusy,
-  callError,
   micMuted,
   onAnswer,
+  callError,
   onEndCall,
   onToggleMic,
   onOpenChange,
   localVideoRef,
-  remoteVideoRef,
   onSwitchCamera,
+  remoteVideoRef,
   showCallVideos,
-  peerDisplayName,
   canSwitchCamera,
+  peerDisplayName,
   switchingCamera,
   remoteAudioMuted,
-  showAudioControls,
   isIncomingWaiting,
+  showAudioControls,
   onToggleRemoteAudio,
   onRemoteLoadedMetadata,
 }: ChatCallDialogProps) {
   const { t } = useI18n();
+
   const text = t.chat;
 
   return (
@@ -91,7 +92,7 @@ export function ChatCallDialog({
                 <PhoneOff />
                 {text.decline}
               </Button>
-              <Button type="button" disabled={callBusy} onClick={onAnswer}>
+              <Button type="button" onClick={onAnswer} disabled={callBusy}>
                 <Video />
                 {text.answer}
               </Button>
@@ -164,14 +165,14 @@ export function ChatCallDialog({
                   <Button
                     type="button"
                     variant="outline"
-                    disabled={switchingCamera}
                     onClick={onSwitchCamera}
+                    disabled={switchingCamera}
                   >
                     {switchingCamera ? <LoaderCircle className="animate-spin" /> : <SwitchCamera />}
                     {text.switchCamera}
                   </Button>
                 )}
-                <Button type="button" variant="destructive" onClick={onEndCall}>
+                <Button type="button" onClick={onEndCall} variant="destructive">
                   <PhoneOff />
                   {text.endCall}
                 </Button>

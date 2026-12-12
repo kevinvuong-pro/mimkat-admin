@@ -25,9 +25,9 @@ import {
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useI18n } from '@/providers/i18n-provider';
 import { FontKey, fontOptions } from '@/lib/fonts/font-options';
 import { applyThemePreset } from '@/lib/preferences/theme-utils';
-import { useI18n } from '@/providers/i18n-provider';
 import { persistPreference } from '@/lib/preferences/preferences-storage';
 import { PREFERENCE_DEFAULTS } from '@/lib/preferences/preferences-config';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';

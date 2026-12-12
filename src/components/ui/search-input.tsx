@@ -29,8 +29,8 @@ export function SearchInput({
       <Input
         {...props}
         value={value}
-        onChange={(event) => onChange(event.target.value)}
         className={cn('h-9 pr-8 pl-8 text-sm', className)}
+        onChange={(event) => onChange(event.target.value)}
       />
       {value && (
         <button

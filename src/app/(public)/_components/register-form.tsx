@@ -3,11 +3,11 @@
 import { z } from 'zod';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { useMemo, useState, useEffect } from 'react';
+import { Loader2 } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
 import { useForm, useWatch } from 'react-hook-form';
+import { useMemo, useState, useEffect } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Loader2 } from 'lucide-react';
 
 import {
   Form,
@@ -21,8 +21,8 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/providers/i18n-provider';
 import { register, resendVerification } from '@/services/auth';
-import { PASSWORD_MIN_LENGTH, PASSWORD_COMPLEXITY_REGEX } from '@/lib/validation/password';
 import { PasswordInput, PasswordRequirements } from '@/components/ui/password-input';
+import { PASSWORD_MIN_LENGTH, PASSWORD_COMPLEXITY_REGEX } from '@/lib/validation/password';
 
 export function RegisterForm() {
   const { t } = useI18n();
@@ -152,9 +152,9 @@ export function RegisterForm() {
               <PasswordRequirements
                 password={watchedPassword}
                 labels={{
-                  length: t.shell.passwordReqLength,
-                  upper: t.shell.passwordReqUpper,
                   lower: t.shell.passwordReqLower,
+                  upper: t.shell.passwordReqUpper,
+                  length: t.shell.passwordReqLength,
                   number: t.shell.passwordReqNumber,
                 }}
               />

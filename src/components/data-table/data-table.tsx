@@ -17,6 +17,7 @@ interface DataTableProps<TData, TValue> {
 
 export function DataTable<TData, TValue>({ table, columns }: DataTableProps<TData, TValue>) {
   const { t } = useI18n();
+
   const rows = table.getRowModel().rows;
 
   return (

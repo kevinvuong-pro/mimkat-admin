@@ -17,8 +17,11 @@ import { useCurrentUserStore } from '@/stores/current-user/current-user-provider
 
 export function useChatRealtime() {
   const router = useRouter();
+
   const { t } = useI18n();
+
   const queryClient = useQueryClient();
+
   const { socket } = useChatSocket();
 
   const setNotificationUnreadCount = useChatUnreadStore(
@@ -45,7 +48,6 @@ export function useChatRealtime() {
     incrementNotificationUnread();
     void queryClient.invalidateQueries({ queryKey: ['notifications'] });
   }, [incrementNotificationUnread, queryClient]);
-
   const refreshChatUnreadSummary = useCallback(() => {
     void getUnreadSummary()
       .then((summary) => {
@@ -56,11 +58,9 @@ export function useChatRealtime() {
       })
       .catch(() => {});
   }, [setUnreadSummary]);
-
   const handleConversationUpdated = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
   }, [queryClient]);
-
   const handleConversationChange = useCallback(
     (payload: { conversationId: string }) => {
       markConversationReadStore(payload.conversationId);
@@ -75,7 +75,7 @@ export function useChatRealtime() {
   const currentUserId = currentUser?.id;
 
   const handleMessageNew = useCallback(
-    (payload: { unreadCount: number; conversationId: string; message: ChatMessage }) => {
+    (payload: { unreadCount: number; message: ChatMessage; conversationId: string }) => {
       const { message, unreadCount, conversationId } = payload;
 
       setConversationUnread(conversationId, unreadCount);

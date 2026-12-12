@@ -4,13 +4,13 @@ import { useEffect, type RefObject } from 'react';
 
 interface UseIntersectionObserverOptions {
   enabled: boolean;
-  onIntersect: () => void;
   rootMargin?: string;
-  rootRef?: RefObject<Element | null>;
+  onIntersect: () => void;
+  rootRef?: RefObject<null | Element>;
 }
 
 export function useIntersectionObserver(
-  targetRef: RefObject<Element | null>,
+  targetRef: RefObject<null | Element>,
   { enabled, rootRef, onIntersect, rootMargin = '120px' }: UseIntersectionObserverOptions,
 ) {
   useEffect(() => {

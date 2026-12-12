@@ -117,7 +117,7 @@ export default function Home() {
         </section>
 
         <section className="border-border/80 grid gap-4 border-t py-8 md:grid-cols-3">
-          {highlights.map(({ icon: Icon, title, description }) => (
+          {highlights.map(({ title, icon: Icon, description }) => (
             <article
               key={title}
               className="bg-card text-card-foreground hover:border-primary/30 rounded-xl border p-5 shadow-xs transition-all hover:shadow-sm"

@@ -29,7 +29,7 @@ const saveRole = (data: SaveRoleRequest) => {
   };
   const url = data.id ? `/admin/rbac/roles/${data.id}` : '/admin/rbac/roles';
   return executeRequest<SaveRoleResponse['data']>(() =>
-    apiClient.request({ method, url, data: body }),
+    apiClient.request({ url, method, data: body }),
   );
 };
 
@@ -55,7 +55,7 @@ const savePermission = (data: SavePermissionRequest) => {
   const method = id ? 'PATCH' : 'POST';
   const url = id ? `/admin/rbac/permissions/${id}` : '/admin/rbac/permissions';
   return executeRequest<SavePermissionResponse['data']>(() =>
-    apiClient.request({ method, url, data: body }),
+    apiClient.request({ url, method, data: body }),
   );
 };
 

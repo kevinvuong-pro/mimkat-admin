@@ -21,8 +21,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { useI18n } from '@/providers/i18n-provider';
 import { SearchInput } from '@/components/ui/search-input';
 import { createNotification } from '@/services/notifications';
-import { toggleListItem, getUserInitials, DEFAULT_AVATAR_URL } from '@/lib/utils';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { toggleListItem, getUserInitials, DEFAULT_AVATAR_URL } from '@/lib/utils';
 
 interface NotificationComposeSheetProps {
   open: boolean;
@@ -33,29 +33,22 @@ interface NotificationComposeSheetProps {
 
 export function NotificationComposeSheet({
   open,
-  onOpenChange,
   canReadUsers,
+  onOpenChange,
   currentUserId,
 }: NotificationComposeSheetProps) {
   const { t } = useI18n();
+
   const queryClient = useQueryClient();
 
   const [url, setUrl] = useState('');
   const [body, setBody] = useState('');
   const [title, setTitle] = useState('');
   const [search, setSearch] = useState('');
-  const [submittedSearch, setSubmittedSearch] = useState('');
   const [sendToAll, setSendToAll] = useState(true);
   const [type, setType] = useState('announcement');
+  const [submittedSearch, setSubmittedSearch] = useState('');
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
-
-  const effectiveSendToAll = !canReadUsers || sendToAll;
-
-  const recipientsQuery = useQuery({
-    enabled: open && !effectiveSendToAll && canReadUsers,
-    queryKey: ['notifications', 'recipients', submittedSearch],
-    queryFn: () => listUsers({ page: 1, limit: 100, isActive: true, search: submittedSearch }),
-  });
 
   const sendMutation = useMutation({
     onError: (error) => toast.error(error.message),
@@ -73,6 +66,14 @@ export function NotificationComposeSheet({
     },
   });
 
+  const effectiveSendToAll = !canReadUsers || sendToAll;
+
+  const recipientsQuery = useQuery({
+    enabled: open && !effectiveSendToAll && canReadUsers,
+    queryKey: ['notifications', 'recipients', submittedSearch],
+    queryFn: () => listUsers({ page: 1, limit: 100, isActive: true, search: submittedSearch }),
+  });
+
   const toggleRecipient = (userId: string) => {
     if (!selectedUserIds.includes(userId) && selectedUserIds.length >= 500) {
       toast.error(t.notifications.maxRecipientsError);
@@ -86,10 +87,10 @@ export function NotificationComposeSheet({
     event.preventDefault();
     if (!effectiveSendToAll && selectedUserIds.length === 0) return;
     sendMutation.mutate({
-      sendToAll: effectiveSendToAll,
       body: body.trim(),
       type: type.trim(),
       title: title.trim(),
+      sendToAll: effectiveSendToAll,
       userIds: effectiveSendToAll ? [] : selectedUserIds,
       ...(url.trim() && { url: url.trim() }),
     });
@@ -128,8 +129,8 @@ export function NotificationComposeSheet({
                 <label className="flex cursor-pointer items-center gap-2 text-xs font-medium">
                   <input
                     type="checkbox"
-                    checked={effectiveSendToAll}
                     disabled={!canReadUsers}
+                    checked={effectiveSendToAll}
                     className="accent-primary size-4 rounded"
                     onChange={(event) => setSendToAll(event.target.checked)}
                   />
@@ -200,8 +201,8 @@ export function NotificationComposeSheet({
                                 />
                                 <Avatar className="size-6 shrink-0">
                                   <AvatarImage
-                                    src={user.avatar || DEFAULT_AVATAR_URL}
                                     alt={displayName}
+                                    src={user.avatar || DEFAULT_AVATAR_URL}
                                   />
                                   <AvatarFallback className="text-[10px]">
                                     {getUserInitials(displayName)}

@@ -4,15 +4,15 @@ import * as React from 'react';
 import { Eye, Circle, EyeOff, CheckCircle2 } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
-import { Input } from '@/components/ui/input';
 import {
   getPasswordRequirementChecks,
   type PasswordRequirementLabels,
 } from '@/lib/validation/password';
+import { Input } from '@/components/ui/input';
 
 interface PasswordInputProps extends Omit<React.ComponentProps<typeof Input>, 'type'> {
-  toggleLabel: string;
   visible?: boolean;
+  toggleLabel: string;
   onVisibleChange?: (visible: boolean) => void;
 }
 
@@ -24,6 +24,7 @@ export function PasswordInput({
   ...props
 }: PasswordInputProps) {
   const [internalVisible, setInternalVisible] = React.useState(false);
+
   const isVisible = visible ?? internalVisible;
   const handleToggle = () => {
     const next = !isVisible;
@@ -33,7 +34,7 @@ export function PasswordInput({
 
   return (
     <div className="relative">
-      <Input {...props} type={isVisible ? 'text' : 'password'} className={cn('pr-10', className)} />
+      <Input {...props} className={cn('pr-10', className)} type={isVisible ? 'text' : 'password'} />
       <button
         type="button"
         onClick={handleToggle}
@@ -53,7 +54,7 @@ interface PasswordRequirementsProps {
   labels: PasswordRequirementLabels;
 }
 
-export function PasswordRequirements({ password, labels, className }: PasswordRequirementsProps) {
+export function PasswordRequirements({ labels, password, className }: PasswordRequirementsProps) {
   const checks = getPasswordRequirementChecks(password, labels);
 
   return (

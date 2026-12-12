@@ -46,6 +46,14 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     }
   }, [locale]);
 
+  const resetLocale = useCallback(() => {
+    try {
+      localStorage.removeItem('locale');
+    } catch {
+      // Ignore storage access errors
+    }
+    setLocaleState(getInitialLocale());
+  }, []);
   const setLocale = useCallback((newLocale: Locale) => {
     if (!isValidLocale(newLocale)) return;
     setLocaleState(newLocale);
@@ -54,15 +62,6 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Ignore storage access errors
     }
-  }, []);
-
-  const resetLocale = useCallback(() => {
-    try {
-      localStorage.removeItem('locale');
-    } catch {
-      // Ignore storage access errors
-    }
-    setLocaleState(getInitialLocale());
   }, []);
 
   const contextValue = useMemo<I18nContextType>(

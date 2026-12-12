@@ -1,6 +1,18 @@
 'use client';
 
 import {
+  useRef,
+  useMemo,
+  useState,
+  useEffect,
+  useCallback,
+  type FormEvent,
+  type CSSProperties,
+  useSyncExternalStore,
+  type PointerEvent as ReactPointerEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
+import {
   X,
   Check,
   Users,
@@ -16,18 +28,6 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
-import {
-  useRef,
-  useMemo,
-  useState,
-  useEffect,
-  useCallback,
-  useSyncExternalStore,
-  type FormEvent,
-  type CSSProperties,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type PointerEvent as ReactPointerEvent,
-} from 'react';
 
 import {
   searchChatUsers,
@@ -148,13 +148,6 @@ export function ChatWorkspace({
   const [notice, setNotice] = useState('');
   const [search, setSearch] = useState('');
   const [draggingChatListWidth, setDraggingChatListWidth] = useState<null | number>(null);
-  const persistedChatListWidth = useSyncExternalStore(
-    subscribeChatListWidth,
-    getChatListWidthSnapshot,
-    () => CHAT_LIST_DEFAULT_WIDTH,
-  );
-  const chatListWidth = draggingChatListWidth ?? persistedChatListWidth;
-  const isResizingSplit = draggingChatListWidth !== null;
   const [selection, setSelection] = useState<{
     hasUserSelection: boolean;
     conversation: null | ChatConversation;
@@ -172,9 +165,17 @@ export function ChatWorkspace({
   const [selectedMembers, setSelectedMembers] = useState<ChatUser[]>([]);
   const [visibleMemberCount, setVisibleMemberCount] = useState(PAGE_SIZE);
   const [deleteGroupDialogOpen, setDeleteGroupDialogOpen] = useState(false);
+  const persistedChatListWidth = useSyncExternalStore(
+    subscribeChatListWidth,
+    getChatListWidthSnapshot,
+    () => CHAT_LIST_DEFAULT_WIDTH,
+  );
   const [prevInitialId, setPrevInitialId] = useState(initialConversationId);
+
   const [hasSubmittedContactSearch, setHasSubmittedContactSearch] = useState(false);
+
   const [membersDialogTab, setMembersDialogTab] = useState<'add' | 'members'>('members');
+
   const [searchResultsTab, setSearchResultsTab] = useState<'groups' | 'people'>('people');
 
   const clampChatListWidth = useCallback((rawWidth: number) => {
@@ -189,6 +190,12 @@ export function ChatWorkspace({
     return Math.round(Math.min(maxWidth, Math.max(CHAT_LIST_MIN_WIDTH, rawWidth)));
   }, []);
 
+  const resetChatListWidth = useCallback(() => {
+    setStoredChatListWidth(clampChatListWidth(CHAT_LIST_DEFAULT_WIDTH));
+  }, [clampChatListWidth]);
+
+  const chatListWidth = draggingChatListWidth ?? persistedChatListWidth;
+  const isResizingSplit = draggingChatListWidth !== null;
   const handleSplitResizeStart = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
       if (event.button !== 0) return;
@@ -227,10 +234,6 @@ export function ChatWorkspace({
     },
     [chatListWidth, clampChatListWidth],
   );
-
-  const resetChatListWidth = useCallback(() => {
-    setStoredChatListWidth(clampChatListWidth(CHAT_LIST_DEFAULT_WIDTH));
-  }, [clampChatListWidth]);
 
   const handleSplitResizeKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -1268,12 +1271,12 @@ export function ChatWorkspace({
           role="separator"
           aria-orientation="vertical"
           aria-valuenow={chatListWidth}
-          aria-valuemin={CHAT_LIST_MIN_WIDTH}
-          aria-valuemax={CHAT_LIST_MAX_WIDTH}
-          aria-label="Resize conversation list"
           onDoubleClick={resetChatListWidth}
-          onPointerDown={handleSplitResizeStart}
+          aria-valuemax={CHAT_LIST_MAX_WIDTH}
+          aria-valuemin={CHAT_LIST_MIN_WIDTH}
           onKeyDown={handleSplitResizeKeyDown}
+          aria-label="Resize conversation list"
+          onPointerDown={handleSplitResizeStart}
           className={`group focus-visible:bg-primary relative hidden w-px shrink-0 cursor-col-resize touch-none transition-colors outline-none select-none after:absolute after:inset-y-0 after:-right-1.5 after:-left-1.5 after:z-10 after:content-[''] lg:block ${
             isResizingSplit ? 'bg-primary' : 'bg-border hover:bg-primary/60'
           }`}
@@ -1384,8 +1387,8 @@ export function ChatWorkspace({
                           <Input
                             required
                             maxLength={100}
-                            className="h-8 md:text-sm"
                             value={groupTitleDraft}
+                            className="h-8 md:text-sm"
                             aria-label={text.groupName}
                             onChange={(event) => setGroupTitleDraft(event.target.value)}
                           />
@@ -1593,29 +1596,29 @@ export function ChatWorkspace({
         groupTitle={groupTitle}
         membersRef={membersRef}
         activeDialog={activeDialog}
-        currentUserId={currentUserId}
         onCloseDialog={closeDialog}
-        onSubmitGroup={() => void submitGroup()}
-        onRemoveGroup={() => void removeGroup()}
+        currentUserId={currentUserId}
         onToggleMember={toggleMember}
-        onManageMember={(member) => void manageMember(member)}
         visibleMembers={visibleMembers}
         canManageGroups={canManageGroups}
+        selectedMembers={selectedMembers}
+        onGroupTitleChange={setGroupTitle}
+        membersDialogTab={membersDialogTab}
+        renderSearchInput={renderSearchInput}
+        activeConversation={activeConversation}
+        visibleMemberCount={visibleMemberCount}
+        getConversationLabel={conversationLabel}
+        onRemoveGroup={() => void removeGroup()}
+        onSubmitGroup={() => void submitGroup()}
+        renderContactPicker={renderContactPicker}
+        deleteGroupDialogOpen={deleteGroupDialogOpen}
+        onMembersDialogTabChange={setMembersDialogTab}
         isCreatingGroup={createGroupMutation.isPending}
         isDeletingGroup={deleteGroupMutation.isPending}
-        selectedMembers={selectedMembers}
         isRemovingMember={removeMemberMutation.isPending}
-        membersDialogTab={membersDialogTab}
-        activeConversation={activeConversation}
-        onGroupTitleChange={setGroupTitle}
-        visibleMemberCount={visibleMemberCount}
-        renderSearchInput={renderSearchInput}
-        renderContactPicker={renderContactPicker}
-        getConversationLabel={conversationLabel}
-        deleteGroupDialogOpen={deleteGroupDialogOpen}
-        onClearSelectedMembers={() => setSelectedMembers([])}
-        onMembersDialogTabChange={setMembersDialogTab}
         hasSubmittedContactSearch={hasSubmittedContactSearch}
+        onClearSelectedMembers={() => setSelectedMembers([])}
+        onManageMember={(member) => void manageMember(member)}
         onDeleteGroupDialogOpenChange={setDeleteGroupDialogOpen}
         renderConversationSearchResults={renderConversationSearchResults}
       />

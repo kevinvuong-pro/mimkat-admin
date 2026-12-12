@@ -10,6 +10,7 @@ import { getAccessToken } from '@/lib/auth/auth-token-storage';
 
 export function PwaServiceWorker() {
   const router = useRouter();
+
   const { t } = useI18n();
 
   useEffect(() => {

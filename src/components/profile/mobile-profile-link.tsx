@@ -11,6 +11,7 @@ import { useCurrentUserStore } from '@/stores/current-user/current-user-provider
 
 export function MobileProfileLink() {
   const { t } = useI18n();
+
   const pathname = usePathname();
 
   const currentUser = useCurrentUserStore((s) => s.currentUser);

@@ -28,19 +28,19 @@ import {
 } from '@/components/ui/sheet';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { getUserInitials, DEFAULT_AVATAR_URL } from '@/lib/utils';
-import { PASSWORD_MIN_LENGTH, PASSWORD_COMPLEXITY_REGEX } from '@/lib/validation/password';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
 import { hasPermission } from '@/lib/auth/permissions';
 import { PageHeader } from '@/components/ui/page-header';
 import { ErrorState } from '@/components/ui/state-display';
+import { getUserInitials, DEFAULT_AVATAR_URL } from '@/lib/utils';
 import { User, ErrorResponse, ChangePasswordRequest } from '@/types';
-import { PasswordInput, PasswordRequirements } from '@/components/ui/password-input';
 import { EditProfileDialog } from '@/components/profile/edit-profile-dialog';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
+import { PasswordInput, PasswordRequirements } from '@/components/ui/password-input';
 import { uploadAvatar, changePassword, getProfileByIdentifier } from '@/services/users';
+import { PASSWORD_MIN_LENGTH, PASSWORD_COMPLEXITY_REGEX } from '@/lib/validation/password';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
 function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
@@ -468,9 +468,9 @@ export default function ProfilePage() {
                                 <PasswordRequirements
                                   password={watchedNewPassword}
                                   labels={{
-                                    length: t.shell.passwordReqLength,
-                                    upper: t.shell.passwordReqUpper,
                                     lower: t.shell.passwordReqLower,
+                                    upper: t.shell.passwordReqUpper,
+                                    length: t.shell.passwordReqLength,
                                     number: t.shell.passwordReqNumber,
                                   }}
                                 />

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { it, expect, describe } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
 
 import type { ChatMessage } from '@/types';
@@ -10,7 +10,7 @@ const makeMessage = (id: string, content: string): ChatMessage => ({
   senderId: 'user-1',
   conversationId: 'conv-1',
   createdAt: '2026-01-01T00:00:00.000Z',
-  sender: { id: 'user-1', avatar: null, fullName: 'Alice', username: 'alice' },
+  sender: { avatar: null, id: 'user-1', fullName: 'Alice', username: 'alice' },
 });
 
 describe('prependChatMessageToCache', () => {
@@ -26,8 +26,8 @@ describe('prependChatMessageToCache', () => {
           items: [initial],
           meta: {
             page: 1,
-            limit: 20,
             total: 1,
+            limit: 20,
             totalPages: 1,
             hasNextPage: false,
             hasPreviousPage: false,

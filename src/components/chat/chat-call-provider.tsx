@@ -10,12 +10,6 @@ import {
   createContext,
 } from 'react';
 
-import { getIceServers } from '@/services/chat';
-import { useI18n } from '@/providers/i18n-provider';
-import { hasPermission } from '@/lib/auth/permissions';
-import { isMobileBrowser } from '@/lib/pwa/pwa-install';
-import { ChatCallDialog } from '@/components/chat/chat-call-dialog';
-import { useChatSocket } from '@/components/chat/chat-socket-provider';
 import {
   AUDIO_CONSTRAINTS,
   resolveFacingMode,
@@ -24,6 +18,12 @@ import {
   createPeerConnection,
   type CameraFacingMode,
 } from '@/components/chat/chat-call-webrtc';
+import { getIceServers } from '@/services/chat';
+import { useI18n } from '@/providers/i18n-provider';
+import { hasPermission } from '@/lib/auth/permissions';
+import { isMobileBrowser } from '@/lib/pwa/pwa-install';
+import { ChatCallDialog } from '@/components/chat/chat-call-dialog';
+import { useChatSocket } from '@/components/chat/chat-socket-provider';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 
 interface CallSignal {
@@ -57,11 +57,13 @@ const isCallRelatedException = (payload: unknown): boolean => {
 
 export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   const { t } = useI18n();
+
   const { socket, connected } = useChatSocket();
+
   const currentPermissions = useCurrentUserStore((state) => state.currentUser?.permissions);
 
-  const socketRef = useRef(socket);
   const callAttemptRef = useRef(0);
+  const socketRef = useRef(socket);
   const callBusyRef = useRef(false);
   const remoteAudioMutedRef = useRef(false);
   const localVideoRef = useRef<HTMLVideoElement>(null);
@@ -94,7 +96,6 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     socketRef.current = socket;
   }, [socket]);
-
   useEffect(() => {
     callBusyRef.current = callBusy;
   }, [callBusy]);
@@ -630,25 +631,25 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       {children}
       <audio autoPlay playsInline className="hidden" ref={remoteAudioRef} />
       <ChatCallDialog
-        open={callDialogOpen}
         callBusy={callBusy}
-        callError={callError}
         micMuted={micMuted}
+        callError={callError}
+        open={callDialogOpen}
+        onToggleMic={toggleMic}
         localVideoRef={localVideoRef}
         remoteVideoRef={remoteVideoRef}
         showCallVideos={showCallVideos}
-        peerDisplayName={peerDisplayName}
         canSwitchCamera={canSwitchCamera}
+        peerDisplayName={peerDisplayName}
         switchingCamera={switchingCamera}
-        remoteAudioMuted={remoteAudioMuted}
-        showAudioControls={showAudioControls}
-        isIncomingWaiting={isIncomingWaiting}
-        onToggleMic={toggleMic}
-        onToggleRemoteAudio={toggleRemoteAudio}
-        onRemoteLoadedMetadata={attemptRemotePlayback}
         onAnswer={() => void answerCall()}
         onEndCall={() => finishCall(true)}
+        remoteAudioMuted={remoteAudioMuted}
+        isIncomingWaiting={isIncomingWaiting}
+        showAudioControls={showAudioControls}
+        onToggleRemoteAudio={toggleRemoteAudio}
         onSwitchCamera={() => void switchCamera()}
+        onRemoteLoadedMetadata={attemptRemotePlayback}
         onOpenChange={(open) => {
           if (open) setCallDialogOpen(true);
           else finishCall(true);

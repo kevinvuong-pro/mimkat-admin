@@ -4,8 +4,8 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { LogOut, Monitor, ChevronRight, EllipsisVertical } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { LogOut, Monitor, ChevronRight, EllipsisVertical } from 'lucide-react';
 
 import {
   useSidebar,

@@ -30,11 +30,11 @@ import {
   AlertDialogContent,
   AlertDialogDescription,
 } from '@/components/ui/alert-dialog';
+import { getNextPageParam } from '@/lib/utils';
 import { RolesTab } from './_components/roles-tab';
 import { UsersTab } from './_components/users-tab';
 import type { RbacPermission } from '@/types/rbac';
 import { useI18n } from '@/providers/i18n-provider';
-import { getNextPageParam } from '@/lib/utils';
 import { hasPermission } from '@/lib/auth/permissions';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/ui/state-display';
