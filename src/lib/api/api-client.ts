@@ -116,4 +116,4 @@ apiClient.interceptors.response.use(
   },
 );
 
-export { apiClient, getApiUrl };
+export { apiClient };

@@ -30,7 +30,7 @@ import type { RbacRole, RbacPermission } from '@/types/rbac';
 import { createRoleSchema, type RoleFormValues } from './shared';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 
-export interface RoleEditorProps {
+interface RoleEditorProps {
   canSave: boolean;
   mayEdit: boolean;
   isSaving: boolean;

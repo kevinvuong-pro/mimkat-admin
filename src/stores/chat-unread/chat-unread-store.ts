@@ -2,21 +2,19 @@ import { createStore } from 'zustand/vanilla';
 
 import type { UnreadSummaryEntry } from '@/types';
 
-export type ConversationUnreadEntry = UnreadSummaryEntry;
-
 export type ChatUnreadState = {
   notificationUnreadCount: number;
   unreadConversationCount: number;
   activeConversationId: null | string;
   incrementNotificationUnread: () => void;
-  conversationUnreadCounts: ConversationUnreadEntry[];
+  conversationUnreadCounts: UnreadSummaryEntry[];
   setNotificationUnreadCount: (count: number) => void;
   markConversationRead: (conversationId: string) => void;
   setActiveConversationId: (conversationId: null | string) => void;
   setConversationUnread: (conversationId: string, unreadCount: number) => void;
   setUnreadSummary: (summary: {
     unreadConversationCount: number;
-    conversationUnreadCounts: ConversationUnreadEntry[];
+    conversationUnreadCounts: UnreadSummaryEntry[];
   }) => void;
 };
 
