@@ -2,16 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import {
-  X,
-  Plus,
-  Search,
-  Loader2,
-  KeyRound,
-  UsersRound,
-  ShieldCheck,
-  ChevronRight,
-} from 'lucide-react';
+import { Plus, Loader2, KeyRound, UsersRound, ShieldCheck, ChevronRight } from 'lucide-react';
 
 import {
   Sheet,
@@ -22,12 +13,12 @@ import {
 } from '@/components/ui/sheet';
 import { listRoles } from '@/services/rbac';
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { getNextPageParam } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
 import { useMediaQuery } from '@/hooks/use-media-query';
+import { SearchInput } from '@/components/ui/search-input';
 import { ErrorState } from '@/components/ui/state-display';
 import type { RbacRole, RbacPermission } from '@/types/rbac';
 import { errorMessage, formatRoleName } from './shared';
@@ -175,27 +166,18 @@ export function RolesTab({
                 </Button>
               )}
             </div>
-            <form className="relative" onSubmit={handleRoleSearchSubmit}>
-              <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-              <Input
+            <form onSubmit={handleRoleSearchSubmit}>
+              <SearchInput
                 value={roleSearch}
-                className="h-8 pr-8 pl-8 text-sm"
+                className="h-8"
+                onChange={setRoleSearch}
+                clearLabel={t.accessControl.clearSearch}
                 placeholder={t.accessControl.searchRolesPlaceholder}
-                onChange={(event) => setRoleSearch(event.target.value)}
+                onClear={() => {
+                  setRoleSearch('');
+                  setSubmittedRoleSearch('');
+                }}
               />
-              {roleSearch && (
-                <button
-                  type="button"
-                  aria-label={t.accessControl.clearSearch}
-                  className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 rounded-xs p-0.5"
-                  onClick={() => {
-                    setRoleSearch('');
-                    setSubmittedRoleSearch('');
-                  }}
-                >
-                  <X className="size-3.5" />
-                </button>
-              )}
             </form>
           </CardHeader>
 
@@ -224,7 +206,7 @@ export function RolesTab({
                       type="button"
                       aria-pressed={isSelected}
                       onClick={() => onSelectRole(role.id)}
-                      className={`hover:bg-accent/60 group flex w-full items-center gap-2 rounded-lg border px-3 py-2.5 text-left transition-colors ${
+                      className={`hover:bg-accent/60 focus-visible:ring-ring group flex w-full cursor-pointer items-center gap-2 rounded-lg border px-3 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none ${
                         isSelected ? 'border-primary/50 bg-accent shadow-xs' : 'border-transparent'
                       }`}
                     >

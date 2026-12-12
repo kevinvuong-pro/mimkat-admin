@@ -2,7 +2,7 @@
 
 import { toast } from 'sonner';
 import { useState } from 'react';
-import { X, Send, Search, Loader2 } from 'lucide-react';
+import { Send, Loader2 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import {
@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { useI18n } from '@/providers/i18n-provider';
+import { SearchInput } from '@/components/ui/search-input';
 import { createNotification } from '@/services/notifications';
 import { toggleListItem, getUserInitials, DEFAULT_AVATAR_URL } from '@/lib/utils';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
@@ -142,34 +143,22 @@ export function NotificationComposeSheet({
 
               {!effectiveSendToAll && canReadUsers && (
                 <div className="space-y-2">
-                  <div className="relative">
-                    <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-                    <Input
-                      value={search}
-                      className="pr-8 pl-8"
-                      id="notification-recipient-search"
-                      placeholder={t.notifications.searchPlaceholder}
-                      onChange={(event) => setSearch(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key !== 'Enter') return;
-                        event.preventDefault();
-                        setSubmittedSearch(search.trim());
-                      }}
-                    />
-                    {search && (
-                      <button
-                        type="button"
-                        aria-label={t.accessControl.clearSearch}
-                        className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 rounded-xs p-0.5"
-                        onClick={() => {
-                          setSearch('');
-                          setSubmittedSearch('');
-                        }}
-                      >
-                        <X className="size-3.5" />
-                      </button>
-                    )}
-                  </div>
+                  <SearchInput
+                    value={search}
+                    onChange={setSearch}
+                    id="notification-recipient-search"
+                    clearLabel={t.accessControl.clearSearch}
+                    placeholder={t.notifications.searchPlaceholder}
+                    onClear={() => {
+                      setSearch('');
+                      setSubmittedSearch('');
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key !== 'Enter') return;
+                      event.preventDefault();
+                      setSubmittedSearch(search.trim());
+                    }}
+                  />
                   {recipientsQuery.isPending && (
                     <div className="space-y-2 rounded-lg border p-3">
                       <Skeleton className="h-7 w-full" />

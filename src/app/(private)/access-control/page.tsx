@@ -191,7 +191,7 @@ export default function AccessControlPage() {
     visibleTabCount === 3 ? 'grid-cols-3' : visibleTabCount === 2 ? 'grid-cols-2' : 'grid-cols-1';
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-4 sm:gap-5">
+    <div className="@container/main flex min-w-0 flex-col gap-5 sm:gap-6">
       <PageHeader
         title={t.accessControl.title}
         description={t.accessControl.description}
@@ -370,7 +370,7 @@ function SectionTab({
   return (
     <TabsTrigger
       value={tabValue}
-      className="bg-card hover:bg-accent/50 data-[state=active]:border-primary data-[state=active]:bg-primary/5 h-auto w-full min-w-0 justify-center overflow-hidden rounded-lg border px-2 py-2.5 text-left shadow-none transition-colors data-[state=active]:shadow-xs sm:justify-start sm:px-3.5 sm:py-3"
+      className="bg-card hover:bg-accent/50 data-[state=active]:border-primary data-[state=active]:bg-primary/5 dark:data-[state=active]:border-primary/60 dark:data-[state=active]:bg-primary/10 h-auto w-full min-w-0 justify-center overflow-hidden rounded-xl border px-2.5 py-2.5 text-left shadow-none transition-all data-[state=active]:shadow-xs sm:justify-start sm:px-3.5 sm:py-3"
     >
       <div className="flex w-full min-w-0 flex-col items-center gap-1 sm:flex-row sm:items-center sm:gap-3">
         <div className="bg-muted text-muted-foreground hidden shrink-0 rounded-lg p-2 sm:flex">

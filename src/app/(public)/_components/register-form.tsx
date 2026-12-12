@@ -7,7 +7,7 @@ import { useMemo, useState, useEffect } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Eye, Circle, EyeOff, Loader2, CheckCircle2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 
 import {
   Form,
@@ -21,17 +21,13 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/providers/i18n-provider';
 import { register, resendVerification } from '@/services/auth';
-import {
-  PASSWORD_MIN_LENGTH,
-  PASSWORD_COMPLEXITY_REGEX,
-  getPasswordRequirementChecks,
-} from '@/lib/validation/password';
+import { PASSWORD_MIN_LENGTH, PASSWORD_COMPLEXITY_REGEX } from '@/lib/validation/password';
+import { PasswordInput, PasswordRequirements } from '@/components/ui/password-input';
 
 export function RegisterForm() {
   const { t } = useI18n();
 
   const [countdown, setCountdown] = useState(0);
-  const [showPassword, setShowPassword] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState('');
 
   const { mutate: registerMutate, isPending: isRegisterPending } = useMutation({
@@ -77,12 +73,6 @@ export function RegisterForm() {
   });
 
   const watchedPassword = useWatch({ name: 'password', control: form.control }) ?? '';
-  const passwordChecks = getPasswordRequirementChecks(watchedPassword, {
-    length: t.shell.passwordReqLength,
-    upper: t.shell.passwordReqUpper,
-    lower: t.shell.passwordReqLower,
-    number: t.shell.passwordReqNumber,
-  });
 
   const formatTime = (seconds: number) => {
     const secs = seconds % 60;
@@ -151,42 +141,23 @@ export function RegisterForm() {
             <FormItem>
               <FormLabel>{t.register.password}</FormLabel>
               <FormControl>
-                <div className="relative">
-                  <Input
-                    id="password"
-                    className="pr-10"
-                    autoComplete="new-password"
-                    placeholder={t.register.password}
-                    type={showPassword ? 'text' : 'password'}
-                    {...field}
-                  />
-                  <button
-                    type="button"
-                    aria-label={t.home.togglePasswordVisibility}
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2 transition-colors"
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
+                <PasswordInput
+                  id="password"
+                  autoComplete="new-password"
+                  placeholder={t.register.password}
+                  toggleLabel={t.home.togglePasswordVisibility}
+                  {...field}
+                />
               </FormControl>
-              <ul className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-                {passwordChecks.map(({ met, label }) => (
-                  <li
-                    key={label}
-                    className={`flex items-center gap-1.5 ${
-                      met ? 'text-success' : 'text-muted-foreground'
-                    }`}
-                  >
-                    {met ? (
-                      <CheckCircle2 className="size-3.5 shrink-0" />
-                    ) : (
-                      <Circle className="size-3.5 shrink-0 opacity-50" />
-                    )}
-                    <span>{label}</span>
-                  </li>
-                ))}
-              </ul>
+              <PasswordRequirements
+                password={watchedPassword}
+                labels={{
+                  length: t.shell.passwordReqLength,
+                  upper: t.shell.passwordReqUpper,
+                  lower: t.shell.passwordReqLower,
+                  number: t.shell.passwordReqNumber,
+                }}
+              />
               <FormMessage />
             </FormItem>
           )}
@@ -198,31 +169,21 @@ export function RegisterForm() {
             <FormItem>
               <FormLabel>{t.register.confirmPassword}</FormLabel>
               <FormControl>
-                <div className="relative">
-                  <Input
-                    className="pr-10"
-                    id="confirmPassword"
-                    autoComplete="new-password"
-                    placeholder={t.register.confirmPassword}
-                    type={showPassword ? 'text' : 'password'}
-                    {...field}
-                  />
-                  <button
-                    type="button"
-                    aria-label={t.home.togglePasswordVisibility}
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2 transition-colors"
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
+                <PasswordInput
+                  id="confirmPassword"
+                  autoComplete="new-password"
+                  placeholder={t.register.confirmPassword}
+                  toggleLabel={t.home.togglePasswordVisibility}
+                  {...field}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
           )}
         />
         <Button type="submit" className="w-full" disabled={isRegisterPending}>
-          {isRegisterPending ? <Loader2 className="h-4 w-4 animate-spin" /> : t.register.submit}
+          {isRegisterPending && <Loader2 className="size-4 animate-spin" />}
+          {t.register.submit}
         </Button>
 
         {Boolean(registeredEmail) && (

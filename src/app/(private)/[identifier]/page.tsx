@@ -3,11 +3,11 @@
 import { z } from 'zod';
 import { toast } from 'sonner';
 import { useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { X, Edit, Camera, Loader2, KeyRound, UserRound, ShieldCheck } from 'lucide-react';
+import { Edit, Camera, Loader2, KeyRound, UserRound, ShieldCheck } from 'lucide-react';
 
 import {
   Form,
@@ -27,14 +27,16 @@ import {
   SheetDescription,
 } from '@/components/ui/sheet';
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { DEFAULT_AVATAR_URL } from '@/lib/utils';
+import { getUserInitials, DEFAULT_AVATAR_URL } from '@/lib/utils';
 import { PASSWORD_MIN_LENGTH, PASSWORD_COMPLEXITY_REGEX } from '@/lib/validation/password';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
 import { hasPermission } from '@/lib/auth/permissions';
+import { PageHeader } from '@/components/ui/page-header';
+import { ErrorState } from '@/components/ui/state-display';
 import { User, ErrorResponse, ChangePasswordRequest } from '@/types';
+import { PasswordInput, PasswordRequirements } from '@/components/ui/password-input';
 import { EditProfileDialog } from '@/components/profile/edit-profile-dialog';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
@@ -43,7 +45,7 @@ import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/com
 
 function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-1 border-b py-3 last:border-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+    <div className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
       <span className="text-muted-foreground shrink-0 text-sm">{label}</span>
       <span className="min-w-0 text-sm font-medium break-words sm:text-right">{value}</span>
     </div>
@@ -160,6 +162,8 @@ export default function ProfilePage() {
     queryFn: () => getProfileByIdentifier({ identifier }),
   });
 
+  const watchedNewPassword = useWatch({ name: 'newPassword', control: passwordForm.control }) ?? '';
+
   const displayUser = (showOwnProfile ? currentUser : publicProfile) as null | User | undefined;
 
   const onAvatarChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -192,10 +196,11 @@ export default function ProfilePage() {
   if (!showOwnProfile && isLoading) {
     return (
       <div className="@container/main flex w-full max-w-full min-w-0 flex-col gap-6">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{t.profile.title}</h1>
-          <p className="text-muted-foreground text-sm">{t.profile.description}</p>
-        </div>
+        <PageHeader
+          title={t.profile.title}
+          description={t.profile.description}
+          icon={<UserRound className="size-5" />}
+        />
         <div className="grid gap-6 lg:grid-cols-2">
           <Card>
             <CardHeader>
@@ -204,7 +209,7 @@ export default function ProfilePage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex items-center gap-4">
-                <Skeleton className="size-16 rounded-full" />
+                <Skeleton className="size-16 rounded-xl" />
                 <div className="space-y-2">
                   <Skeleton className="h-5 w-40" />
                   <Skeleton className="h-4 w-28" />
@@ -222,32 +227,29 @@ export default function ProfilePage() {
   if ((!showOwnProfile && error) || !displayUser) {
     return (
       <div className="@container/main flex w-full max-w-full min-w-0 flex-col gap-6">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{t.profile.title}</h1>
-          <p className="text-muted-foreground text-sm">{t.profile.description}</p>
-        </div>
-        <Card>
-          <CardContent className="flex flex-col items-center gap-4 py-10 text-center">
-            <div className="bg-muted flex size-16 items-center justify-center rounded-full">
-              <X className="text-muted-foreground size-8" />
-            </div>
-            <CardTitle>
-              {(error as null | ErrorResponse)?.statusCode === 404
-                ? t.profile.userNotFound
-                : t.profile.errorLoading}
-            </CardTitle>
-          </CardContent>
-        </Card>
+        <PageHeader
+          title={t.profile.title}
+          description={t.profile.description}
+          icon={<UserRound className="size-5" />}
+        />
+        <ErrorState
+          title={
+            (error as null | ErrorResponse)?.statusCode === 404
+              ? t.profile.userNotFound
+              : t.profile.errorLoading
+          }
+        />
       </div>
     );
   }
 
   return (
     <div className="@container/main flex w-full max-w-full min-w-0 flex-col gap-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{t.profile.title}</h1>
-        <p className="text-muted-foreground text-sm">{t.profile.description}</p>
-      </div>
+      <PageHeader
+        title={t.profile.title}
+        description={t.profile.description}
+        icon={<UserRound className="size-5" />}
+      />
 
       <div
         className={
@@ -286,8 +288,8 @@ export default function ProfilePage() {
                     alt={displayUser.fullName || t.profile.photo}
                     src={displayUser.avatar || DEFAULT_AVATAR_URL}
                   />
-                  <AvatarFallback className="rounded-xl">
-                    {displayUser.fullName?.slice(0, 2) || <UserRound />}
+                  <AvatarFallback className="rounded-xl text-base font-medium">
+                    {getUserInitials(displayUser.fullName, displayUser.username ?? undefined)}
                   </AvatarFallback>
                 </Avatar>
                 <div className="min-w-0 flex-1">
@@ -349,7 +351,7 @@ export default function ProfilePage() {
                   <InfoRow
                     label={t.profile.account}
                     value={
-                      <Badge variant={currentUser.isActive ? 'default' : 'destructive'}>
+                      <Badge variant={currentUser.isActive ? 'success' : 'destructive'}>
                         {currentUser.isActive ? t.profile.active : t.profile.inactive}
                       </Badge>
                     }
@@ -357,7 +359,7 @@ export default function ProfilePage() {
                   <InfoRow
                     label={t.profile.emailVerification}
                     value={
-                      <Badge variant={currentUser.isEmailVerified ? 'default' : 'secondary'}>
+                      <Badge variant={currentUser.isEmailVerified ? 'success' : 'secondary'}>
                         {currentUser.isEmailVerified ? t.profile.verified : t.profile.notVerified}
                       </Badge>
                     }
@@ -380,7 +382,7 @@ export default function ProfilePage() {
                 </div>
               </CardContent>
             </Card>
-            <Card className="order-2 flex-1">
+            <Card className="order-2 h-fit">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <KeyRound className="size-5" />
@@ -392,7 +394,7 @@ export default function ProfilePage() {
                     : t.profile.setPasswordDescription}
                 </CardDescription>
               </CardHeader>
-              <CardContent className="flex flex-1 items-center justify-center">
+              <CardContent>
                 <Sheet
                   open={isPasswordDialogOpen}
                   onOpenChange={(open) => {
@@ -439,9 +441,9 @@ export default function ProfilePage() {
                                 <FormItem>
                                   <FormLabel>{t.profile.currentPassword}</FormLabel>
                                   <FormControl>
-                                    <Input
-                                      type="password"
+                                    <PasswordInput
                                       autoComplete="current-password"
+                                      toggleLabel={t.home.togglePasswordVisibility}
                                       {...field}
                                     />
                                   </FormControl>
@@ -457,8 +459,21 @@ export default function ProfilePage() {
                               <FormItem>
                                 <FormLabel>{t.profile.newPassword}</FormLabel>
                                 <FormControl>
-                                  <Input type="password" autoComplete="new-password" {...field} />
+                                  <PasswordInput
+                                    autoComplete="new-password"
+                                    toggleLabel={t.home.togglePasswordVisibility}
+                                    {...field}
+                                  />
                                 </FormControl>
+                                <PasswordRequirements
+                                  password={watchedNewPassword}
+                                  labels={{
+                                    length: t.shell.passwordReqLength,
+                                    upper: t.shell.passwordReqUpper,
+                                    lower: t.shell.passwordReqLower,
+                                    number: t.shell.passwordReqNumber,
+                                  }}
+                                />
                                 <FormMessage />
                               </FormItem>
                             )}
@@ -470,7 +485,11 @@ export default function ProfilePage() {
                               <FormItem>
                                 <FormLabel>{t.profile.confirmNewPassword}</FormLabel>
                                 <FormControl>
-                                  <Input type="password" autoComplete="new-password" {...field} />
+                                  <PasswordInput
+                                    autoComplete="new-password"
+                                    toggleLabel={t.home.togglePasswordVisibility}
+                                    {...field}
+                                  />
                                 </FormControl>
                                 <FormMessage />
                               </FormItem>

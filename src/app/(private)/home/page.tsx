@@ -1,12 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { Bell, ArrowRight, ShieldCheck, MessageCircle } from 'lucide-react';
+import { Bell, ArrowRight, ShieldCheck, MessageCircle, LayoutDashboard } from 'lucide-react';
 
-import { Badge } from '@/components/ui/badge';
 import { useI18n } from '@/providers/i18n-provider';
 import { hasPermission } from '@/lib/auth/permissions';
 import { PageHeader } from '@/components/ui/page-header';
+import { EmptyState } from '@/components/ui/state-display';
+import { UnreadBadge } from '@/components/ui/unread-badge';
 import { useChatUnreadStore } from '@/stores/chat-unread/chat-unread-provider';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
@@ -15,7 +16,6 @@ export default function HomePage() {
   const { t } = useI18n();
 
   const currentUser = useCurrentUserStore((state) => state.currentUser);
-
   const notificationUnreadCount = useChatUnreadStore((state) => state.notificationUnreadCount);
   const unreadConversationCount = useChatUnreadStore((state) => state.unreadConversationCount);
 
@@ -35,7 +35,7 @@ export default function HomePage() {
             icon: MessageCircle,
             title: t.sidebar.messages,
             description: t.home.messagesDesc,
-            badge: unreadConversationCount > 0 ? unreadConversationCount : undefined,
+            badge: unreadConversationCount,
           },
         ]
       : []),
@@ -46,7 +46,7 @@ export default function HomePage() {
             href: '/notifications',
             title: t.sidebar.notifications,
             description: t.home.notificationsDesc,
-            badge: notificationUnreadCount > 0 ? notificationUnreadCount : undefined,
+            badge: notificationUnreadCount,
           },
         ]
       : []),
@@ -57,6 +57,7 @@ export default function HomePage() {
             href: '/access-control',
             title: t.sidebar.accessControl,
             description: t.home.accessControlDesc,
+            badge: 0,
           },
         ]
       : []),
@@ -65,17 +66,18 @@ export default function HomePage() {
   return (
     <div className="@container/main flex min-w-0 flex-col gap-6">
       <PageHeader
+        icon={<LayoutDashboard className="size-5" />}
         description={t.home.dashboardSubtitle}
         title={`${t.home.welcomeBack}, ${displayName}`}
       />
 
-      {quickActions.length > 0 && (
-        <Card className="gap-4 py-5">
-          <CardHeader className="px-5">
+      {quickActions.length > 0 ? (
+        <Card className="gap-0 overflow-hidden py-0">
+          <CardHeader className="border-b px-5 py-4">
             <CardTitle className="text-base">{t.home.quickActions}</CardTitle>
             <CardDescription>{t.home.quickActionsDescription}</CardDescription>
           </CardHeader>
-          <CardContent className="px-5">
+          <CardContent className="p-4 sm:p-5">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {quickActions.map((action) => {
                 const Icon = action.icon;
@@ -84,24 +86,19 @@ export default function HomePage() {
                     prefetch={false}
                     key={action.href}
                     href={action.href}
-                    className="hover:bg-accent/50 hover:border-primary/35 group flex items-start gap-3 rounded-lg border p-3.5 transition-colors"
+                    className="bg-background/60 hover:bg-accent/50 hover:border-primary/40 focus-visible:ring-ring group flex items-start gap-3.5 rounded-xl border p-4 transition-all hover:shadow-xs focus-visible:ring-2 focus-visible:outline-none"
                   >
-                    <div className="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-lg">
-                      <Icon className="size-4" />
+                    <div className="bg-primary/10 text-primary ring-primary/15 group-hover:bg-primary/15 flex size-10 shrink-0 items-center justify-center rounded-lg ring-1 transition-colors">
+                      <Icon className="size-4.5" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <span className="truncate text-sm font-medium">{action.title}</span>
-                        {action.badge !== undefined && (
-                          <Badge
-                            variant="destructive"
-                            className="h-5 min-w-5 shrink-0 px-1.5 text-[11px] tabular-nums"
-                          >
-                            {action.badge > 99 ? '99+' : action.badge}
-                          </Badge>
-                        )}
+                        <span className="truncate text-sm font-semibold tracking-tight">
+                          {action.title}
+                        </span>
+                        <UnreadBadge count={action.badge} />
                       </div>
-                      <p className="text-muted-foreground mt-0.5 line-clamp-2 text-xs leading-relaxed">
+                      <p className="text-muted-foreground mt-1 line-clamp-2 text-xs leading-relaxed">
                         {action.description}
                       </p>
                     </div>
@@ -111,6 +108,13 @@ export default function HomePage() {
               })}
             </div>
           </CardContent>
+        </Card>
+      ) : (
+        <Card className="py-0">
+          <EmptyState
+            title={t.home.dashboardSubtitle}
+            icon={<LayoutDashboard className="size-5" />}
+          />
         </Card>
       )}
     </div>

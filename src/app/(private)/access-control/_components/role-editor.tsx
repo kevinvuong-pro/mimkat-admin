@@ -1,9 +1,7 @@
 'use client';
 
 import {
-  X,
   Save,
-  Search,
   Trash2,
   Loader2,
   RotateCcw,
@@ -27,6 +25,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/providers/i18n-provider';
+import { SearchInput } from '@/components/ui/search-input';
 import type { RbacRole, RbacPermission } from '@/types/rbac';
 import { createRoleSchema, type RoleFormValues } from './shared';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -199,25 +198,15 @@ export function RoleEditor({
             </div>
 
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <div className="relative flex-1">
-                <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
-                <Input
-                  value={permSearch}
-                  className="h-8 pr-7 pl-8 text-xs sm:text-sm"
-                  onChange={(event) => setPermSearch(event.target.value)}
-                  placeholder={t.accessControl.searchPermissionsPlaceholder}
-                />
-                {permSearch && (
-                  <button
-                    type="button"
-                    onClick={() => setPermSearch('')}
-                    aria-label={t.accessControl.clearSearch}
-                    className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 rounded-xs p-0.5"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                )}
-              </div>
+              <SearchInput
+                value={permSearch}
+                onChange={setPermSearch}
+                containerClassName="flex-1"
+                className="h-8 text-xs sm:text-sm"
+                onClear={() => setPermSearch('')}
+                clearLabel={t.accessControl.clearSearch}
+                placeholder={t.accessControl.searchPermissionsPlaceholder}
+              />
               <div className="flex items-center gap-1.5">
                 <div className="bg-muted inline-flex rounded-md p-0.5">
                   <button

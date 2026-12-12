@@ -82,118 +82,111 @@ export default function SessionsPage() {
       ) : (
         <Card className="max-w-full min-w-0 gap-0 overflow-hidden py-0">
           <CardContent className="p-0">
-            <div className="flex max-w-full min-w-0 flex-col gap-4 p-4 sm:p-5">
-              <div className="hidden items-center justify-end gap-2 md:flex">
-                <DataTableViewOptions table={table} />
-              </div>
-              {isLoading ? (
-                <div className="max-w-full min-w-0 space-y-4">
-                  {/* Mobile card skeleton */}
-                  <div className="divide-y rounded-lg border md:hidden">
-                    {Array.from({ length: 4 }).map((_, i) => (
-                      <div key={i} className="space-y-2.5 p-4">
-                        <div className="flex items-center justify-between gap-2">
-                          <Skeleton className="h-5 w-40" />
-                          <Skeleton className="h-5 w-16" />
-                        </div>
-                        <Skeleton className="h-4 w-32" />
-                        <Skeleton className="h-4 w-48" />
+            <div className="hidden items-center justify-end gap-2 border-b px-5 py-3 md:flex">
+              <DataTableViewOptions table={table} />
+            </div>
+            {isLoading ? (
+              <div className="max-w-full min-w-0">
+                <div className="divide-y md:hidden">
+                  {Array.from({ length: 4 }).map((_, i) => (
+                    <div key={i} className="space-y-2.5 p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <Skeleton className="h-5 w-40" />
+                        <Skeleton className="h-5 w-16" />
                       </div>
-                    ))}
-                  </div>
-                  {/* Desktop table skeleton */}
-                  <div className="hidden max-w-full overflow-x-auto rounded-lg border md:block">
-                    <div className="min-w-[640px]">
-                      <div className="bg-muted/40 border-b px-4 py-3">
-                        <div className="flex items-center gap-4">
-                          <Skeleton className="h-4 w-28" />
-                          <Skeleton className="h-4 w-20" />
-                          <Skeleton className="h-4 w-24" />
-                          <Skeleton className="h-4 flex-1" />
-                          <Skeleton className="h-4 w-24" />
-                          <Skeleton className="h-4 w-16" />
-                        </div>
-                      </div>
-                      <div className="divide-y">
-                        {Array.from({ length: 5 }).map((_, i) => (
-                          <div key={i} className="px-4 py-3">
-                            <div className="flex items-center gap-4">
-                              <Skeleton className="h-6 w-28" />
-                              <Skeleton className="h-6 w-20" />
-                              <Skeleton className="h-6 w-24" />
-                              <Skeleton className="h-6 flex-1" />
-                              <Skeleton className="h-6 w-24" />
-                              <Skeleton className="h-6 w-16" />
-                            </div>
-                          </div>
-                        ))}
+                      <Skeleton className="h-4 w-32" />
+                      <Skeleton className="h-4 w-48" />
+                    </div>
+                  ))}
+                </div>
+                <div className="hidden max-w-full overflow-x-auto md:block">
+                  <div className="min-w-[640px]">
+                    <div className="bg-muted/40 border-b px-4 py-3">
+                      <div className="flex items-center gap-4">
+                        <Skeleton className="h-4 w-28" />
+                        <Skeleton className="h-4 w-20" />
+                        <Skeleton className="h-4 w-24" />
+                        <Skeleton className="h-4 flex-1" />
+                        <Skeleton className="h-4 w-24" />
+                        <Skeleton className="h-4 w-16" />
                       </div>
                     </div>
-                  </div>
-                  {/* Pagination */}
-                  <div className="flex items-center justify-between gap-2">
-                    <Skeleton className="h-8 w-28" />
-                    <div className="flex items-center gap-2">
-                      <Skeleton className="h-8 w-8" />
-                      <Skeleton className="h-8 w-8" />
+                    <div className="divide-y">
+                      {Array.from({ length: 5 }).map((_, i) => (
+                        <div key={i} className="px-4 py-3">
+                          <div className="flex items-center gap-4">
+                            <Skeleton className="h-6 w-28" />
+                            <Skeleton className="h-6 w-20" />
+                            <Skeleton className="h-6 w-24" />
+                            <Skeleton className="h-6 flex-1" />
+                            <Skeleton className="h-6 w-24" />
+                            <Skeleton className="h-6 w-16" />
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 </div>
-              ) : (
-                <>
-                  {/* Mobile card list */}
-                  <div className="divide-y rounded-lg border md:hidden">
-                    {sessions.length > 0 ? (
-                      sessions.map((session) => (
-                        <div key={session.id} className="flex flex-col gap-2.5 p-4">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex min-w-0 items-center gap-2.5">
-                              <div className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-lg">
-                                {getDeviceIcon(session.deviceType)}
-                              </div>
-                              <span className="truncate text-sm font-medium">
-                                {session.deviceName}
-                              </span>
+                <div className="flex items-center justify-between gap-2 border-t px-4 py-3 sm:px-5">
+                  <Skeleton className="h-8 w-28" />
+                  <div className="flex items-center gap-2">
+                    <Skeleton className="h-8 w-8" />
+                    <Skeleton className="h-8 w-8" />
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className={isFetching ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
+                <div className="divide-y md:hidden">
+                  {sessions.length > 0 ? (
+                    sessions.map((session) => (
+                      <div key={session.id} className="flex flex-col gap-2.5 p-4">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <div className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-lg">
+                              {getDeviceIcon(session.deviceType)}
                             </div>
-                            <div className="flex shrink-0 items-center gap-1.5">
-                              {session.isCurrent ? (
-                                <Badge variant="success">{t.sessions.current}</Badge>
-                              ) : (
-                                <Badge variant="outline">{t.sessions.active}</Badge>
-                              )}
-                              <SessionActions session={session} />
-                            </div>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                            <Badge variant="secondary" className="capitalize">
-                              {session.deviceType}
-                            </Badge>
-                            <span className="text-muted-foreground font-mono">
-                              {session.ipAddress}
+                            <span className="truncate text-sm font-medium">
+                              {session.deviceName}
                             </span>
                           </div>
-                          <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <div className="min-w-0">
-                              <SessionLocationMap session={session} />
-                            </div>
-                            <span className="shrink-0 tabular-nums">
-                              {formatDate(session.createdAt, locale)}
-                            </span>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            {session.isCurrent ? (
+                              <Badge variant="success">{t.sessions.current}</Badge>
+                            ) : (
+                              <Badge variant="outline">{t.sessions.active}</Badge>
+                            )}
+                            <SessionActions session={session} />
                           </div>
                         </div>
-                      ))
-                    ) : (
-                      <EmptyState title={t.table.noResults} icon={<Monitor className="size-5" />} />
-                    )}
-                  </div>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                          <Badge variant="secondary" className="capitalize">
+                            {session.deviceType}
+                          </Badge>
+                          <span className="text-muted-foreground font-mono">
+                            {session.ipAddress}
+                          </span>
+                        </div>
+                        <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div className="min-w-0">
+                            <SessionLocationMap session={session} />
+                          </div>
+                          <span className="shrink-0 tabular-nums">
+                            {formatDate(session.createdAt, locale)}
+                          </span>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <EmptyState title={t.table.noResults} icon={<Monitor className="size-5" />} />
+                  )}
+                </div>
 
-                  {/* Desktop table */}
-                  <div className="hidden max-w-full overflow-x-auto rounded-lg border md:block">
-                    <DataTable table={table} columns={columns} />
-                  </div>
-                </>
-              )}
-            </div>
+                <div className="hidden max-w-full overflow-x-auto md:block">
+                  <DataTable table={table} columns={columns} />
+                </div>
+              </div>
+            )}
             {!isLoading && (
               <DataTablePagination
                 table={table}

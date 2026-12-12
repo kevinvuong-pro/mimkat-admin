@@ -6,9 +6,9 @@ import { toast } from 'sonner';
 import { useForm } from 'react-hook-form';
 import { useSearchParams } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
-import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useRef, useMemo, useState, useEffect } from 'react';
+import { useRef, useMemo, useEffect } from 'react';
 
 import {
   Form,
@@ -23,13 +23,13 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { resolveSameOriginPath } from '@/lib/utils';
 import { useI18n } from '@/providers/i18n-provider';
+import { PasswordInput } from '@/components/ui/password-input';
 
 export function LoginForm() {
   const { t } = useI18n();
 
   const searchParams = useSearchParams();
 
-  const [showPassword, setShowPassword] = useState(false);
   const shownOAuthErrorRef = useRef<null | string>(null);
 
   const { mutate, isPending } = useMutation({ mutationFn: login });
@@ -108,24 +108,13 @@ export function LoginForm() {
                 </Link>
               </div>
               <FormControl>
-                <div className="relative">
-                  <Input
-                    id="password"
-                    className="pr-10"
-                    placeholder={t.login.password}
-                    autoComplete="current-password"
-                    type={showPassword ? 'text' : 'password'}
-                    {...field}
-                  />
-                  <button
-                    type="button"
-                    aria-label={t.home.togglePasswordVisibility}
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2 transition-colors"
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
+                <PasswordInput
+                  id="password"
+                  placeholder={t.login.password}
+                  autoComplete="current-password"
+                  toggleLabel={t.home.togglePasswordVisibility}
+                  {...field}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>

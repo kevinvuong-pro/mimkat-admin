@@ -31,6 +31,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
 import { hasPermission } from '@/lib/auth/permissions';
 import { PageHeader } from '@/components/ui/page-header';
+import { formatDate } from '@/lib/formatting/formatters';
 import { getNextPageParam, resolveSameOriginPath } from '@/lib/utils';
 import { EmptyState, ErrorState } from '@/components/ui/state-display';
 import { useIntersectionObserver } from '@/hooks/use-intersection-observer';
@@ -358,8 +359,8 @@ export function NotificationCenter() {
                     <button
                       type="button"
                       key={notification.id}
-                      className={`hover:bg-muted/50 group flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors sm:px-5 ${
-                        isUnread ? 'bg-primary/[0.03]' : ''
+                      className={`hover:bg-muted/50 focus-visible:ring-ring group flex w-full cursor-pointer items-start gap-3 px-4 py-3.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset sm:px-5 ${
+                        isUnread ? 'bg-primary/[0.04] dark:bg-primary/[0.09]' : ''
                       }`}
                       onClick={() => {
                         if (isUnread) markReadMutation.mutate({ notificationId: notification.id });
@@ -389,7 +390,7 @@ export function NotificationCenter() {
                             {notification.title}
                           </span>
                           <time className="text-muted-foreground shrink-0 text-xs tabular-nums">
-                            {new Date(notification.createdAt).toLocaleString(locale)}
+                            {formatDate(notification.createdAt, locale)}
                           </time>
                         </div>
                         {notification.body && (
@@ -407,9 +408,9 @@ export function NotificationCenter() {
                             </Badge>
                           )}
                           {notification.url && (
-                            <span className="text-primary inline-flex items-center gap-0.5 text-xs font-medium opacity-80 group-hover:opacity-100">
-                              {notification.url}
-                              <ArrowUpRight className="size-3" />
+                            <span className="text-primary inline-flex max-w-xs items-center gap-0.5 text-xs font-medium opacity-85 group-hover:opacity-100">
+                              <span className="truncate">{notification.url}</span>
+                              <ArrowUpRight className="size-3 shrink-0" />
                             </span>
                           )}
                         </div>

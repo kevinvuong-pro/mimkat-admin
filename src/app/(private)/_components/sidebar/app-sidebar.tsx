@@ -16,9 +16,9 @@ import {
 } from '@/components/ui/sidebar';
 import { NavMain } from './nav-main';
 import { NavUser } from './nav-user';
-import { Badge } from '@/components/ui/badge';
 import { useI18n } from '@/providers/i18n-provider';
 import { hasPermission } from '@/lib/auth/permissions';
+import { UnreadBadge } from '@/components/ui/unread-badge';
 import { useChatUnreadStore } from '@/stores/chat-unread/chat-unread-provider';
 import { usePreferencesStore } from '@/stores/preferences/preferences-provider';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
@@ -39,8 +39,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const unreadConversationCount = useChatUnreadStore((state) => state.unreadConversationCount);
 
   const permissions = currentPermissions ?? [];
-
-  const formatBadgeCount = (count: number) => (count > 99 ? '99+' : count);
+  const canAccessControl =
+    hasPermission(permissions, 'roles', 'read') ||
+    hasPermission(permissions, 'permissions', 'read') ||
+    (hasPermission(permissions, 'users', 'read') &&
+      hasPermission(permissions, 'users', 'assign_roles'));
 
   const workspaceItems = [
     {
@@ -56,12 +59,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             title: t.sidebar.messages,
             badge:
               unreadConversationCount > 0 ? (
-                <Badge
-                  variant="destructive"
-                  className="h-5 min-w-5 px-1.5 text-[11px] tabular-nums"
-                >
-                  {formatBadgeCount(unreadConversationCount)}
-                </Badge>
+                <UnreadBadge count={unreadConversationCount} />
               ) : undefined,
           },
         ]
@@ -74,12 +72,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             title: t.sidebar.notifications,
             badge:
               notificationUnreadCount > 0 ? (
-                <Badge
-                  variant="destructive"
-                  className="h-5 min-w-5 px-1.5 text-[11px] tabular-nums"
-                >
-                  {formatBadgeCount(notificationUnreadCount)}
-                </Badge>
+                <UnreadBadge count={notificationUnreadCount} />
               ) : undefined,
           },
         ]
@@ -87,7 +80,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   ];
 
   const adminItems = [
-    ...(hasPermission(permissions, 'roles', 'read')
+    ...(canAccessControl
       ? [
           {
             icon: ShieldCheck,
@@ -116,7 +109,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 </div>
                 <div className="grid flex-1 text-left leading-tight">
                   <span className="truncate text-sm font-semibold tracking-tight">
-                    Mimkat Admin
+                    {t.landing.brand}
                   </span>
                 </div>
               </Link>
