@@ -41,7 +41,6 @@ export function PwaServiceWorker() {
     navigator.serviceWorker.addEventListener('message', handleMessage);
     return () => navigator.serviceWorker.removeEventListener('message', handleMessage);
   }, [router, t.chat.view]);
-
   useEffect(() => {
     const isPwaOrTouch =
       document.documentElement.getAttribute('data-pwa') === 'true' ||
@@ -50,7 +49,7 @@ export function PwaServiceWorker() {
 
     if (!isPwaOrTouch) return;
 
-    const shouldDismiss = (el: EventTarget | null): el is HTMLInputElement =>
+    const shouldDismiss = (el: null | EventTarget): el is HTMLInputElement =>
       el instanceof HTMLInputElement && el.dataset.keepKeyboard !== 'true';
 
     const handleSubmit = () => {
