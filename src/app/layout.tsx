@@ -22,7 +22,6 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: 'Mimkat Admin',
   manifest: '/manifest.webmanifest',
   icons: { icon: '/images/logo.png', apple: '/images/icon-192.png' },
   appleWebApp: { capable: true, title: 'Mimkat Admin', statusBarStyle: 'default' },
@@ -55,6 +54,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
       data-sidebar-collapsible={sidebar_collapsible}
     >
       <head>
+        <title>Mimkat Admin</title>
         {/* Applies theme and layout preferences on load to avoid flicker and unnecessary server rerenders. */}
         <ThemeBootScript />
       </head>
