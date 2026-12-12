@@ -394,7 +394,7 @@ export default function ProfilePage() {
                     : t.profile.setPasswordDescription}
                 </CardDescription>
               </CardHeader>
-              <CardContent>
+              <CardContent className="flex justify-center">
                 <Sheet
                   open={isPasswordDialogOpen}
                   onOpenChange={(open) => {

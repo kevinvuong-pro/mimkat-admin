@@ -16,7 +16,18 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
-import { useRef, useMemo, useState, useEffect, useCallback, type FormEvent } from 'react';
+import {
+  useRef,
+  useMemo,
+  useState,
+  useEffect,
+  useCallback,
+  useSyncExternalStore,
+  type FormEvent,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 
 import {
   searchChatUsers,
@@ -57,6 +68,43 @@ import { Tabs, TabsList, TabsContent, TabsTrigger } from '@/components/ui/tabs';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 const PAGE_SIZE = CHAT_PAGE_SIZE;
+const CHAT_LIST_MIN_WIDTH = 220;
+const CHAT_LIST_MAX_WIDTH = 520;
+const CHAT_LIST_DEFAULT_WIDTH = 320;
+const CHAT_MESSAGES_MIN_WIDTH = 360;
+const CHAT_LIST_WIDTH_STORAGE_KEY = 'mimkat:chat-list-width';
+
+const chatListWidthListeners = new Set<() => void>();
+
+function subscribeChatListWidth(callback: () => void) {
+  chatListWidthListeners.add(callback);
+  window.addEventListener('storage', callback);
+  return () => {
+    chatListWidthListeners.delete(callback);
+    window.removeEventListener('storage', callback);
+  };
+}
+
+function getChatListWidthSnapshot() {
+  try {
+    const saved = window.localStorage.getItem(CHAT_LIST_WIDTH_STORAGE_KEY);
+    if (!saved) return CHAT_LIST_DEFAULT_WIDTH;
+    const parsed = Number(saved);
+    if (!Number.isFinite(parsed)) return CHAT_LIST_DEFAULT_WIDTH;
+    return Math.round(Math.min(CHAT_LIST_MAX_WIDTH, Math.max(CHAT_LIST_MIN_WIDTH, parsed)));
+  } catch {
+    return CHAT_LIST_DEFAULT_WIDTH;
+  }
+}
+
+function setStoredChatListWidth(width: number) {
+  try {
+    window.localStorage.setItem(CHAT_LIST_WIDTH_STORAGE_KEY, String(Math.round(width)));
+  } catch {
+    // Ignore storage access failures.
+  }
+  chatListWidthListeners.forEach((listener) => listener());
+}
 
 interface ChatWorkspaceProps {
   canCall: boolean;
@@ -91,6 +139,7 @@ export function ChatWorkspace({
   const membersRef = useRef<HTMLDivElement>(null);
   const contactsRef = useRef<HTMLDivElement>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
+  const workspaceRef = useRef<HTMLElement>(null);
   const groupSearchRef = useRef<HTMLDivElement>(null);
   const markingReadIdsRef = useRef<Set<string>>(new Set());
   const scrolledConversationIdRef = useRef<null | string>(null);
@@ -98,6 +147,14 @@ export function ChatWorkspace({
 
   const [notice, setNotice] = useState('');
   const [search, setSearch] = useState('');
+  const [draggingChatListWidth, setDraggingChatListWidth] = useState<null | number>(null);
+  const persistedChatListWidth = useSyncExternalStore(
+    subscribeChatListWidth,
+    getChatListWidthSnapshot,
+    () => CHAT_LIST_DEFAULT_WIDTH,
+  );
+  const chatListWidth = draggingChatListWidth ?? persistedChatListWidth;
+  const isResizingSplit = draggingChatListWidth !== null;
   const [selection, setSelection] = useState<{
     hasUserSelection: boolean;
     conversation: null | ChatConversation;
@@ -119,6 +176,74 @@ export function ChatWorkspace({
   const [hasSubmittedContactSearch, setHasSubmittedContactSearch] = useState(false);
   const [membersDialogTab, setMembersDialogTab] = useState<'add' | 'members'>('members');
   const [searchResultsTab, setSearchResultsTab] = useState<'groups' | 'people'>('people');
+
+  const clampChatListWidth = useCallback((rawWidth: number) => {
+    const containerWidth = workspaceRef.current?.getBoundingClientRect().width ?? 0;
+    const maxWidth =
+      containerWidth > 0
+        ? Math.min(
+            CHAT_LIST_MAX_WIDTH,
+            Math.max(CHAT_LIST_MIN_WIDTH, containerWidth - CHAT_MESSAGES_MIN_WIDTH),
+          )
+        : CHAT_LIST_MAX_WIDTH;
+    return Math.round(Math.min(maxWidth, Math.max(CHAT_LIST_MIN_WIDTH, rawWidth)));
+  }, []);
+
+  const handleSplitResizeStart = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+
+      const container = workspaceRef.current;
+      if (!container) return;
+
+      let latestWidth = chatListWidth;
+      const prevCursor = document.body.style.cursor;
+      const prevUserSelect = document.body.style.userSelect;
+
+      setDraggingChatListWidth(latestWidth);
+      document.body.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+
+      const handlePointerMove = (moveEvent: PointerEvent) => {
+        const rect = container.getBoundingClientRect();
+        latestWidth = clampChatListWidth(moveEvent.clientX - rect.left);
+        setDraggingChatListWidth(latestWidth);
+      };
+
+      const handlePointerEnd = () => {
+        setStoredChatListWidth(latestWidth);
+        setDraggingChatListWidth(null);
+        document.body.style.cursor = prevCursor;
+        document.body.style.userSelect = prevUserSelect;
+        window.removeEventListener('pointermove', handlePointerMove);
+        window.removeEventListener('pointerup', handlePointerEnd);
+        window.removeEventListener('pointercancel', handlePointerEnd);
+      };
+
+      window.addEventListener('pointermove', handlePointerMove);
+      window.addEventListener('pointerup', handlePointerEnd);
+      window.addEventListener('pointercancel', handlePointerEnd);
+    },
+    [chatListWidth, clampChatListWidth],
+  );
+
+  const resetChatListWidth = useCallback(() => {
+    setStoredChatListWidth(clampChatListWidth(CHAT_LIST_DEFAULT_WIDTH));
+  }, [clampChatListWidth]);
+
+  const handleSplitResizeKeyDown = useCallback(
+    (event: ReactKeyboardEvent<HTMLDivElement>) => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home') return;
+      event.preventDefault();
+      const nextWidth =
+        event.key === 'Home'
+          ? clampChatListWidth(CHAT_LIST_DEFAULT_WIDTH)
+          : clampChatListWidth(chatListWidth + (event.key === 'ArrowRight' ? 16 : -16));
+      setStoredChatListWidth(nextWidth);
+    },
+    [chatListWidth, clampChatListWidth],
+  );
 
   if (prevInitialId !== initialConversationId) {
     setPrevInitialId(initialConversationId);
@@ -980,9 +1105,13 @@ export function ChatWorkspace({
         </div>
       )}
 
-      <section className="bg-card flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border shadow-xs lg:grid lg:grid-cols-[18.5rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[20.5rem_minmax(0,1fr)]">
+      <section
+        ref={workspaceRef}
+        style={{ '--chat-list-width': `${chatListWidth}px` } as CSSProperties}
+        className="bg-card flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border shadow-xs lg:flex-row"
+      >
         <aside
-          className={`min-h-0 flex-1 flex-col lg:flex lg:h-full lg:border-r ${
+          className={`min-h-0 flex-1 flex-col lg:flex lg:h-full lg:w-[clamp(220px,var(--chat-list-width),calc(100%-360px))] lg:flex-none lg:shrink-0 ${
             activeConversation ? 'hidden' : 'flex'
           }`}
         >
@@ -1133,6 +1262,31 @@ export function ChatWorkspace({
             )}
           </div>
         </aside>
+
+        <div
+          tabIndex={0}
+          role="separator"
+          aria-orientation="vertical"
+          aria-valuenow={chatListWidth}
+          aria-valuemin={CHAT_LIST_MIN_WIDTH}
+          aria-valuemax={CHAT_LIST_MAX_WIDTH}
+          aria-label="Resize conversation list"
+          onDoubleClick={resetChatListWidth}
+          onPointerDown={handleSplitResizeStart}
+          onKeyDown={handleSplitResizeKeyDown}
+          className={`group focus-visible:bg-primary relative hidden w-px shrink-0 cursor-col-resize touch-none transition-colors outline-none select-none after:absolute after:inset-y-0 after:-right-1.5 after:-left-1.5 after:z-10 after:content-[''] lg:block ${
+            isResizingSplit ? 'bg-primary' : 'bg-border hover:bg-primary/60'
+          }`}
+        >
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute top-1/2 left-1/2 z-20 h-8 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full transition-opacity ${
+              isResizingSplit
+                ? 'bg-primary opacity-100'
+                : 'bg-muted-foreground/40 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'
+            }`}
+          />
+        </div>
 
         <div
           className={`min-h-0 min-w-0 flex-1 flex-col lg:flex lg:h-full ${

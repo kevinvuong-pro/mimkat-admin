@@ -197,56 +197,57 @@ export function RoleEditor({
               </Badge>
             </div>
 
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-1.5 sm:gap-2">
               <SearchInput
                 value={permSearch}
                 onChange={setPermSearch}
-                containerClassName="flex-1"
                 className="h-8 text-xs sm:text-sm"
                 onClear={() => setPermSearch('')}
+                containerClassName="min-w-0 flex-1"
                 clearLabel={t.accessControl.clearSearch}
                 placeholder={t.accessControl.searchPermissionsPlaceholder}
               />
-              <div className="flex items-center gap-1.5">
-                <div className="bg-muted inline-flex rounded-md p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setShowSelectedOnly(false)}
-                    className={`rounded-sm px-2.5 py-1 text-xs font-medium transition-colors ${
-                      !showSelectedOnly
-                        ? 'bg-background text-foreground shadow-xs'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    {t.accessControl.showAll}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowSelectedOnly(true)}
-                    className={`rounded-sm px-2.5 py-1 text-xs font-medium tabular-nums transition-colors ${
-                      showSelectedOnly
-                        ? 'bg-background text-foreground shadow-xs'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    {t.accessControl.selectedOnly.replace('{count}', String(permissionIds.length))}
-                  </button>
-                </div>
-                {permissionsByResource.length > 1 && (
-                  <Button
-                    size="sm"
-                    type="button"
-                    variant="outline"
-                    onClick={toggleAllGroups}
-                    className="h-7 px-2 text-xs"
-                  >
-                    <ChevronsUpDown className="size-3.5" />
-                    <span className="hidden sm:inline">
-                      {allCollapsed ? t.accessControl.expandAll : t.accessControl.collapseAll}
-                    </span>
-                  </Button>
-                )}
+              <div className="bg-muted inline-flex shrink-0 rounded-md p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setShowSelectedOnly(false)}
+                  className={`rounded-sm px-2 py-1 text-xs font-medium whitespace-nowrap transition-colors sm:px-2.5 ${
+                    !showSelectedOnly
+                      ? 'bg-background text-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {t.accessControl.showAll}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowSelectedOnly(true)}
+                  className={`rounded-sm px-2 py-1 text-xs font-medium whitespace-nowrap tabular-nums transition-colors sm:px-2.5 ${
+                    showSelectedOnly
+                      ? 'bg-background text-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {t.accessControl.selectedOnly.replace('{count}', String(permissionIds.length))}
+                </button>
               </div>
+              {permissionsByResource.length > 1 && (
+                <Button
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                  onClick={toggleAllGroups}
+                  className="h-8 shrink-0 px-2 text-xs"
+                  aria-label={
+                    allCollapsed ? t.accessControl.expandAll : t.accessControl.collapseAll
+                  }
+                >
+                  <ChevronsUpDown className="size-3.5" />
+                  <span className="hidden sm:inline">
+                    {allCollapsed ? t.accessControl.expandAll : t.accessControl.collapseAll}
+                  </span>
+                </Button>
+              )}
             </div>
 
             <div className="space-y-2.5">

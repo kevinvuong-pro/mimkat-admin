@@ -241,20 +241,20 @@ export function NotificationComposeSheet({
                   onChange={(event) => setTitle(event.target.value)}
                 />
               </label>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="flex flex-col gap-1.5 text-sm font-medium">
-                  {t.notifications.fieldType}
+              <div className="grid grid-cols-2 gap-3">
+                <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
+                  <span className="truncate">{t.notifications.fieldType}</span>
                   <Input
                     required
                     value={type}
                     maxLength={60}
                     pattern="[a-z0-9._\-]{1,60}"
-                    className="font-mono text-sm"
+                    className="font-mono md:text-sm"
                     onChange={(event) => setType(event.target.value)}
                   />
                 </label>
-                <label className="flex flex-col gap-1.5 text-sm font-medium">
-                  {t.notifications.fieldUrl}
+                <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
+                  <span className="truncate">{t.notifications.fieldUrl}</span>
                   <Input
                     value={url}
                     maxLength={256}
