@@ -38,7 +38,7 @@ function SheetOverlay({
   );
 }
 
-function isTextInputElement(el: Element | null): boolean {
+function isTextInputElement(el: null | Element): boolean {
   if (!(el instanceof HTMLElement)) return false;
   if (el.isContentEditable) return true;
   return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT';
@@ -95,6 +95,9 @@ function IosKeyboardViewportReset() {
     const handleFocusOut = () => scheduleReset(120);
 
     const vv = window.visualViewport;
+    if (vv && vv.offsetTop > 0 && vv.height >= window.innerHeight - 100) {
+      resetIfKeyboardClosed();
+    }
     vv?.addEventListener('resize', handleViewportResize);
     document.addEventListener('focusout', handleFocusOut);
 

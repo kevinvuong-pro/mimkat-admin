@@ -26,12 +26,9 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
             <ChatRealtimeListener />
             <SessionLocationCapture />
             <PushTokenSync />
-            <SidebarProvider
-              defaultOpen={defaultOpen}
-              className="has-data-[viewport-fit=true]:h-dvh has-data-[viewport-fit=true]:overflow-hidden"
-            >
+            <SidebarProvider defaultOpen={defaultOpen} className="h-dvh overflow-hidden">
               <AppSidebar />
-              <SidebarInset className="bg-surface has-data-[viewport-fit=true]:min-h-0 has-data-[viewport-fit=true]:overflow-hidden">
+              <SidebarInset className="bg-surface min-h-0 overflow-y-auto has-data-[viewport-fit=true]:overflow-hidden">
                 <PrivateHeader />
                 <NetworkStatusBanner />
                 <div className="min-w-0 flex-1 p-3 has-data-[viewport-fit=true]:flex has-data-[viewport-fit=true]:min-h-0 has-data-[viewport-fit=true]:flex-col has-data-[viewport-fit=true]:overflow-hidden sm:p-4 md:p-6 [html[data-content-layout=centered]_&]:mx-auto [html[data-content-layout=centered]_&]:w-full [html[data-content-layout=centered]_&]:max-w-6xl">
