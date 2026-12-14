@@ -34,7 +34,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
               <SidebarInset className="bg-surface has-data-[viewport-fit=true]:min-h-0 has-data-[viewport-fit=true]:overflow-hidden">
                 <PrivateHeader />
                 <NetworkStatusBanner />
-                <div className="min-w-0 flex-1 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] has-data-[viewport-fit=true]:flex has-data-[viewport-fit=true]:min-h-0 has-data-[viewport-fit=true]:flex-col has-data-[viewport-fit=true]:overflow-hidden sm:p-4 sm:pb-[calc(1rem+env(safe-area-inset-bottom))] md:p-6 [html[data-content-layout=centered]_&]:mx-auto [html[data-content-layout=centered]_&]:w-full [html[data-content-layout=centered]_&]:max-w-6xl">
+                <div className="min-w-0 flex-1 p-3 has-data-[viewport-fit=true]:flex has-data-[viewport-fit=true]:min-h-0 has-data-[viewport-fit=true]:flex-col has-data-[viewport-fit=true]:overflow-hidden sm:p-4 md:p-6 [html[data-content-layout=centered]_&]:mx-auto [html[data-content-layout=centered]_&]:w-full [html[data-content-layout=centered]_&]:max-w-6xl">
                   {children}
                 </div>
               </SidebarInset>

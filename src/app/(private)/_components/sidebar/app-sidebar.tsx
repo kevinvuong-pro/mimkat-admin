@@ -89,7 +89,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   return (
     <Sidebar {...props} variant={sidebarVariant} collapsible={sidebarCollapsible}>
-      <SidebarHeader className="pt-[calc(0.5rem+env(safe-area-inset-top))]">
+      <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild size="lg" className="gap-2.5">

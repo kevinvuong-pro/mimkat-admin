@@ -65,7 +65,7 @@ export function AuthShell({
           </p>
         </aside>
 
-        <main className="pb-safe flex flex-1 items-center justify-center p-4 sm:p-8">
+        <main className="flex flex-1 items-center justify-center p-4 sm:p-8">
           <div className="w-full max-w-md space-y-6 py-10 sm:py-12">
             {(title || description) && (
               <div className="space-y-2 text-center lg:text-left">
@@ -94,7 +94,7 @@ export function AuthShell({
 
   return (
     <div className="bg-surface relative flex min-h-dvh w-full items-center justify-center p-4 sm:p-6">
-      <div className="pb-safe mx-auto w-full max-w-md space-y-6 py-10">
+      <div className="mx-auto w-full max-w-md space-y-6 py-10">
         <div className="flex flex-col items-center gap-2.5 text-center">
           <Link
             href="/"

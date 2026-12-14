@@ -235,11 +235,13 @@ html[data-font='greatVibes'] {
 
 html {
   overscroll-behavior: none;
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
 
 body {
   overscroll-behavior: none;
+  touch-action: manipulation;
 }
 
 @media (pointer: coarse) and (display-mode: standalone),

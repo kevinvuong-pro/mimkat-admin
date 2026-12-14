@@ -4,6 +4,7 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { fontVars } from '@/lib/fonts/registry';
 import { Toaster } from '@/components/ui/sonner';
+import { ZoomGuard } from '@/components/pwa/zoom-guard';
 import { I18nProvider } from '@/providers/i18n-provider';
 import { QueryProvider } from '@/providers/query-provider';
 import { PwaServiceWorker } from '@/components/pwa/pwa-service-worker';
@@ -13,6 +14,8 @@ import { PreferencesStoreProvider } from '@/stores/preferences/preferences-provi
 
 export const viewport: Viewport = {
   initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
   viewportFit: 'cover',
   width: 'device-width',
   themeColor: [
@@ -73,6 +76,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
               {children}
               <Toaster position="top-center" />
               <PwaServiceWorker />
+              <ZoomGuard />
             </I18nProvider>
           </QueryProvider>
         </PreferencesStoreProvider>

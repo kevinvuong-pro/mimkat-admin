@@ -175,7 +175,7 @@ export function PwaInstallManager() {
   };
 
   return (
-    <aside className="bg-card/95 text-card-foreground border-border fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 z-50 flex w-fit max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2.5 rounded-xl border p-2.5 shadow-lg backdrop-blur-md">
+    <aside className="bg-card/95 text-card-foreground border-border fixed bottom-4 left-1/2 z-50 flex w-fit max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2.5 rounded-xl border p-2.5 shadow-lg backdrop-blur-md">
       <div className="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-lg">
         {isBrowserAction ? (
           <ExternalLink className="size-4 shrink-0" />
