@@ -115,10 +115,10 @@
     "restoreDefaults": "Khôi phục mặc định"
   },
   "landing": {
-    "brand": "Mimkat",
+    "brand": "Mimkat Admin",
     "login": "Đăng nhập",
     "register": "Đăng ký",
-    "eyebrow": "Chào mừng đến với Mimkat",
+    "eyebrow": "Chào mừng đến với Mimkat Admin",
     "headlineStart": "Một nơi đơn giản",
     "headlineHighlight": "cho tài khoản của bạn.",
     "description": "Quản lý hồ sơ, bảo mật và các phiên đăng nhập của bạn trong một trải nghiệm nhanh, rõ ràng và thân thiện.",

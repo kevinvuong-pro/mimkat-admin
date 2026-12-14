@@ -98,7 +98,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   <Image
                     width={20}
                     height={20}
-                    alt="Mimkat"
+                    alt="Mimkat Admin"
                     src="/images/logo.png"
                     className="size-5 shrink-0 object-contain"
                   />

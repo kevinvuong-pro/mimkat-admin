@@ -447,9 +447,10 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
 
   const startCall = useCallback(
     async (conversationId: string, peerLabel: string) => {
-      if (!canCall || !socket || callConversationIdRef.current || callBusy) return;
+      if (!canCall || !socket || callConversationIdRef.current || callBusyRef.current) return;
       const attemptId = ++callAttemptRef.current;
       callConversationIdRef.current = conversationId;
+      callBusyRef.current = true;
       setCallConversationId(conversationId);
       setCallPeerLabel(peerLabel);
       setCallDialogOpen(true);
@@ -482,12 +483,13 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
         if (callAttemptRef.current === attemptId) showCallError();
       }
     },
-    [canCall, socket, callBusy, prepareCallSession, showCallError],
+    [canCall, socket, prepareCallSession, showCallError],
   );
 
   const answerCall = useCallback(async () => {
-    if (!socket || !callConversationId || !incomingOffer || callBusy) return;
+    if (!socket || !callConversationId || !incomingOffer || callBusyRef.current) return;
     const attemptId = ++callAttemptRef.current;
+    callBusyRef.current = true;
     setCallBusy(true);
     setCallError('');
     const acquiredStream: { current: null | MediaStream } = { current: null };
@@ -521,7 +523,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       acquiredStream.current?.getTracks().forEach((track) => track.stop());
       if (callAttemptRef.current === attemptId) showCallError(true);
     }
-  }, [socket, callConversationId, incomingOffer, callBusy, prepareCallSession, showCallError]);
+  }, [socket, callConversationId, incomingOffer, prepareCallSession, showCallError]);
 
   const switchCamera = useCallback(async () => {
     const currentStream = localStreamRef.current;
@@ -591,27 +593,19 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   }, [callBusy, cameraFacingMode, switchingCamera, text.callError]);
 
   const toggleMic = useCallback(() => {
-    setMicMuted((current) => {
-      const next = !current;
-      localStreamRef.current?.getAudioTracks().forEach((track) => {
-        track.enabled = !next;
-      });
-      return next;
-    });
+    setMicMuted((current) => !current);
   }, []);
 
   const toggleRemoteAudio = useCallback(() => {
-    setRemoteAudioMuted((current) => {
-      const next = !current;
-      remoteAudioMutedRef.current = next;
-      if (remoteAudioRef.current) {
-        remoteAudioRef.current.muted = next;
-        if (!next) {
-          attemptRemotePlayback();
-        }
+    const next = !remoteAudioMutedRef.current;
+    remoteAudioMutedRef.current = next;
+    setRemoteAudioMuted(next);
+    if (remoteAudioRef.current) {
+      remoteAudioRef.current.muted = next;
+      if (!next) {
+        attemptRemotePlayback();
       }
-      return next;
-    });
+    }
   }, [attemptRemotePlayback]);
 
   const isIncomingWaiting = Boolean(incomingOffer && !callBusy && !callActive && !localStream);

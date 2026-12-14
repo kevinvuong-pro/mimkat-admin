@@ -26,8 +26,6 @@ export const formatRoleName = (name: string, messages: Messages['accessControl']
   return builtInNames[name] ?? name;
 };
 
-export { getUserInitials } from '@/lib/utils';
-
 export const createPermissionSchema = (messages: Messages['accessControl']) =>
   z.object({
     description: z.string().max(200, messages.descriptionMax),

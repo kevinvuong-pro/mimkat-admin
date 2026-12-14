@@ -131,10 +131,11 @@ export function NotificationCenter() {
     let active = true;
     getExistingPushToken()
       .then(async (token) => {
-        if (!token) return;
+        if (!token || !active) return;
         await syncPushTokenForUser(currentUserId, token);
+        if (!active) return;
         setPushDisabledForUser(currentUserId, false);
-        if (active) setPushEnabled(true);
+        setPushEnabled(true);
       })
       .catch((error: Error) => {
         if (active) toast.error(error.message);

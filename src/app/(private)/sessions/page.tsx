@@ -28,7 +28,6 @@ import { formatDate } from '@/lib/formatting/formatters';
 import { clearTokens } from '@/lib/auth/auth-token-storage';
 import { DataTable } from '@/components/data-table/data-table';
 import { getSessions, logoutAllDevices } from '@/services/sessions';
-import { clearSyncedPushToken } from '@/lib/notifications/push-sync';
 import { EmptyState, ErrorState } from '@/components/ui/state-display';
 import { useDataTableInstance } from '@/hooks/use-data-table-instance';
 import { DataTablePagination } from '@/components/data-table/data-table-pagination';
@@ -56,7 +55,6 @@ export default function SessionsPage() {
     mutationFn: logoutAllDevices,
     onSuccess: () => {
       setLogoutAllOpen(false);
-      clearSyncedPushToken();
       clearTokens();
       queryClient.clear();
       toast.success(t.sessions.logoutAllSuccess);

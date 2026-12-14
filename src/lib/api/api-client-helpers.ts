@@ -38,11 +38,11 @@ class RefreshQueue {
   }
 }
 
-const REFRESH_LOCK_NAME = 'mimkat-auth-refresh';
-const STORAGE_LOCK_KEY = 'mimkat-auth-refresh-lock';
+const STORAGE_LOCK_POLL_MS = 50;
 const STORAGE_LOCK_TTL_MS = 20_000;
 const STORAGE_LOCK_WAIT_TIMEOUT_MS = 20_000;
-const STORAGE_LOCK_POLL_MS = 50;
+const REFRESH_LOCK_NAME = 'mimkat-auth-refresh';
+const STORAGE_LOCK_KEY = 'mimkat-auth-refresh-lock';
 
 type StorageLockRecord = {
   owner: string;
@@ -164,14 +164,13 @@ const isTerminalRefreshError = (error: unknown): boolean => {
 };
 
 const PUBLIC_AUTH_PATHS = ['/auth/login', '/auth/refresh', '/auth/register', '/verification/'];
+const SKIP_REFRESH_PATHS = [...PUBLIC_AUTH_PATHS, '/auth/logout'];
 
 const isPublicAuthEndpoint = (url?: string): boolean =>
   PUBLIC_AUTH_PATHS.some((path) => url?.includes(path));
 
 const isRefreshEndpoint = (url?: string): boolean =>
-  ['/auth/login', '/auth/refresh', '/auth/logout', '/auth/register', '/verification/'].some(
-    (path) => url?.includes(path),
-  );
+  SKIP_REFRESH_PATHS.some((path) => url?.includes(path));
 
 const getCurrentPath = (): string =>
   typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '/';

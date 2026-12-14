@@ -115,10 +115,10 @@
     "restoreDefaults": "Restore Defaults"
   },
   "landing": {
-    "brand": "Mimkat",
+    "brand": "Mimkat Admin",
     "login": "Login",
     "register": "Register",
-    "eyebrow": "Welcome to Mimkat",
+    "eyebrow": "Welcome to Mimkat Admin",
     "headlineStart": "A simple place",
     "headlineHighlight": "for your account.",
     "description": "Manage your profile, security, and login sessions in a fast, clear, and friendly experience.",

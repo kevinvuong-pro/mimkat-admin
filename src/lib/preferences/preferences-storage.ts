@@ -4,7 +4,7 @@ import { setClientCookie } from '../storage/cookie.client';
 import { setLocalStorageValue } from '../storage/local-storage.client';
 import { PreferenceKey, PREFERENCE_PERSISTENCE } from './preferences-config';
 
-export async function persistPreference(key: PreferenceKey, value: string) {
+export function persistPreference(key: PreferenceKey, value: string) {
   const mode = PREFERENCE_PERSISTENCE[key];
 
   switch (mode) {

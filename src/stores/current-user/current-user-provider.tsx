@@ -2,19 +2,17 @@
 
 import { Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { StoreApi, useStore } from 'zustand';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, useEffect, useContext, createContext } from 'react';
+import { useMemo, useEffect, useContext, createContext } from 'react';
 
 import { getMe } from '@/services/users';
 import { CurrentUserState } from '@/types';
 import { useI18n } from '@/providers/i18n-provider';
 import { ErrorState } from '@/components/ui/state-display';
-import { createCurrentUserStore } from './current-user-store';
 import { getCurrentPath, buildLoginRedirectPath } from '@/lib/api/api-client-helpers';
 import { clearTokens, getAccessToken, getRefreshToken } from '@/lib/auth/auth-token-storage';
 
-const CurrentUserStoreContext = createContext<null | StoreApi<CurrentUserState>>(null);
+const CurrentUserStoreContext = createContext<null | CurrentUserState>(null);
 
 export const isAuthError = (error: unknown): boolean => {
   if (!error || typeof error !== 'object') return false;
@@ -40,10 +38,6 @@ export const CurrentUserStoreProvider = ({ children }: { children: React.ReactNo
 
   const { t } = useI18n();
 
-  const [store] = useState(() => createCurrentUserStore({ currentUser: undefined }));
-
-  const syncedUser = useStore(store, (state) => state.currentUser);
-
   const hasStoredCredentials =
     typeof window === 'undefined' ? true : Boolean(getAccessToken() || getRefreshToken());
 
@@ -59,9 +53,7 @@ export const CurrentUserStoreProvider = ({ children }: { children: React.ReactNo
     queryFn: getMe,
   });
 
-  useEffect(() => {
-    store.setState({ currentUser });
-  }, [currentUser, store]);
+  const storeValue = useMemo(() => ({ currentUser }), [currentUser]);
 
   const shouldLogout =
     !hasStoredCredentials ||
@@ -96,16 +88,18 @@ export const CurrentUserStoreProvider = ({ children }: { children: React.ReactNo
     );
   }
 
-  if (!currentUser || !syncedUser) return null;
+  if (!currentUser) return null;
 
   return (
-    <CurrentUserStoreContext.Provider value={store}>{children}</CurrentUserStoreContext.Provider>
+    <CurrentUserStoreContext.Provider value={storeValue}>
+      {children}
+    </CurrentUserStoreContext.Provider>
   );
 };
 
 export const useCurrentUserStore = <T,>(selector: (state: CurrentUserState) => T): T => {
-  const store = useContext(CurrentUserStoreContext);
+  const value = useContext(CurrentUserStoreContext);
 
-  if (!store) throw new Error('Missing CurrentUserStoreProvider');
-  return useStore(store, selector);
+  if (!value) throw new Error('Missing CurrentUserStoreProvider');
+  return selector(value);
 };

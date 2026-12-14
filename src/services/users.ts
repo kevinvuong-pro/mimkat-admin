@@ -13,7 +13,6 @@ import {
 import { apiClient } from '@/lib/api/api-client';
 import { executeRequest } from '@/lib/api/error-handler';
 import { clearTokens } from '@/lib/auth/auth-token-storage';
-import { clearSyncedPushToken } from '@/lib/notifications/push-sync';
 
 const getMe = (): Promise<CurrentUser> =>
   executeRequest<GetMeResponse['data']>(() => apiClient.get('/users/me'));
@@ -35,7 +34,6 @@ const changePassword = async (data: ChangePasswordRequest) => {
   const result = await executeRequest<ChangePasswordResponse['data']>(() =>
     apiClient.put('/users/password', data),
   );
-  clearSyncedPushToken();
   clearTokens();
   return result;
 };

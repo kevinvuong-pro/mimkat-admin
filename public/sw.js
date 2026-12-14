@@ -1,5 +1,5 @@
-const CACHE_NAME = 'mimkat-admin-runtime-v2';
 const OFFLINE_URL = '/offline.html';
+const CACHE_NAME = 'mimkat-admin-runtime-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

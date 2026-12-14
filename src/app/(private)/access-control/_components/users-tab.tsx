@@ -31,6 +31,7 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { getUserInitials } from '@/lib/utils';
 import { getNextPageParam } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { PaginationBar } from './pagination-bar';
@@ -38,8 +39,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
 import { listRoles, listUsers } from '@/services/rbac';
 import type { RbacRole, RbacUser } from '@/types/rbac';
+import { errorMessage, formatRoleName } from './shared';
 import { ErrorState } from '@/components/ui/state-display';
-import { errorMessage, formatRoleName, getUserInitials } from './shared';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 

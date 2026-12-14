@@ -1,38 +1,14 @@
 'use client';
 
-import { z } from 'zod';
 import { toast } from 'sonner';
 import { useRef, useState } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Edit, Camera, Loader2, KeyRound, UserRound, ShieldCheck } from 'lucide-react';
 
-import {
-  Form,
-  FormItem,
-  FormField,
-  FormLabel,
-  FormControl,
-  FormMessage,
-} from '@/components/ui/form';
-import {
-  Sheet,
-  SheetTitle,
-  SheetFooter,
-  SheetHeader,
-  SheetContent,
-  SheetTrigger,
-  SheetDescription,
-} from '@/components/ui/sheet';
-import {
-  PASSWORD_MAX_LENGTH,
-  PASSWORD_MIN_LENGTH,
-  PASSWORD_COMPLEXITY_REGEX,
-} from '@/lib/validation/password';
 import type { Locale } from '@/types/i18n';
 import { Badge } from '@/components/ui/badge';
+import { User, ErrorResponse } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
@@ -41,12 +17,11 @@ import { PageHeader } from '@/components/ui/page-header';
 import { ErrorState } from '@/components/ui/state-display';
 import { getIntlLocale } from '@/lib/formatting/formatters';
 import { getUserInitials, DEFAULT_AVATAR_URL } from '@/lib/utils';
-import { User, ErrorResponse, ChangePasswordRequest } from '@/types';
+import { uploadAvatar, getProfileByIdentifier } from '@/services/users';
+import { ChangePasswordSheet } from './_components/change-password-sheet';
 import { EditProfileDialog } from '@/components/profile/edit-profile-dialog';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
-import { PasswordInput, PasswordRequirements } from '@/components/ui/password-input';
-import { uploadAvatar, changePassword, getProfileByIdentifier } from '@/services/users';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
 function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
@@ -66,36 +41,6 @@ function formatMemberSince(date: string | undefined, locale: Locale) {
   return new Intl.DateTimeFormat(getIntlLocale(locale), { dateStyle: 'medium' }).format(parsed);
 }
 
-function createPasswordSchema(
-  hasPassword: boolean,
-  messages: {
-    pattern: string;
-    mismatch: string;
-    minLength: string;
-    confirmRequired: string;
-    currentRequired: string;
-  },
-) {
-  return z
-    .object({
-      currentPassword: z.string().max(PASSWORD_MAX_LENGTH),
-      confirmPassword: z.string().min(1, messages.confirmRequired).max(PASSWORD_MAX_LENGTH),
-      newPassword: z
-        .string()
-        .min(PASSWORD_MIN_LENGTH, messages.minLength)
-        .max(PASSWORD_MAX_LENGTH)
-        .regex(PASSWORD_COMPLEXITY_REGEX, messages.pattern),
-    })
-    .refine((values) => values.newPassword === values.confirmPassword, {
-      path: ['confirmPassword'],
-      message: messages.mismatch,
-    })
-    .refine((values) => !hasPassword || values.currentPassword.length > 0, {
-      path: ['currentPassword'],
-      message: messages.currentRequired,
-    });
-}
-
 export default function ProfilePage() {
   const router = useRouter();
 
@@ -108,7 +53,6 @@ export default function ProfilePage() {
   const { identifier } = useParams<{ identifier: string }>();
 
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
-  const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
   const [redirectingFromIdentifier, setRedirectingFromIdentifier] = useState<null | string>(null);
 
   const currentUser = useCurrentUserStore((state) => state.currentUser);
@@ -120,33 +64,6 @@ export default function ProfilePage() {
       await queryClient.invalidateQueries({ queryKey: ['getMe'] });
       toast.success(t.profile.avatarUpdated);
     },
-  });
-  const { mutate: savePassword, isPending: isChangingPassword } = useMutation({
-    onError: (passwordError) => toast.error(passwordError.message),
-    mutationFn: changePassword,
-    onSuccess: () => {
-      setIsPasswordDialogOpen(false);
-      toast.success(t.profile.passwordChanged);
-      queryClient.clear();
-      router.replace('/login');
-    },
-  });
-
-  const passwordForm = useForm<z.infer<ReturnType<typeof createPasswordSchema>>>({
-    defaultValues: {
-      newPassword: '',
-      confirmPassword: '',
-      currentPassword: '',
-    },
-    resolver: zodResolver(
-      createPasswordSchema(currentUser?.hasPassword ?? false, {
-        pattern: t.profile.passwordPattern,
-        minLength: t.profile.passwordMinLength,
-        mismatch: t.profile.passwordsDoNotMatch,
-        confirmRequired: t.profile.confirmPasswordRequired,
-        currentRequired: t.profile.currentPasswordRequired,
-      }),
-    ),
   });
 
   const accessLabel =
@@ -173,8 +90,6 @@ export default function ProfilePage() {
     queryFn: () => getProfileByIdentifier({ identifier }),
   });
 
-  const watchedNewPassword = useWatch({ name: 'newPassword', control: passwordForm.control }) ?? '';
-
   const displayUser = (showOwnProfile ? currentUser : publicProfile) as null | User | undefined;
 
   const onAvatarChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -194,14 +109,6 @@ export default function ProfilePage() {
     }
 
     saveAvatar(file);
-  };
-
-  const onPasswordSubmit = (values: z.infer<ReturnType<typeof createPasswordSchema>>) => {
-    const request: ChangePasswordRequest = {
-      newPassword: values.newPassword,
-      ...(currentUser?.hasPassword && { currentPassword: values.currentPassword }),
-    };
-    savePassword(request);
   };
 
   if (!showOwnProfile && isLoading) {
@@ -417,128 +324,7 @@ export default function ProfilePage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="flex justify-center">
-                <Sheet
-                  open={isPasswordDialogOpen}
-                  onOpenChange={(open) => {
-                    if (!open && isChangingPassword) return;
-                    if (open) {
-                      passwordForm.reset({
-                        newPassword: '',
-                        confirmPassword: '',
-                        currentPassword: '',
-                      });
-                    }
-                    setIsPasswordDialogOpen(open);
-                  }}
-                >
-                  <SheetTrigger asChild>
-                    <Button type="button" variant="outline" className="w-full sm:w-auto">
-                      <KeyRound />
-                      {currentUser.hasPassword ? t.profile.changePassword : t.profile.setPassword}
-                    </Button>
-                  </SheetTrigger>
-                  <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
-                    <SheetHeader className="shrink-0 border-b px-4 py-4 pr-12 sm:px-6">
-                      <SheetTitle className="text-base">
-                        {currentUser.hasPassword ? t.profile.changePassword : t.profile.setPassword}
-                      </SheetTitle>
-                      <SheetDescription className="text-xs sm:text-sm">
-                        {currentUser.hasPassword
-                          ? t.profile.changePasswordDescription
-                          : t.profile.setPasswordDescription}
-                      </SheetDescription>
-                    </SheetHeader>
-                    <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
-                      <Form {...passwordForm}>
-                        <form
-                          id="password-form"
-                          className="space-y-4"
-                          onSubmit={passwordForm.handleSubmit(onPasswordSubmit)}
-                        >
-                          {currentUser.hasPassword && (
-                            <FormField
-                              name="currentPassword"
-                              control={passwordForm.control}
-                              render={({ field }) => (
-                                <FormItem>
-                                  <FormLabel>{t.profile.currentPassword}</FormLabel>
-                                  <FormControl>
-                                    <PasswordInput
-                                      autoComplete="current-password"
-                                      maxLength={PASSWORD_MAX_LENGTH}
-                                      toggleLabel={t.home.togglePasswordVisibility}
-                                      {...field}
-                                    />
-                                  </FormControl>
-                                  <FormMessage />
-                                </FormItem>
-                              )}
-                            />
-                          )}
-                          <FormField
-                            name="newPassword"
-                            control={passwordForm.control}
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>{t.profile.newPassword}</FormLabel>
-                                <FormControl>
-                                  <PasswordInput
-                                    autoComplete="new-password"
-                                    maxLength={PASSWORD_MAX_LENGTH}
-                                    toggleLabel={t.home.togglePasswordVisibility}
-                                    {...field}
-                                  />
-                                </FormControl>
-                                <PasswordRequirements
-                                  password={watchedNewPassword}
-                                  labels={{
-                                    lower: t.shell.passwordReqLower,
-                                    upper: t.shell.passwordReqUpper,
-                                    length: t.shell.passwordReqLength,
-                                    number: t.shell.passwordReqNumber,
-                                  }}
-                                />
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                          <FormField
-                            name="confirmPassword"
-                            control={passwordForm.control}
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>{t.profile.confirmNewPassword}</FormLabel>
-                                <FormControl>
-                                  <PasswordInput
-                                    autoComplete="new-password"
-                                    maxLength={PASSWORD_MAX_LENGTH}
-                                    toggleLabel={t.home.togglePasswordVisibility}
-                                    {...field}
-                                  />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                        </form>
-                      </Form>
-                    </div>
-                    <SheetFooter className="shrink-0 flex-row items-center justify-end gap-2 border-t px-4 py-3 sm:px-6">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={isChangingPassword}
-                        onClick={() => setIsPasswordDialogOpen(false)}
-                      >
-                        {t.profile.cancel}
-                      </Button>
-                      <Button type="submit" form="password-form" disabled={isChangingPassword}>
-                        {isChangingPassword && <Loader2 className="animate-spin" />}
-                        {currentUser.hasPassword ? t.profile.changePassword : t.profile.setPassword}
-                      </Button>
-                    </SheetFooter>
-                  </SheetContent>
-                </Sheet>
+                <ChangePasswordSheet hasPassword={currentUser.hasPassword} />
               </CardContent>
             </Card>
           </div>

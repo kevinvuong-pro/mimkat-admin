@@ -8,9 +8,6 @@ import {
   useCallback,
   type FormEvent,
   type CSSProperties,
-  useSyncExternalStore,
-  type PointerEvent as ReactPointerEvent,
-  type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import {
   X,
@@ -52,6 +49,11 @@ import {
 } from '@/components/chat/chat-utils';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import {
+  useChatSplitPane,
+  CHAT_LIST_MAX_WIDTH,
+  CHAT_LIST_MIN_WIDTH,
+} from '@/components/chat/use-chat-split-pane';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
@@ -70,43 +72,6 @@ import { Tabs, TabsList, TabsContent, TabsTrigger } from '@/components/ui/tabs';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 const PAGE_SIZE = CHAT_PAGE_SIZE;
-const CHAT_LIST_MIN_WIDTH = 220;
-const CHAT_LIST_MAX_WIDTH = 520;
-const CHAT_LIST_DEFAULT_WIDTH = 320;
-const CHAT_MESSAGES_MIN_WIDTH = 360;
-const CHAT_LIST_WIDTH_STORAGE_KEY = 'mimkat:chat-list-width';
-
-const chatListWidthListeners = new Set<() => void>();
-
-function subscribeChatListWidth(callback: () => void) {
-  chatListWidthListeners.add(callback);
-  window.addEventListener('storage', callback);
-  return () => {
-    chatListWidthListeners.delete(callback);
-    window.removeEventListener('storage', callback);
-  };
-}
-
-function getChatListWidthSnapshot() {
-  try {
-    const saved = window.localStorage.getItem(CHAT_LIST_WIDTH_STORAGE_KEY);
-    if (!saved) return CHAT_LIST_DEFAULT_WIDTH;
-    const parsed = Number(saved);
-    if (!Number.isFinite(parsed)) return CHAT_LIST_DEFAULT_WIDTH;
-    return Math.round(Math.min(CHAT_LIST_MAX_WIDTH, Math.max(CHAT_LIST_MIN_WIDTH, parsed)));
-  } catch {
-    return CHAT_LIST_DEFAULT_WIDTH;
-  }
-}
-
-function setStoredChatListWidth(width: number) {
-  try {
-    window.localStorage.setItem(CHAT_LIST_WIDTH_STORAGE_KEY, String(Math.round(width)));
-  } catch {
-    // Ignore storage access failures.
-  }
-  chatListWidthListeners.forEach((listener) => listener());
-}
 
 interface ChatWorkspaceProps {
   canCall: boolean;
@@ -145,7 +110,6 @@ export function ChatWorkspace({
   const contactsRef = useRef<HTMLDivElement>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
   const groupSearchRef = useRef<HTMLDivElement>(null);
-  const dragCleanupRef = useRef<null | (() => void)>(null);
   const markingReadIdsRef = useRef<Set<string>>(new Set());
   const shownDeepLinkErrorRef = useRef<null | string>(null);
   const scrolledConversationIdRef = useRef<null | string>(null);
@@ -171,92 +135,15 @@ export function ChatWorkspace({
   const [deleteGroupDialogOpen, setDeleteGroupDialogOpen] = useState(false);
   const [prevInitialId, setPrevInitialId] = useState(initialConversationId);
   const [membersDialogTab, setMembersDialogTab] = useState<'add' | 'members'>('members');
-  const [draggingChatListWidth, setDraggingChatListWidth] = useState<null | number>(null);
   const [searchResultsTab, setSearchResultsTab] = useState<'groups' | 'people'>('people');
 
-  const persistedChatListWidth = useSyncExternalStore(
-    subscribeChatListWidth,
-    getChatListWidthSnapshot,
-    () => CHAT_LIST_DEFAULT_WIDTH,
-  );
-
-  const clampChatListWidth = useCallback((rawWidth: number) => {
-    const containerWidth = workspaceRef.current?.getBoundingClientRect().width ?? 0;
-    const maxWidth =
-      containerWidth > 0
-        ? Math.min(
-            CHAT_LIST_MAX_WIDTH,
-            Math.max(CHAT_LIST_MIN_WIDTH, containerWidth - CHAT_MESSAGES_MIN_WIDTH),
-          )
-        : CHAT_LIST_MAX_WIDTH;
-    return Math.round(Math.min(maxWidth, Math.max(CHAT_LIST_MIN_WIDTH, rawWidth)));
-  }, []);
-  const resetChatListWidth = useCallback(() => {
-    setStoredChatListWidth(clampChatListWidth(CHAT_LIST_DEFAULT_WIDTH));
-  }, [clampChatListWidth]);
-
-  useEffect(() => () => dragCleanupRef.current?.(), []);
-
-  const chatListWidth = draggingChatListWidth ?? persistedChatListWidth;
-  const isResizingSplit = draggingChatListWidth !== null;
-  const handleSplitResizeStart = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>) => {
-      if (event.button !== 0) return;
-      event.preventDefault();
-
-      const container = workspaceRef.current;
-      if (!container) return;
-
-      let latestWidth = chatListWidth;
-      const prevCursor = document.body.style.cursor;
-      const prevUserSelect = document.body.style.userSelect;
-
-      setDraggingChatListWidth(latestWidth);
-      document.body.style.cursor = 'col-resize';
-      document.body.style.userSelect = 'none';
-
-      const handlePointerMove = (moveEvent: PointerEvent) => {
-        const rect = container.getBoundingClientRect();
-        latestWidth = clampChatListWidth(moveEvent.clientX - rect.left);
-        setDraggingChatListWidth(latestWidth);
-      };
-
-      const cleanupListeners = () => {
-        document.body.style.cursor = prevCursor;
-        document.body.style.userSelect = prevUserSelect;
-        window.removeEventListener('pointermove', handlePointerMove);
-        window.removeEventListener('pointerup', handlePointerEnd);
-        window.removeEventListener('pointercancel', handlePointerEnd);
-        dragCleanupRef.current = null;
-      };
-
-      const handlePointerEnd = () => {
-        setStoredChatListWidth(latestWidth);
-        setDraggingChatListWidth(null);
-        cleanupListeners();
-      };
-
-      dragCleanupRef.current?.();
-      dragCleanupRef.current = cleanupListeners;
-      window.addEventListener('pointermove', handlePointerMove);
-      window.addEventListener('pointerup', handlePointerEnd);
-      window.addEventListener('pointercancel', handlePointerEnd);
-    },
-    [chatListWidth, clampChatListWidth],
-  );
-
-  const handleSplitResizeKeyDown = useCallback(
-    (event: ReactKeyboardEvent<HTMLDivElement>) => {
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home') return;
-      event.preventDefault();
-      const nextWidth =
-        event.key === 'Home'
-          ? clampChatListWidth(CHAT_LIST_DEFAULT_WIDTH)
-          : clampChatListWidth(chatListWidth + (event.key === 'ArrowRight' ? 16 : -16));
-      setStoredChatListWidth(nextWidth);
-    },
-    [chatListWidth, clampChatListWidth],
-  );
+  const {
+    chatListWidth,
+    isResizingSplit,
+    resetChatListWidth,
+    handleSplitResizeStart,
+    handleSplitResizeKeyDown,
+  } = useChatSplitPane(workspaceRef);
 
   if (prevInitialId !== initialConversationId) {
     setPrevInitialId(initialConversationId);

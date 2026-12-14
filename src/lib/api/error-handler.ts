@@ -7,8 +7,8 @@ export class ApiError extends Error implements ErrorResponse {
   error: string;
   timestamp: string;
   statusCode: number;
-  readonly success = false as const;
   errors?: ValidationError[];
+  readonly success = false as const;
 
   constructor(payload: ErrorResponse) {
     super(payload.message);

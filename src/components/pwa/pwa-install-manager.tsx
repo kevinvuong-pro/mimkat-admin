@@ -19,8 +19,8 @@ import { useI18n } from '@/providers/i18n-provider';
 
 type ManagerState = 'ios' | 'hidden' | 'browser' | 'install' | 'installed';
 
-const PWA_DISMISS_STORAGE_KEY = 'pwa-install-dismissed-at';
 const PWA_DISMISS_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
+const PWA_DISMISS_STORAGE_KEY = 'pwa-install-dismissed-at';
 
 function isDismissedRecently(): boolean {
   try {
@@ -100,9 +100,6 @@ export function PwaInstallManager() {
   }, []);
 
   const isBrowserAction = state === 'browser';
-
-  if (!isMobileBrowser(typeof navigator !== 'undefined' ? navigator.userAgent : '')) return null;
-  if (isStandalone()) return null;
 
   if (state === 'hidden') return null;
 
