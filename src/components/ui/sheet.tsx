@@ -38,6 +38,51 @@ function SheetOverlay({
   );
 }
 
+function useRestoreViewportOnKeyboardClose() {
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const lockedScrollY = window.scrollY;
+    let timer: null | ReturnType<typeof setTimeout> = null;
+
+    const resetViewportOffset = () => {
+      const vv = window.visualViewport;
+      const isKeyboardClosed = !vv || vv.height >= window.innerHeight - 20;
+      if (!isKeyboardClosed) return;
+
+      const hasViewportOffset = Boolean(vv && vv.offsetTop > 0);
+      if (window.scrollY !== lockedScrollY || hasViewportOffset) {
+        if (window.scrollY === lockedScrollY && hasViewportOffset) {
+          window.scrollTo(0, lockedScrollY + 1);
+        }
+        window.scrollTo(0, lockedScrollY);
+      }
+    };
+
+    const scheduleReset = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        resetViewportOffset();
+      }, 60);
+    };
+
+    const handleFocusOut = () => {
+      scheduleReset();
+    };
+
+    const vv = window.visualViewport;
+    document.addEventListener('focusout', handleFocusOut);
+    vv?.addEventListener('resize', scheduleReset);
+
+    return () => {
+      if (timer) clearTimeout(timer);
+      document.removeEventListener('focusout', handleFocusOut);
+      vv?.removeEventListener('resize', scheduleReset);
+    };
+  }, []);
+}
+
 function SheetContent({
   children,
   className,
@@ -52,6 +97,8 @@ function SheetContent({
 }: {
   side?: 'top' | 'left' | 'right' | 'bottom';
 } & React.ComponentProps<typeof SheetPrimitive.Content>) {
+  useRestoreViewportOnKeyboardClose();
+
   return (
     <SheetPortal>
       <SheetOverlay />
