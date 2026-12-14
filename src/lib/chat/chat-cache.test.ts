@@ -27,7 +27,7 @@ describe('prependChatMessageToCache', () => {
           meta: {
             page: 1,
             total: 1,
-            limit: 20,
+            perPage: 20,
             totalPages: 1,
             hasNextPage: false,
             hasPreviousPage: false,

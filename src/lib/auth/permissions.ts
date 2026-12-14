@@ -3,3 +3,9 @@ export const hasPermission = (permissions: string[], resource: string, action: s
   permissions.includes(`${resource}/*`) ||
   permissions.includes(`*/${action}`) ||
   permissions.includes(`${resource}/${action}`);
+
+export const canViewAccessControl = (permissions: string[]): boolean =>
+  hasPermission(permissions, 'roles', 'read') ||
+  hasPermission(permissions, 'permissions', 'read') ||
+  (hasPermission(permissions, 'users', 'read') &&
+    hasPermission(permissions, 'users', 'assign_roles'));

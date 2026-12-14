@@ -10,6 +10,7 @@ interface SearchInputProps extends Omit<React.ComponentProps<typeof Input>, 'val
   value: string;
   clearLabel: string;
   onClear: () => void;
+  showClear?: boolean;
   containerClassName?: string;
   onChange: (value: string) => void;
 }
@@ -19,6 +20,7 @@ export function SearchInput({
   onClear,
   onChange,
   className,
+  showClear,
   clearLabel,
   containerClassName,
   ...props
@@ -32,7 +34,7 @@ export function SearchInput({
         className={cn('h-9 pr-8 pl-8 text-sm', className)}
         onChange={(event) => onChange(event.target.value)}
       />
-      {value && (
+      {(showClear ?? Boolean(value)) && (
         <button
           type="button"
           onClick={onClear}

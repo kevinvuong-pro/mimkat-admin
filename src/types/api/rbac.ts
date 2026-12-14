@@ -65,7 +65,13 @@ interface ListPermissionsResponse extends SuccessResponse<PaginatedData<RbacPerm
 
 interface ListPermissionResourcesResponse extends SuccessResponse<PermissionResourceOption[]> {}
 
-interface AssignUserRolesResponse extends SuccessResponse<null> {}
+interface AssignedUserRole {
+  roleId: string;
+  userId: string;
+  role: Pick<RbacRole, 'id' | 'name' | 'isSystem'>;
+}
+
+interface AssignUserRolesResponse extends SuccessResponse<null | AssignedUserRole[]> {}
 
 interface DeletePermissionResponse extends SuccessResponse<null> {}
 

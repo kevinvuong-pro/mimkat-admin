@@ -41,13 +41,8 @@ function DialogOverlay({
 function DialogContent({
   children,
   className,
+  onOpenAutoFocus,
   showCloseButton = true,
-  onOpenAutoFocus = (event) => {
-    event.preventDefault();
-    if (document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur();
-    }
-  },
   ...props
 }: {
   showCloseButton?: boolean;

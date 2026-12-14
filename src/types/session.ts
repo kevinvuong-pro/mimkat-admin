@@ -10,6 +10,7 @@ interface Session {
   latitude: null | number;
   location: null | string;
   longitude: null | number;
+  absoluteExpiresAt?: string;
 }
 
 export type { Session };

@@ -27,7 +27,7 @@ const saveRole = (data: SaveRoleRequest) => {
     permissionIds: data.permissionIds,
     description: data.id ? (data.description ?? '') : data.description || undefined,
   };
-  const url = data.id ? `/admin/rbac/roles/${data.id}` : '/admin/rbac/roles';
+  const url = data.id ? `/admin/rbac/roles/${encodeURIComponent(data.id)}` : '/admin/rbac/roles';
   return executeRequest<SaveRoleResponse['data']>(() =>
     apiClient.request({ url, method, data: body }),
   );
@@ -48,12 +48,14 @@ const listUsers = (data: ListUsersRequest) =>
   );
 
 const deleteRole = ({ roleId }: DeleteRoleRequest) =>
-  executeRequest<DeleteRoleResponse['data']>(() => apiClient.delete(`/admin/rbac/roles/${roleId}`));
+  executeRequest<DeleteRoleResponse['data']>(() =>
+    apiClient.delete(`/admin/rbac/roles/${encodeURIComponent(roleId)}`),
+  );
 
 const savePermission = (data: SavePermissionRequest) => {
   const { id, ...body } = data;
   const method = id ? 'PATCH' : 'POST';
-  const url = id ? `/admin/rbac/permissions/${id}` : '/admin/rbac/permissions';
+  const url = id ? `/admin/rbac/permissions/${encodeURIComponent(id)}` : '/admin/rbac/permissions';
   return executeRequest<SavePermissionResponse['data']>(() =>
     apiClient.request({ url, method, data: body }),
   );
@@ -77,12 +79,12 @@ const listPermissionResources = () =>
 
 const assignUserRoles = ({ userId, roleIds }: AssignUserRolesRequest) =>
   executeRequest<AssignUserRolesResponse['data']>(() =>
-    apiClient.put(`/admin/rbac/users/${userId}/roles`, { roleIds }),
+    apiClient.put(`/admin/rbac/users/${encodeURIComponent(userId)}/roles`, { roleIds }),
   );
 
 const deletePermission = ({ permissionId }: DeletePermissionRequest) =>
   executeRequest<DeletePermissionResponse['data']>(() =>
-    apiClient.delete(`/admin/rbac/permissions/${permissionId}`),
+    apiClient.delete(`/admin/rbac/permissions/${encodeURIComponent(permissionId)}`),
   );
 
 export {

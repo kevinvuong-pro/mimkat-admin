@@ -32,11 +32,33 @@ export function resolveSameOriginPath(
   origin: string | undefined = typeof window !== 'undefined' ? window.location.origin : undefined,
 ): null | string {
   if (!rawUrl || !origin) return null;
+  if (/[\x00-\x1f\x7f]/.test(rawUrl)) return null;
   try {
     const parsed = new URL(rawUrl, origin);
     if (parsed.origin !== origin) return null;
-    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    const path = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    return /^\/(?![\\/])/.test(path) ? path : null;
   } catch {
     return null;
   }
+}
+
+const POST_AUTH_EXCLUDED_PATHS = ['/login', '/register', '/auth/callback'];
+
+export function resolvePostAuthDestination(
+  rawUrl?: null | string,
+  fallback = '/home',
+  origin: string | undefined = typeof window !== 'undefined' ? window.location.origin : undefined,
+): string {
+  const safePath = resolveSameOriginPath(rawUrl, origin);
+  if (!safePath) return fallback;
+  const pathname = safePath.split(/[?#]/)[0];
+  if (
+    POST_AUTH_EXCLUDED_PATHS.some(
+      (excluded) => pathname === excluded || pathname.startsWith(`${excluded}/`),
+    )
+  ) {
+    return fallback;
+  }
+  return safePath;
 }

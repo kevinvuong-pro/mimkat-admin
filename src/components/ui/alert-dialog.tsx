@@ -38,12 +38,7 @@ function AlertDialogOverlay({
 
 function AlertDialogContent({
   className,
-  onOpenAutoFocus = (event) => {
-    event.preventDefault();
-    if (document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur();
-    }
-  },
+  onOpenAutoFocus,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content>) {
   return (

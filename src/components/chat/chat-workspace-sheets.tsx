@@ -44,7 +44,6 @@ interface ChatWorkspaceSheetsProps {
   visibleMemberCount: number;
   selectedMembers: ChatUser[];
   deleteGroupDialogOpen: boolean;
-  hasSubmittedContactSearch: boolean;
   onClearSelectedMembers: () => void;
   membersDialogTab: 'add' | 'members';
   onManageMember: (member: ChatUser) => void;
@@ -88,7 +87,6 @@ export function ChatWorkspaceSheets({
   deleteGroupDialogOpen,
   onClearSelectedMembers,
   onMembersDialogTabChange,
-  hasSubmittedContactSearch,
   onDeleteGroupDialogOpenChange,
   renderConversationSearchResults,
 }: ChatWorkspaceSheetsProps) {
@@ -129,7 +127,7 @@ export function ChatWorkspaceSheets({
                 )}
               </div>
 
-              {canManageGroups && !isSelf && (
+              {canManageGroups && !isSelf && activeConversation?.createdById !== member.userId && (
                 <Button
                   type="button"
                   size="icon-sm"
@@ -232,7 +230,7 @@ export function ChatWorkspaceSheets({
           </div>
 
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-3 sm:px-6">
-            {hasSubmittedContactSearch && renderContactPicker('group')}
+            {renderContactPicker('group')}
           </div>
 
           <SheetFooter className="shrink-0 flex-row items-center justify-end gap-2 border-t px-4 py-3 sm:px-6">
@@ -271,7 +269,7 @@ export function ChatWorkspaceSheets({
             {renderSearchInput(text.searchConversations)}
           </div>
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-3 sm:px-6">
-            {hasSubmittedContactSearch && renderConversationSearchResults()}
+            {renderConversationSearchResults()}
           </div>
         </SheetContent>
       </Sheet>
@@ -322,7 +320,7 @@ export function ChatWorkspaceSheets({
                 >
                   <div className="shrink-0">{renderSearchInput(text.searchPeople)}</div>
                   <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                    {hasSubmittedContactSearch && renderContactPicker('add')}
+                    {renderContactPicker('add')}
                   </div>
                 </TabsContent>
               </Tabs>

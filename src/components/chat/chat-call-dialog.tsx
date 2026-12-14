@@ -137,7 +137,7 @@ export function ChatCallDialog({
                 {text.connectingCall}
               </p>
             )}
-            {showCallVideos && (
+            {showCallVideos ? (
               <DialogFooter className="flex-row flex-wrap justify-center gap-2 sm:justify-end">
                 {showAudioControls && (
                   <>
@@ -175,6 +175,12 @@ export function ChatCallDialog({
                 <Button type="button" onClick={onEndCall} variant="destructive">
                   <PhoneOff />
                   {text.endCall}
+                </Button>
+              </DialogFooter>
+            ) : (
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                  {text.dismiss}
                 </Button>
               </DialogFooter>
             )}

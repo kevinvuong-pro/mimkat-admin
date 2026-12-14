@@ -149,6 +149,7 @@ export function NotificationComposeSheet({
                     onChange={setSearch}
                     id="notification-recipient-search"
                     clearLabel={t.accessControl.clearSearch}
+                    showClear={Boolean(search || submittedSearch)}
                     placeholder={t.notifications.searchPlaceholder}
                     onClear={() => {
                       setSearch('');
@@ -260,7 +261,7 @@ export function NotificationComposeSheet({
                     value={url}
                     maxLength={256}
                     placeholder="/home"
-                    pattern="/(?![\\/]).*"
+                    pattern="/($|[^/\\\s]\S*)"
                     onChange={(event) => setUrl(event.target.value)}
                   />
                 </label>

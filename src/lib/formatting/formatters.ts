@@ -2,6 +2,10 @@ import type { Locale } from '@/types/i18n';
 
 const localeMap: Record<Locale, string> = { en: 'en-US', vi: 'vi-VN' };
 
+export function getIntlLocale(locale: Locale): string {
+  return localeMap[locale] ?? 'en-US';
+}
+
 const dateFormatters: Partial<Record<Locale, Intl.DateTimeFormat>> = {};
 const numberFormatters: Partial<Record<Locale, Intl.NumberFormat>> = {};
 
@@ -27,7 +31,9 @@ function getNumberFormatter(locale: Locale): Intl.NumberFormat {
 }
 
 export function formatDate(value: Date | number | string, locale: Locale): string {
-  return getDateFormatter(locale).format(new Date(value));
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return getDateFormatter(locale).format(date);
 }
 
 export function formatNumber(value: number, locale: Locale): string {

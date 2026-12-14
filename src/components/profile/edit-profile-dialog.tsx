@@ -29,6 +29,7 @@ import { Button } from '@/components/ui/button';
 import { updateProfile } from '@/services/users';
 import { useI18n } from '@/providers/i18n-provider';
 import { CurrentUser, UpdateProfileRequest } from '@/types';
+import { USERNAME_VALIDATION_REGEX } from '@/lib/validation/password';
 
 interface EditProfileDialogProps {
   open: boolean;
@@ -39,7 +40,7 @@ interface EditProfileDialogProps {
 }
 
 const phonePattern = /^[0-9+\-\s()]*$/;
-const usernamePattern = /^[a-zA-Z0-9]([._](?![._])|[a-zA-Z0-9]){1,18}[a-zA-Z0-9]$/;
+const usernamePattern = USERNAME_VALIDATION_REGEX;
 
 export function EditProfileDialog({
   open,

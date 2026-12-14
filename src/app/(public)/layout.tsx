@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 
+import { resolvePostAuthDestination } from '@/lib/utils';
 import { getAccessToken } from '@/lib/auth/auth-token-storage';
 
 const GUEST_ONLY_PATHS = new Set(['/login', '/register']);
@@ -16,19 +17,24 @@ export default function PublicLayout({
 
   const pathname = usePathname();
 
-  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+  const [checkedGuestPath, setCheckedGuestPath] = useState<null | string>(null);
+
+  const isGuestOnlyPath = GUEST_ONLY_PATHS.has(pathname);
 
   useEffect(() => {
-    if (GUEST_ONLY_PATHS.has(pathname) && getAccessToken()) {
-      router.replace('/');
+    if (!isGuestOnlyPath) return;
+
+    if (getAccessToken()) {
+      const params = new URLSearchParams(window.location.search);
+      router.replace(resolvePostAuthDestination(params.get('redirect')));
       return;
     }
 
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setIsCheckingAuth(false); // Auth is stored in browser-only storage, so this effect completes client initialization.
-  }, [pathname, router]);
+    setCheckedGuestPath(pathname);
+  }, [isGuestOnlyPath, pathname, router]);
 
-  if (isCheckingAuth) return null;
+  if (isGuestOnlyPath && checkedGuestPath !== pathname) return null;
 
   return children;
 }

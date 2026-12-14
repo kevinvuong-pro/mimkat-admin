@@ -29,6 +29,7 @@ interface ChatConversation {
   title: null | string;
   messages?: ChatMessage[];
   type: 'GROUP' | 'DIRECT';
+  createdById: null | string;
   _count?: { members: number };
   members: { user: ChatUser; userId: string }[];
 }
@@ -57,6 +58,10 @@ interface ListChatMessagesRequest extends ChatListRequest {
 interface ListConversationsRequest extends ChatListRequest {
   search?: string;
   type?: 'GROUP' | 'DIRECT';
+}
+
+interface GetConversationRequest {
+  conversationId: string;
 }
 
 interface MarkConversationReadRequest {
@@ -105,6 +110,8 @@ type SendChatMessageResponse = ChatResponse<ChatMessage>;
 
 type ListChatMessagesResponse = ChatResponse<PaginatedData<ChatMessage>>;
 
+type GetConversationResponse = ChatResponse<ChatConversation>;
+
 type ListConversationsResponse = ChatResponse<PaginatedData<ChatConversation>>;
 
 type MarkConversationReadResponse = ChatResponse<{
@@ -140,6 +147,7 @@ export type {
 
   //Request
   ChatListRequest,
+  GetConversationRequest,
   SendChatMessageRequest,
   ChatSearchUsersRequest,
   ListChatMessagesRequest,
@@ -155,6 +163,7 @@ export type {
   // Response
   IceServersResponse,
   UnreadSummaryResponse,
+  GetConversationResponse,
   SearchChatUsersResponse,
   SendChatMessageResponse,
   ListChatMessagesResponse,

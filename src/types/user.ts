@@ -1,9 +1,9 @@
 interface User {
   id: string;
-  avatar?: string;
   createdAt: string;
-  fullName?: string;
-  username?: string;
+  avatar?: null | string;
+  fullName?: null | string;
+  username?: null | string;
 }
 
 interface UserRole {
@@ -17,10 +17,10 @@ interface CurrentUser extends User {
   roles: UserRole[];
   updatedAt: string;
   hasPassword: boolean;
-  phoneNumber?: string;
   permissions: string[];
   hasGoogleAuth: boolean;
   isEmailVerified: boolean;
+  phoneNumber?: null | string;
 }
 
 interface CurrentUserState {

@@ -26,6 +26,12 @@ import {
   SheetTrigger,
   SheetDescription,
 } from '@/components/ui/sheet';
+import {
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_COMPLEXITY_REGEX,
+} from '@/lib/validation/password';
+import type { Locale } from '@/types/i18n';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -33,6 +39,7 @@ import { useI18n } from '@/providers/i18n-provider';
 import { hasPermission } from '@/lib/auth/permissions';
 import { PageHeader } from '@/components/ui/page-header';
 import { ErrorState } from '@/components/ui/state-display';
+import { getIntlLocale } from '@/lib/formatting/formatters';
 import { getUserInitials, DEFAULT_AVATAR_URL } from '@/lib/utils';
 import { User, ErrorResponse, ChangePasswordRequest } from '@/types';
 import { EditProfileDialog } from '@/components/profile/edit-profile-dialog';
@@ -40,7 +47,6 @@ import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 import { PasswordInput, PasswordRequirements } from '@/components/ui/password-input';
 import { uploadAvatar, changePassword, getProfileByIdentifier } from '@/services/users';
-import { PASSWORD_MIN_LENGTH, PASSWORD_COMPLEXITY_REGEX } from '@/lib/validation/password';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
 function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
@@ -52,10 +58,12 @@ function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-function formatMemberSince(date: string | undefined, locale: string) {
+function formatMemberSince(date: string | undefined, locale: Locale) {
   if (!date) return '—';
+  const parsed = new Date(date);
+  if (Number.isNaN(parsed.getTime())) return '—';
 
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(date));
+  return new Intl.DateTimeFormat(getIntlLocale(locale), { dateStyle: 'medium' }).format(parsed);
 }
 
 function createPasswordSchema(
@@ -70,11 +78,12 @@ function createPasswordSchema(
 ) {
   return z
     .object({
-      currentPassword: z.string(),
-      confirmPassword: z.string().min(1, messages.confirmRequired),
+      currentPassword: z.string().max(PASSWORD_MAX_LENGTH),
+      confirmPassword: z.string().min(1, messages.confirmRequired).max(PASSWORD_MAX_LENGTH),
       newPassword: z
         .string()
         .min(PASSWORD_MIN_LENGTH, messages.minLength)
+        .max(PASSWORD_MAX_LENGTH)
         .regex(PASSWORD_COMPLEXITY_REGEX, messages.pattern),
     })
     .refine((values) => values.newPassword === values.confirmPassword, {
@@ -140,15 +149,17 @@ export default function ProfilePage() {
     ),
   });
 
-  const accessLabel = hasPermission(currentUser?.permissions ?? [], '*', '*')
-    ? t.profile.systemAdmin
-    : (currentUser?.roles ?? [])
-        .map(({ name }: { name: string }) => name.charAt(0).toUpperCase() + name.slice(1))
-        .join(' & ');
+  const accessLabel =
+    (hasPermission(currentUser?.permissions ?? [], '*', '*')
+      ? t.profile.systemAdmin
+      : (currentUser?.roles ?? [])
+          .map(({ name }: { name: string }) => name.charAt(0).toUpperCase() + name.slice(1))
+          .join(' & ')) || '—';
 
   const isOwnProfile =
     currentUser?.id === identifier ||
-    (Boolean(currentUser?.username) && identifier === currentUser?.username);
+    (Boolean(currentUser?.username) &&
+      identifier.toLowerCase() === currentUser?.username?.toLowerCase());
   const isProfileTransitioning = redirectingFromIdentifier === identifier;
   const showOwnProfile = isOwnProfile || isProfileTransitioning;
 
@@ -293,7 +304,9 @@ export default function ProfilePage() {
                   </AvatarFallback>
                 </Avatar>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{displayUser.fullName || t.profile.photo}</p>
+                  <p className="truncate font-medium">
+                    {displayUser.fullName || displayUser.username || '—'}
+                  </p>
                   {displayUser.username && (
                     <p className="text-muted-foreground truncate text-sm">
                       @{displayUser.username}
@@ -324,13 +337,22 @@ export default function ProfilePage() {
               )}
             </div>
 
-            {showOwnProfile && (
+            {showOwnProfile ? (
               <div className="divide-y">
                 <InfoRow label={t.profile.fullName} value={currentUser?.fullName || '—'} />
                 <InfoRow label={t.profile.username} value={displayUser.username || '—'} />
                 <InfoRow label={t.profile.email} value={currentUser?.email || '—'} />
                 <InfoRow label={t.profile.phoneNumber} value={currentUser?.phoneNumber || '—'} />
                 <InfoRow value={accessLabel} label={t.profile.role} />
+              </div>
+            ) : (
+              <div className="divide-y">
+                <InfoRow label={t.profile.fullName} value={displayUser.fullName || '—'} />
+                <InfoRow label={t.profile.username} value={displayUser.username || '—'} />
+                <InfoRow
+                  label={t.profile.memberSince}
+                  value={formatMemberSince(displayUser.createdAt, locale)}
+                />
               </div>
             )}
           </CardContent>
@@ -443,6 +465,7 @@ export default function ProfilePage() {
                                   <FormControl>
                                     <PasswordInput
                                       autoComplete="current-password"
+                                      maxLength={PASSWORD_MAX_LENGTH}
                                       toggleLabel={t.home.togglePasswordVisibility}
                                       {...field}
                                     />
@@ -461,6 +484,7 @@ export default function ProfilePage() {
                                 <FormControl>
                                   <PasswordInput
                                     autoComplete="new-password"
+                                    maxLength={PASSWORD_MAX_LENGTH}
                                     toggleLabel={t.home.togglePasswordVisibility}
                                     {...field}
                                   />
@@ -487,6 +511,7 @@ export default function ProfilePage() {
                                 <FormControl>
                                   <PasswordInput
                                     autoComplete="new-password"
+                                    maxLength={PASSWORD_MAX_LENGTH}
                                     toggleLabel={t.home.togglePasswordVisibility}
                                     {...field}
                                   />

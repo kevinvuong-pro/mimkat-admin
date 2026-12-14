@@ -22,7 +22,7 @@ export function createPeerConnection(
   const remoteAudioTracks = new Map<string, MediaStreamTrack>();
 
   peer.onicecandidate = ({ candidate }) => {
-    if (candidate) {
+    if (candidate?.candidate) {
       socket.emit('call:signal', {
         conversationId,
         kind: 'ice-candidate',
@@ -69,7 +69,10 @@ export function createPeerConnection(
     onRemoteTrackReady();
   };
   peer.onconnectionstatechange = () => {
-    if (peer.connectionState === 'failed' || peer.connectionState === 'closed') {
+    if (peer.connectionState === 'failed') {
+      socket.emit('call:signal', { kind: 'end', conversationId });
+      onError();
+    } else if (peer.connectionState === 'closed') {
       onError();
     }
   };

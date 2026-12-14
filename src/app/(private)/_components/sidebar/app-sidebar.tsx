@@ -17,8 +17,8 @@ import {
 import { NavMain } from './nav-main';
 import { NavUser } from './nav-user';
 import { useI18n } from '@/providers/i18n-provider';
-import { hasPermission } from '@/lib/auth/permissions';
 import { UnreadBadge } from '@/components/ui/unread-badge';
+import { hasPermission, canViewAccessControl } from '@/lib/auth/permissions';
 import { useChatUnreadStore } from '@/stores/chat-unread/chat-unread-provider';
 import { usePreferencesStore } from '@/stores/preferences/preferences-provider';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
@@ -39,11 +39,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const unreadConversationCount = useChatUnreadStore((state) => state.unreadConversationCount);
 
   const permissions = currentPermissions ?? [];
-  const canAccessControl =
-    hasPermission(permissions, 'roles', 'read') ||
-    hasPermission(permissions, 'permissions', 'read') ||
-    (hasPermission(permissions, 'users', 'read') &&
-      hasPermission(permissions, 'users', 'assign_roles'));
+  const canAccessControl = canViewAccessControl(permissions);
 
   const workspaceItems = [
     {

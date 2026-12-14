@@ -27,9 +27,10 @@ import {
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
-import { useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
 
 import {
+  getConversation,
   searchChatUsers,
   sendChatMessage,
   listChatMessages,
@@ -55,10 +56,11 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
 import { PageHeader } from '@/components/ui/page-header';
-import { EmptyState } from '@/components/ui/state-display';
+import { getIntlLocale } from '@/lib/formatting/formatters';
 import { useChatCall } from '@/components/chat/chat-call-provider';
 import { getNextPageParam, DEFAULT_AVATAR_URL } from '@/lib/utils';
 import { useChatSocket } from '@/components/chat/chat-socket-provider';
+import { EmptyState, ErrorState } from '@/components/ui/state-display';
 import type { ChatUser, ChatMessage, ChatConversation } from '@/types';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { ChatMessageComposer } from '@/components/chat/chat-message-composer';
@@ -109,6 +111,7 @@ function setStoredChatListWidth(width: number) {
 interface ChatWorkspaceProps {
   canCall: boolean;
   currentUserId: string;
+  isSystemAdmin: boolean;
   canManageGroups: boolean;
   canSendMessages: boolean;
   initialConversationId?: string;
@@ -117,6 +120,7 @@ interface ChatWorkspaceProps {
 export function ChatWorkspace({
   canCall,
   currentUserId,
+  isSystemAdmin,
   canManageGroups,
   canSendMessages,
   initialConversationId,
@@ -141,11 +145,12 @@ export function ChatWorkspace({
   const contactsRef = useRef<HTMLDivElement>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
   const groupSearchRef = useRef<HTMLDivElement>(null);
+  const dragCleanupRef = useRef<null | (() => void)>(null);
   const markingReadIdsRef = useRef<Set<string>>(new Set());
+  const shownDeepLinkErrorRef = useRef<null | string>(null);
   const scrolledConversationIdRef = useRef<null | string>(null);
   const prependScrollAnchorRef = useRef<null | { scrollTop: number; scrollHeight: number }>(null);
 
-  const [notice, setNotice] = useState('');
   const [search, setSearch] = useState('');
   const [selection, setSelection] = useState<{
     hasUserSelection: boolean;
@@ -165,7 +170,6 @@ export function ChatWorkspace({
   const [visibleMemberCount, setVisibleMemberCount] = useState(PAGE_SIZE);
   const [deleteGroupDialogOpen, setDeleteGroupDialogOpen] = useState(false);
   const [prevInitialId, setPrevInitialId] = useState(initialConversationId);
-  const [hasSubmittedContactSearch, setHasSubmittedContactSearch] = useState(false);
   const [membersDialogTab, setMembersDialogTab] = useState<'add' | 'members'>('members');
   const [draggingChatListWidth, setDraggingChatListWidth] = useState<null | number>(null);
   const [searchResultsTab, setSearchResultsTab] = useState<'groups' | 'people'>('people');
@@ -191,6 +195,8 @@ export function ChatWorkspace({
     setStoredChatListWidth(clampChatListWidth(CHAT_LIST_DEFAULT_WIDTH));
   }, [clampChatListWidth]);
 
+  useEffect(() => () => dragCleanupRef.current?.(), []);
+
   const chatListWidth = draggingChatListWidth ?? persistedChatListWidth;
   const isResizingSplit = draggingChatListWidth !== null;
   const handleSplitResizeStart = useCallback(
@@ -215,16 +221,23 @@ export function ChatWorkspace({
         setDraggingChatListWidth(latestWidth);
       };
 
-      const handlePointerEnd = () => {
-        setStoredChatListWidth(latestWidth);
-        setDraggingChatListWidth(null);
+      const cleanupListeners = () => {
         document.body.style.cursor = prevCursor;
         document.body.style.userSelect = prevUserSelect;
         window.removeEventListener('pointermove', handlePointerMove);
         window.removeEventListener('pointerup', handlePointerEnd);
         window.removeEventListener('pointercancel', handlePointerEnd);
+        dragCleanupRef.current = null;
       };
 
+      const handlePointerEnd = () => {
+        setStoredChatListWidth(latestWidth);
+        setDraggingChatListWidth(null);
+        cleanupListeners();
+      };
+
+      dragCleanupRef.current?.();
+      dragCleanupRef.current = cleanupListeners;
       window.addEventListener('pointermove', handlePointerMove);
       window.addEventListener('pointerup', handlePointerEnd);
       window.addEventListener('pointercancel', handlePointerEnd);
@@ -327,10 +340,9 @@ export function ChatWorkspace({
     initialPageParam: 1,
     queryKey: ['chat', 'users', submittedSearch],
     enabled:
-      hasSubmittedContactSearch &&
-      ((activeDialog === 'create-group' && canManageGroups) ||
-        (activeDialog === 'find-conversations' && canSendMessages) ||
-        (activeDialog === 'members' && canManageGroups)),
+      (activeDialog === 'create-group' && canManageGroups) ||
+      (activeDialog === 'find-conversations' && canSendMessages) ||
+      (activeDialog === 'members' && canManageGroups && membersDialogTab === 'add'),
     queryFn: ({ pageParam }) =>
       searchChatUsers({
         page: pageParam,
@@ -341,8 +353,8 @@ export function ChatWorkspace({
   });
   const groupConversationsQuery = useInfiniteQuery({
     initialPageParam: 1,
+    enabled: activeDialog === 'find-conversations',
     queryKey: ['chat', 'conversations', 'search', 'GROUP', submittedSearch],
-    enabled: hasSubmittedContactSearch && activeDialog === 'find-conversations',
     queryFn: ({ pageParam }) =>
       listConversations({
         type: 'GROUP',
@@ -366,10 +378,18 @@ export function ChatWorkspace({
     : initialConversationId;
   const fallbackConversation =
     selection.conversation?.id === targetConversationId ? selection.conversation : null;
+  const listMatchedConversation = conversations.find(
+    (conversation) => conversation.id === targetConversationId,
+  );
+  const deepLinkedConversationQuery = useQuery({
+    retry: false,
+    queryKey: ['chat', 'conversation', targetConversationId],
+    enabled: Boolean(targetConversationId && !listMatchedConversation && !fallbackConversation),
+    queryFn: () => getConversation({ conversationId: targetConversationId! }),
+  });
   const activeConversation =
-    conversations.find((conversation) => conversation.id === targetConversationId) ??
-    fallbackConversation;
-  const activeConversationId = activeConversation?.id ?? targetConversationId;
+    fallbackConversation ?? listMatchedConversation ?? deepLinkedConversationQuery.data ?? null;
+  const activeConversationId = activeConversation?.id ?? null;
   const messagesQuery = useInfiniteQuery({
     initialPageParam: 1,
     enabled: Boolean(activeConversationId),
@@ -449,6 +469,28 @@ export function ChatWorkspace({
   );
 
   useEffect(() => {
+    if (!targetConversationId) {
+      shownDeepLinkErrorRef.current = null;
+      return;
+    }
+    if (!deepLinkedConversationQuery.isError) return;
+    if (shownDeepLinkErrorRef.current !== targetConversationId) {
+      shownDeepLinkErrorRef.current = targetConversationId;
+      toast.error(
+        deepLinkedConversationQuery.error instanceof Error
+          ? deepLinkedConversationQuery.error.message
+          : text.actionError,
+      );
+    }
+    syncConversationUrl(null);
+  }, [
+    deepLinkedConversationQuery.error,
+    deepLinkedConversationQuery.isError,
+    syncConversationUrl,
+    targetConversationId,
+    text.actionError,
+  ]);
+  useEffect(() => {
     setActiveConversationIdStore(activeConversationId ?? null);
     return () => {
       setActiveConversationIdStore(null);
@@ -515,7 +557,7 @@ export function ChatWorkspace({
     contacts.length,
     membersDialogTab,
     searchResultsTab,
-    hasSubmittedContactSearch,
+    submittedSearch,
     hasMoreContacts,
     fetchingMoreContacts,
     fetchMoreContacts,
@@ -540,7 +582,7 @@ export function ChatWorkspace({
     activeDialog,
     searchResultsTab,
     searchedGroups.length,
-    hasSubmittedContactSearch,
+    submittedSearch,
     hasMoreSearchedGroups,
     fetchingMoreSearchedGroups,
     fetchMoreSearchedGroups,
@@ -594,6 +636,14 @@ export function ChatWorkspace({
       element.scrollTop = element.scrollHeight;
     }
   }, [activeConversation?.id, firstMessageId, lastMessageId, messages, currentUserId]);
+  const reportChatError = useCallback(
+    (err: unknown) => {
+      const message = err instanceof Error && err.message ? err.message : text.actionError;
+      toast.error(message);
+    },
+    [text.actionError],
+  );
+
   const openDirect = async (target: ChatUser) => {
     if (!canSendMessages) return;
     try {
@@ -601,14 +651,17 @@ export function ChatWorkspace({
       selectConversation(conversation);
       void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
       closeDialog();
-      setNotice('');
-    } catch {
-      setNotice(text.actionError);
+    } catch (err) {
+      reportChatError(err);
     }
   };
 
   const submitGroup = async () => {
     if (!groupTitle.trim()) return;
+    if (selectedMembers.length > 100) {
+      toast.error(text.maxMembersError);
+      return;
+    }
     try {
       const conversation = await createGroupMutation.mutateAsync({
         title: groupTitle.trim(),
@@ -617,9 +670,8 @@ export function ChatWorkspace({
       selectConversation(conversation);
       closeDialog();
       void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
-      setNotice('');
-    } catch {
-      setNotice(text.actionError);
+    } catch (err) {
+      reportChatError(err);
     }
   };
 
@@ -637,29 +689,24 @@ export function ChatWorkspace({
             queryKey: ['chat', 'messages', targetConversationId],
           });
         }
-        setNotice('');
         return true;
-      } catch {
-        setNotice(text.actionError);
+      } catch (err) {
+        reportChatError(err);
         return false;
       }
     },
-    [activeConversation, canSendMessages, queryClient, sendMessageMutation, text.actionError],
+    [activeConversation, canSendMessages, queryClient, reportChatError, sendMessageMutation],
   );
 
   const submitContactSearch = (event: FormEvent) => {
     event.preventDefault();
-    const trimmed = search.trim();
-    if (!trimmed) return;
-    setSubmittedSearch(trimmed);
-    setHasSubmittedContactSearch(true);
+    setSubmittedSearch(search.trim());
   };
 
   const closeDialog = () => {
     setActiveDialog(null);
     setSearch('');
     setSubmittedSearch('');
-    setHasSubmittedContactSearch(false);
     setSelectedMembers([]);
     setGroupTitle('');
     setMembersDialogTab('members');
@@ -669,7 +716,6 @@ export function ChatWorkspace({
   const openDialog = (dialog: NonNullable<typeof activeDialog>) => {
     setSearch('');
     setSubmittedSearch('');
-    setHasSubmittedContactSearch(false);
     setMembersDialogTab('members');
     setSearchResultsTab('people');
     if (dialog === 'create-group') {
@@ -696,33 +742,38 @@ export function ChatWorkspace({
           });
       if (updated) {
         setSelectedConversation(updated);
+        queryClient.setQueryData(['chat', 'conversation', updated.id], updated);
         setVisibleMemberCount((count) => Math.max(count, updated.members.length));
       } else {
-        setSelectedConversation({
+        const nextConversation = {
           ...activeConversation,
           members: activeConversation.members.filter((member) => member.userId !== contact.id),
-        });
+        };
+        setSelectedConversation(nextConversation);
+        queryClient.setQueryData(['chat', 'conversation', activeConversation.id], nextConversation);
       }
       void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
-    } catch {
-      setNotice(text.actionError);
+    } catch (err) {
+      reportChatError(err);
     }
   };
 
-  const submitGroupTitle = async (event: FormEvent) => {
+  const submitGroupTitle = async (event: FormEvent): Promise<boolean> => {
     event.preventDefault();
-    if (!activeConversation || !groupTitleDraft.trim()) return;
+    if (!activeConversation || !groupTitleDraft.trim()) return false;
     try {
       const updated = await updateGroupMutation.mutateAsync({
         title: groupTitleDraft.trim(),
         conversationId: activeConversation.id,
       });
       setSelectedConversation(updated);
+      queryClient.setQueryData(['chat', 'conversation', updated.id], updated);
       void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
-      setNotice('');
       toast.success(text.groupRenamed);
-    } catch {
-      setNotice(text.actionError);
+      return true;
+    } catch (err) {
+      reportChatError(err);
+      return false;
     }
   };
 
@@ -733,10 +784,9 @@ export function ChatWorkspace({
       setDeleteGroupDialogOpen(false);
       setSelectedConversation(null);
       void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
-      setNotice('');
       toast.success(text.groupDeleted);
-    } catch {
-      setNotice(text.actionError);
+    } catch (err) {
+      reportChatError(err);
     }
   };
 
@@ -774,11 +824,16 @@ export function ChatWorkspace({
   ]);
 
   const toggleMember = (contact: ChatUser) =>
-    setSelectedMembers((current) =>
-      current.some((member) => member.id === contact.id)
-        ? current.filter((member) => member.id !== contact.id)
-        : [...current, contact],
-    );
+    setSelectedMembers((current) => {
+      if (current.some((member) => member.id === contact.id)) {
+        return current.filter((member) => member.id !== contact.id);
+      }
+      if (current.length >= 100) {
+        toast.error(text.maxMembersError);
+        return current;
+      }
+      return [...current, contact];
+    });
 
   useEffect(() => {
     const element = membersRef.current;
@@ -926,7 +981,6 @@ export function ChatWorkspace({
                   onClick={() => {
                     void selectConversation(group);
                     closeDialog();
-                    setNotice('');
                   }}
                 >
                   <div className="bg-muted mr-1 flex size-6 shrink-0 items-center justify-center rounded-full">
@@ -1056,16 +1110,15 @@ export function ChatWorkspace({
         className="h-9 pr-8 pl-8 md:text-sm"
         onChange={(event) => setSearch(event.target.value)}
       />
-      {search && (
+      {(search || submittedSearch) && (
         <button
           type="button"
           aria-label={t.accessControl.clearSearch}
-          className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 rounded-xs p-0.5"
           onClick={() => {
             setSearch('');
             setSubmittedSearch('');
-            setHasSubmittedContactSearch(false);
           }}
+          className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 rounded-xs p-0.5"
         >
           <X className="size-3.5" />
         </button>
@@ -1073,9 +1126,11 @@ export function ChatWorkspace({
     </form>
   );
 
+  const showConversationPane = Boolean(activeConversation || deepLinkedConversationQuery.isLoading);
+
   return (
     <div data-viewport-fit="true" className="flex min-h-0 min-w-0 flex-1 flex-col gap-4">
-      <div className={activeConversation ? 'hidden shrink-0 lg:block' : 'block shrink-0'}>
+      <div className={showConversationPane ? 'hidden shrink-0 lg:block' : 'block shrink-0'}>
         <PageHeader
           title={text.title}
           description={text.description}
@@ -1091,20 +1146,6 @@ export function ChatWorkspace({
         />
       </div>
 
-      {notice && (
-        <div className="bg-destructive/10 text-destructive border-destructive/20 flex shrink-0 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm">
-          <span className="min-w-0 break-words">{notice}</span>
-          <button
-            type="button"
-            aria-label={text.dismiss}
-            onClick={() => setNotice('')}
-            className="shrink-0 rounded-xs p-0.5 hover:opacity-75"
-          >
-            <X className="size-4" />
-          </button>
-        </div>
-      )}
-
       <section
         ref={workspaceRef}
         style={{ '--chat-list-width': `${chatListWidth}px` } as CSSProperties}
@@ -1112,7 +1153,7 @@ export function ChatWorkspace({
       >
         <aside
           className={`min-h-0 flex-1 flex-col lg:flex lg:h-full lg:w-[clamp(220px,var(--chat-list-width),calc(100%-360px))] lg:flex-none lg:shrink-0 ${
-            activeConversation ? 'hidden' : 'flex'
+            showConversationPane ? 'hidden' : 'flex'
           }`}
         >
           <div className="flex h-15 shrink-0 items-center justify-between gap-2 border-b px-3">
@@ -1178,7 +1219,6 @@ export function ChatWorkspace({
                   key={conversation.id}
                   onClick={() => {
                     selectConversation(conversation);
-                    setNotice('');
                   }}
                   className={`hover:bg-muted/60 flex w-full flex-row items-center justify-start border-b border-l-2 px-3 py-3 text-left transition-colors last:border-b-0 lg:last:border-b ${
                     isSelected ? 'border-l-primary bg-primary/5' : 'border-l-transparent'
@@ -1243,7 +1283,20 @@ export function ChatWorkspace({
             {fetchingMoreConversations && (
               <LoaderCircle className="text-muted-foreground mx-auto my-2 size-4 animate-spin" />
             )}
-            {!conversations.length && !loadingConversations && (
+            {conversationsQuery.isError && !conversations.length && (
+              <div className="p-3">
+                <ErrorState
+                  retryLabel={t.home.retry}
+                  onRetry={() => void conversationsQuery.refetch()}
+                  title={
+                    conversationsQuery.error instanceof Error
+                      ? conversationsQuery.error.message
+                      : text.actionError
+                  }
+                />
+              </div>
+            )}
+            {!conversations.length && !loadingConversations && !conversationsQuery.isError && (
               <EmptyState
                 title={text.noConversations}
                 icon={<MessageCircle className="size-5" />}
@@ -1267,12 +1320,12 @@ export function ChatWorkspace({
           tabIndex={0}
           role="separator"
           aria-orientation="vertical"
+          aria-label={text.resizeList}
           aria-valuenow={chatListWidth}
           onDoubleClick={resetChatListWidth}
           aria-valuemax={CHAT_LIST_MAX_WIDTH}
           aria-valuemin={CHAT_LIST_MIN_WIDTH}
           onKeyDown={handleSplitResizeKeyDown}
-          aria-label="Resize conversation list"
           onPointerDown={handleSplitResizeStart}
           className={`group focus-visible:bg-primary relative hidden w-px shrink-0 cursor-col-resize touch-none transition-colors outline-none select-none after:absolute after:inset-y-0 after:-right-1.5 after:-left-1.5 after:z-10 after:content-[''] lg:block ${
             isResizingSplit ? 'bg-primary' : 'bg-border hover:bg-primary/60'
@@ -1290,7 +1343,7 @@ export function ChatWorkspace({
 
         <div
           className={`min-h-0 min-w-0 flex-1 flex-col lg:flex lg:h-full ${
-            activeConversation ? 'flex' : 'hidden'
+            showConversationPane ? 'flex' : 'hidden'
           }`}
         >
           {activeConversation ? (
@@ -1378,7 +1431,9 @@ export function ChatWorkspace({
                         <form
                           className="flex gap-2"
                           onSubmit={(event) => {
-                            void submitGroupTitle(event).then(() => setManageGroupOpen(false));
+                            void submitGroupTitle(event).then((saved) => {
+                              if (saved) setManageGroupOpen(false);
+                            });
                           }}
                         >
                           <Input
@@ -1398,21 +1453,25 @@ export function ChatWorkspace({
                             <Check className="size-4" />
                           </Button>
                         </form>
-                        <div className="border-t pt-2.5">
-                          <Button
-                            size="sm"
-                            type="button"
-                            className="w-full"
-                            variant="destructive"
-                            disabled={deleteGroupMutation.isPending}
-                            onClick={() => {
-                              setManageGroupOpen(false);
-                              setDeleteGroupDialogOpen(true);
-                            }}
-                          >
-                            {text.deleteGroup}
-                          </Button>
-                        </div>
+                        {(!activeConversation.createdById ||
+                          activeConversation.createdById === currentUserId ||
+                          isSystemAdmin) && (
+                          <div className="border-t pt-2.5">
+                            <Button
+                              size="sm"
+                              type="button"
+                              className="w-full"
+                              variant="destructive"
+                              disabled={deleteGroupMutation.isPending}
+                              onClick={() => {
+                                setManageGroupOpen(false);
+                                setDeleteGroupDialogOpen(true);
+                              }}
+                            >
+                              {text.deleteGroup}
+                            </Button>
+                          </div>
+                        )}
                       </PopoverContent>
                     </Popover>
                   )}
@@ -1545,10 +1604,13 @@ export function ChatWorkspace({
                               </p>
                               {!isSameAsNext && (
                                 <time className="mt-1 block text-right text-[10px] tabular-nums opacity-65">
-                                  {new Date(message.createdAt).toLocaleTimeString(locale, {
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                  })}
+                                  {new Date(message.createdAt).toLocaleTimeString(
+                                    getIntlLocale(locale),
+                                    {
+                                      hour: '2-digit',
+                                      minute: '2-digit',
+                                    },
+                                  )}
                                 </time>
                               )}
                             </div>
@@ -1559,7 +1621,21 @@ export function ChatWorkspace({
                   </div>
                 )}
 
-                {!messages.length && !loadingMessages && (
+                {messagesQuery.isError && !messages.length && (
+                  <div className="flex flex-1 items-center justify-center p-4">
+                    <ErrorState
+                      retryLabel={t.home.retry}
+                      onRetry={() => void messagesQuery.refetch()}
+                      title={
+                        messagesQuery.error instanceof Error
+                          ? messagesQuery.error.message
+                          : text.actionError
+                      }
+                    />
+                  </div>
+                )}
+
+                {!messages.length && !loadingMessages && !messagesQuery.isError && (
                   <div className="flex flex-1 items-center justify-center">
                     <EmptyState
                       title={text.noMessages}
@@ -1578,6 +1654,10 @@ export function ChatWorkspace({
                 />
               )}
             </>
+          ) : deepLinkedConversationQuery.isLoading ? (
+            <div className="flex flex-1 flex-col items-center justify-center p-6">
+              <LoaderCircle className="text-muted-foreground size-6 animate-spin" />
+            </div>
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
               <EmptyState
@@ -1613,7 +1693,6 @@ export function ChatWorkspace({
         isCreatingGroup={createGroupMutation.isPending}
         isDeletingGroup={deleteGroupMutation.isPending}
         isRemovingMember={removeMemberMutation.isPending}
-        hasSubmittedContactSearch={hasSubmittedContactSearch}
         onClearSelectedMembers={() => setSelectedMembers([])}
         onManageMember={(member) => void manageMember(member)}
         onDeleteGroupDialogOpenChange={setDeleteGroupDialogOpen}

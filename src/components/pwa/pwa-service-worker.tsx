@@ -3,6 +3,7 @@
 import { toast } from 'sonner';
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 
 import { resolveSameOriginPath } from '@/lib/utils';
 import { useI18n } from '@/providers/i18n-provider';
@@ -10,6 +11,8 @@ import { getAccessToken } from '@/lib/auth/auth-token-storage';
 
 export function PwaServiceWorker() {
   const router = useRouter();
+
+  const queryClient = useQueryClient();
 
   const { t } = useI18n();
 
@@ -21,18 +24,32 @@ export function PwaServiceWorker() {
     });
 
     const handleMessage = (
-      event: MessageEvent<{ url?: string; body?: string; type?: string; title?: string }>,
+      event: MessageEvent<{
+        url?: string;
+        body?: string;
+        type?: string;
+        title?: string;
+        notificationId?: null | string;
+      }>,
     ) => {
       if (event.data?.type !== 'MIMKAT_PUSH_NOTIFICATION') return;
       if (!getAccessToken()) return;
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
       const safePath = resolveSameOriginPath(event.data.url);
-      toast(event.data.title ?? 'Mimkat Admin', {
+      const toastId = event.data.notificationId
+        ? `notification-${event.data.notificationId}`
+        : undefined;
+      toast(event.data.title ?? t.notifications.title, {
+        id: toastId,
         description: event.data.body,
         ...(safePath
           ? {
               action: {
                 label: t.chat.view,
-                onClick: () => router.push(safePath),
+                onClick: () => {
+                  if (toastId) toast.dismiss(toastId);
+                  router.push(safePath);
+                },
               },
             }
           : {}),
@@ -40,7 +57,7 @@ export function PwaServiceWorker() {
     };
     navigator.serviceWorker.addEventListener('message', handleMessage);
     return () => navigator.serviceWorker.removeEventListener('message', handleMessage);
-  }, [router, t.chat.view]);
+  }, [queryClient, router, t.chat.view, t.notifications.title]);
   useEffect(() => {
     const isPwaOrTouch =
       document.documentElement.getAttribute('data-pwa') === 'true' ||

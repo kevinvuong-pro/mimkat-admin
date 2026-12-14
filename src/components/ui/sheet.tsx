@@ -44,8 +44,8 @@ function SheetContent({
   side = 'right',
   onOpenAutoFocus = (event) => {
     event.preventDefault();
-    if (document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur();
+    if (event.currentTarget instanceof HTMLElement) {
+      event.currentTarget.focus({ preventScroll: true });
     }
   },
   ...props
@@ -56,10 +56,11 @@ function SheetContent({
     <SheetPortal>
       <SheetOverlay />
       <SheetPrimitive.Content
+        tabIndex={-1}
         data-slot="sheet-content"
         onOpenAutoFocus={onOpenAutoFocus}
         className={cn(
-          'bg-background data-[state=open]:animate-in data-[state=closed]:animate-out fixed z-50 flex flex-col gap-4 shadow-lg transition ease-in-out data-[state=closed]:duration-250 data-[state=open]:duration-300',
+          'bg-background data-[state=open]:animate-in data-[state=closed]:animate-out fixed z-50 flex flex-col gap-4 shadow-lg transition ease-in-out outline-none data-[state=closed]:duration-250 data-[state=open]:duration-300',
           side === 'right' &&
             'pt-safe pb-safe data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right inset-y-0 right-0 h-dvh w-3/4 border-l sm:max-w-sm',
           side === 'left' &&

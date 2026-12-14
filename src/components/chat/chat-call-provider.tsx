@@ -155,11 +155,14 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
   const permissions = currentPermissions ?? [];
   const canCall = hasPermission(permissions, 'chat', 'call');
 
-  const showCallError = useCallback(() => {
-    finishCall(false);
-    setCallError(text.callError);
-    setCallDialogOpen(true);
-  }, [finishCall, text.callError]);
+  const showCallError = useCallback(
+    (notifyPeer = false) => {
+      finishCall(notifyPeer);
+      setCallError(text.callError);
+      setCallDialogOpen(true);
+    },
+    [finishCall, text.callError],
+  );
 
   const flushPendingCandidates = async (peer: RTCPeerConnection) => {
     const candidates = pendingCandidatesRef.current.splice(0);
@@ -516,7 +519,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       setCallBusy(false);
     } catch {
       acquiredStream.current?.getTracks().forEach((track) => track.stop());
-      if (callAttemptRef.current === attemptId) showCallError();
+      if (callAttemptRef.current === attemptId) showCallError(true);
     }
   }, [socket, callConversationId, incomingOffer, callBusy, prepareCallSession, showCallError]);
 

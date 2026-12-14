@@ -52,7 +52,12 @@ export function ThemeBootScript() {
           var match = document.cookie.split("; ").find(function(c) {
             return c.startsWith(prefix);
           });
-          return match ? decodeURIComponent(match.slice(prefix.length)) : null;
+          if (!match) return null;
+          try {
+            return decodeURIComponent(match.slice(prefix.length));
+          } catch (e) {
+            return null;
+          }
         }
 
         function readLocal(name) {

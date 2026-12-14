@@ -53,7 +53,9 @@
     "backToConversations": "Back to conversations",
     "noPermission": "You do not have permission to access chat.",
     "view": "View",
-    "newConversation": "New conversation"
+    "newConversation": "New conversation",
+    "resizeList": "Resize conversation list",
+    "maxMembersError": "You can select up to 100 members per group."
   },
   "home": {
     "light": "Light",
@@ -269,7 +271,11 @@
     "status": "Status",
     "current": "Current",
     "active": "Active",
-    "openMenu": "Open menu"
+    "openMenu": "Open menu",
+    "logoutAll": "Logout all devices",
+    "logoutAllConfirmTitle": "Logout from all devices?",
+    "logoutAllConfirmDescription": "This will terminate all active sessions, including your current device. You will need to sign in again.",
+    "logoutAllSuccess": "Logged out from all devices"
   },
   "table": {
     "noResults": "No results.",

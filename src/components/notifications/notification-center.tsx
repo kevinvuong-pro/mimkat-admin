@@ -275,6 +275,7 @@ export function NotificationCenter() {
             <div className="bg-muted ml-auto inline-flex w-fit shrink-0 rounded-lg p-0.5">
               <button
                 type="button"
+                aria-pressed={inboxFilter === 'all'}
                 onClick={() => handleInboxFilterChange('all')}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
                   inboxFilter === 'all'
@@ -286,6 +287,7 @@ export function NotificationCenter() {
               </button>
               <button
                 type="button"
+                aria-pressed={inboxFilter === 'unread'}
                 onClick={() => handleInboxFilterChange('unread')}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
                   inboxFilter === 'unread'

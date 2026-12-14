@@ -1,19 +1,34 @@
 'use client';
 
-import { Monitor } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { useRouter } from 'next/navigation';
 import { useMemo, useState, useEffect } from 'react';
+import { LogOut, Loader2, Monitor } from 'lucide-react';
 import type { PaginationState } from '@tanstack/react-table';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { Session } from '@/types';
+import {
+  AlertDialog,
+  AlertDialogTitle,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogContent,
+  AlertDialogDescription,
+} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
-import { getSessions } from '@/services/sessions';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
 import { Card, CardContent } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
 import { formatDate } from '@/lib/formatting/formatters';
+import { clearTokens } from '@/lib/auth/auth-token-storage';
 import { DataTable } from '@/components/data-table/data-table';
+import { getSessions, logoutAllDevices } from '@/services/sessions';
+import { clearSyncedPushToken } from '@/lib/notifications/push-sync';
 import { EmptyState, ErrorState } from '@/components/ui/state-display';
 import { useDataTableInstance } from '@/hooks/use-data-table-instance';
 import { DataTablePagination } from '@/components/data-table/data-table-pagination';
@@ -24,11 +39,29 @@ import { getDeviceIcon, SessionActions, getSessionsColumns } from './_components
 const EMPTY_SESSIONS: Session[] = [];
 
 export default function SessionsPage() {
+  const router = useRouter();
+
+  const queryClient = useQueryClient();
+
   const { t, locale } = useI18n();
 
+  const [logoutAllOpen, setLogoutAllOpen] = useState(false);
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: 10,
+  });
+
+  const logoutAllMutation = useMutation({
+    onError: (err) => toast.error(err.message),
+    mutationFn: logoutAllDevices,
+    onSuccess: () => {
+      setLogoutAllOpen(false);
+      clearSyncedPushToken();
+      clearTokens();
+      queryClient.clear();
+      toast.success(t.sessions.logoutAllSuccess);
+      router.replace('/login');
+    },
   });
 
   const {
@@ -70,6 +103,24 @@ export default function SessionsPage() {
         title={t.sessions.title}
         description={t.sessions.description}
         icon={<Monitor className="size-5" />}
+        actions={
+          sessions.length > 0 ? (
+            <Button
+              size="sm"
+              type="button"
+              variant="outline"
+              disabled={logoutAllMutation.isPending}
+              onClick={() => setLogoutAllOpen(true)}
+            >
+              {logoutAllMutation.isPending ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <LogOut className="size-4" />
+              )}
+              {t.sessions.logoutAll}
+            </Button>
+          ) : undefined
+        }
       />
 
       {error ? (
@@ -197,6 +248,38 @@ export default function SessionsPage() {
           </CardContent>
         </Card>
       )}
+      <AlertDialog
+        open={logoutAllOpen}
+        onOpenChange={(open) => {
+          if (!open && logoutAllMutation.isPending) return;
+          setLogoutAllOpen(open);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t.sessions.logoutAllConfirmTitle}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t.sessions.logoutAllConfirmDescription}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={logoutAllMutation.isPending}>
+              {t.sessions.cancel}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={logoutAllMutation.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={(event) => {
+                event.preventDefault();
+                logoutAllMutation.mutate();
+              }}
+            >
+              {logoutAllMutation.isPending && <Loader2 className="size-4 animate-spin" />}
+              {logoutAllMutation.isPending ? t.sessions.loggingOut : t.sessions.logoutAll}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -36,7 +36,7 @@ const createNotification = (data: CreateNotificationRequest) =>
 
 const markNotificationRead = (data: MarkNotificationReadRequest) =>
   executeRequest<MarkNotificationReadResponse['data']>(() =>
-    apiClient.patch(`/notifications/${data.notificationId}/read`),
+    apiClient.patch(`/notifications/${encodeURIComponent(data.notificationId)}/read`),
   );
 
 const getUnreadNotificationCount = () =>

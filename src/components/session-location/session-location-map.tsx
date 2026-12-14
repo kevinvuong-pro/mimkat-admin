@@ -71,6 +71,7 @@ export function SessionLocationMap({ session }: { session: Session }) {
             loading="lazy"
             src={embedUrl}
             referrerPolicy="no-referrer"
+            sandbox="allow-scripts allow-same-origin"
             className="h-[min(60vh,480px)] w-full rounded-lg border"
             title={t.sessions.mapTitle.replace('{location}', location)}
           />

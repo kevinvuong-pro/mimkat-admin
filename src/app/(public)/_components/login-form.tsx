@@ -21,8 +21,8 @@ import {
 import { login } from '@/services/auth';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { resolveSameOriginPath } from '@/lib/utils';
 import { useI18n } from '@/providers/i18n-provider';
+import { resolvePostAuthDestination } from '@/lib/utils';
 import { PasswordInput } from '@/components/ui/password-input';
 
 export function LoginForm() {
@@ -64,12 +64,7 @@ export function LoginForm() {
       onError: (err) => toast.error(err.message),
       onSuccess: () => {
         form.reset();
-        const rawRedirect = searchParams.get('redirect');
-        const safeRedirect =
-          rawRedirect && /^\/(?![\\/])/.test(rawRedirect)
-            ? resolveSameOriginPath(rawRedirect)
-            : null;
-        window.location.href = safeRedirect ?? '/home';
+        window.location.href = resolvePostAuthDestination(searchParams.get('redirect'));
       },
     });
   };
@@ -84,13 +79,7 @@ export function LoginForm() {
             <FormItem>
               <FormLabel>{t.login.email}</FormLabel>
               <FormControl>
-                <Input
-                  id="email"
-                  type="email"
-                  autoComplete="email"
-                  placeholder={t.login.email}
-                  {...field}
-                />
+                <Input type="email" autoComplete="email" placeholder={t.login.email} {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -109,7 +98,7 @@ export function LoginForm() {
               </div>
               <FormControl>
                 <PasswordInput
-                  id="password"
+                  maxLength={128}
                   placeholder={t.login.password}
                   autoComplete="current-password"
                   toggleLabel={t.home.togglePasswordVisibility}

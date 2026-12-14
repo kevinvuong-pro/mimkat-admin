@@ -53,7 +53,9 @@
     "backToConversations": "Quay lại danh sách cuộc trò chuyện",
     "noPermission": "Bạn không có quyền truy cập trò chuyện.",
     "view": "Xem",
-    "newConversation": "Cuộc hội thoại mới"
+    "newConversation": "Cuộc hội thoại mới",
+    "resizeList": "Thay đổi kích thước danh sách hội thoại",
+    "maxMembersError": "Bạn chỉ có thể chọn tối đa 100 thành viên cho mỗi nhóm."
   },
   "home": {
     "light": "Sáng",
@@ -269,7 +271,11 @@
     "status": "Trạng thái",
     "current": "Hiện tại",
     "active": "Đang hoạt động",
-    "openMenu": "Mở menu"
+    "openMenu": "Mở menu",
+    "logoutAll": "Đăng xuất mọi thiết bị",
+    "logoutAllConfirmTitle": "Đăng xuất khỏi tất cả thiết bị?",
+    "logoutAllConfirmDescription": "Thao tác này sẽ kết thúc mọi phiên đăng nhập đang hoạt động, bao gồm cả thiết bị hiện tại. Bạn sẽ cần đăng nhập lại.",
+    "logoutAllSuccess": "Đã đăng xuất khỏi tất cả thiết bị"
   },
   "table": {
     "noResults": "Không có dữ liệu.",

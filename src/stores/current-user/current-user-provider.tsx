@@ -11,7 +11,8 @@ import { CurrentUserState } from '@/types';
 import { useI18n } from '@/providers/i18n-provider';
 import { ErrorState } from '@/components/ui/state-display';
 import { createCurrentUserStore } from './current-user-store';
-import { clearTokens, getAccessToken } from '@/lib/auth/auth-token-storage';
+import { getCurrentPath, buildLoginRedirectPath } from '@/lib/api/api-client-helpers';
+import { clearTokens, getAccessToken, getRefreshToken } from '@/lib/auth/auth-token-storage';
 
 const CurrentUserStoreContext = createContext<null | StoreApi<CurrentUserState>>(null);
 
@@ -43,6 +44,9 @@ export const CurrentUserStoreProvider = ({ children }: { children: React.ReactNo
 
   const syncedUser = useStore(store, (state) => state.currentUser);
 
+  const hasStoredCredentials =
+    typeof window === 'undefined' ? true : Boolean(getAccessToken() || getRefreshToken());
+
   const {
     error,
     refetch,
@@ -51,6 +55,7 @@ export const CurrentUserStoreProvider = ({ children }: { children: React.ReactNo
   } = useQuery({
     staleTime: 60_000,
     queryKey: ['getMe'],
+    enabled: hasStoredCredentials,
     queryFn: getMe,
   });
 
@@ -59,13 +64,14 @@ export const CurrentUserStoreProvider = ({ children }: { children: React.ReactNo
   }, [currentUser, store]);
 
   const shouldLogout =
-    !isLoading && (!getAccessToken() || isAuthError(error) || (!error && !currentUser));
+    !hasStoredCredentials ||
+    (!isLoading && (!getAccessToken() || isAuthError(error) || (!error && !currentUser)));
 
   useEffect(() => {
     if (shouldLogout) {
       clearTokens();
       queryClient.clear();
-      router.replace('/login');
+      router.replace(buildLoginRedirectPath(getCurrentPath()));
     }
   }, [shouldLogout, queryClient, router]);
 

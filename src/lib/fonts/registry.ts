@@ -19,28 +19,33 @@ const inter = Inter({
 });
 
 const jakarta = Plus_Jakarta_Sans({
+  preload: false,
   subsets: ['latin'],
   variable: '--font-jakarta',
 });
 
 const roboto = Roboto({
+  preload: false,
   subsets: ['latin'],
   variable: '--font-roboto',
   weight: ['400', '500', '700'],
 });
 
 const geist = Geist({
+  preload: false,
   subsets: ['latin'],
   variable: '--font-geist',
 });
 
 const poppins = Poppins({
+  preload: false,
   subsets: ['latin'],
   variable: '--font-poppins',
   weight: ['400', '500', '600'],
 });
 
 const outfit = Outfit({
+  preload: false,
   subsets: ['latin'],
   variable: '--font-outfit',
 });
@@ -51,28 +56,33 @@ const geistMono = Geist_Mono({
 });
 
 const dmSans = DM_Sans({
+  preload: false,
   subsets: ['latin'],
   variable: '--font-dm-sans',
 });
 
 const nunito = Nunito({
+  preload: false,
   subsets: ['latin'],
   variable: '--font-nunito',
 });
 
 const gabriela = Gabriela({
   weight: '400',
+  preload: false,
   subsets: ['latin'],
   variable: '--font-gabriela',
 });
 
 const manrope = Manrope({
+  preload: false,
   subsets: ['latin'],
   variable: '--font-manrope',
 });
 
 const greatVibes = Great_Vibes({
   weight: '400',
+  preload: false,
   subsets: ['latin'],
   variable: '--font-great-vibes',
 });

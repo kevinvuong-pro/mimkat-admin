@@ -1,15 +1,37 @@
 'use client';
 
-import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
+
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/providers/i18n-provider';
+import { cn, resolveSameOriginPath } from '@/lib/utils';
+import { getNormalizedApiUrl } from '@/lib/api/api-client';
+
+export const OAUTH_REDIRECT_STORAGE_KEY = 'mimkat-oauth-redirect';
 
 export function GoogleButton({ className, ...props }: React.ComponentProps<typeof Button>) {
   const { t } = useI18n();
 
   const handleGoogleLogin = () => {
+    const apiUrl = getNormalizedApiUrl();
+    if (!apiUrl) {
+      toast.error(t.accessControl.somethingWentWrong);
+      return;
+    }
+
+    try {
+      const searchParams = new URLSearchParams(window.location.search);
+      const safeRedirect = resolveSameOriginPath(searchParams.get('redirect'));
+      if (safeRedirect) {
+        window.sessionStorage.setItem(OAUTH_REDIRECT_STORAGE_KEY, safeRedirect);
+      } else {
+        window.sessionStorage.removeItem(OAUTH_REDIRECT_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore sessionStorage restrictions in private browsing
+    }
+
     const currentOrigin = window.location.origin;
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL;
     const callbackUrl = `${currentOrigin}/auth/callback`;
     const href = `${apiUrl}/auth/google?redirect_url=${encodeURIComponent(callbackUrl)}`;
 

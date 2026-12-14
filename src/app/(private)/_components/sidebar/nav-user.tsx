@@ -61,6 +61,8 @@ export function NavUser() {
   });
 
   const avatarSrc = currentUser?.avatar || DEFAULT_AVATAR_URL;
+  const displayName =
+    currentUser?.fullName || currentUser?.username || currentUser?.email || t.home.profile;
   const profileIdentifier = currentUser?.username || currentUser?.id;
   const profileHref = profileIdentifier ? `/${profileIdentifier}` : '/home';
   const userInitials = getUserInitials(currentUser?.fullName, currentUser?.email);
@@ -80,11 +82,11 @@ export function NavUser() {
                 className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
               >
                 <Avatar className="h-8 w-8 rounded-lg">
-                  <AvatarImage src={avatarSrc} alt={currentUser?.fullName} />
+                  <AvatarImage src={avatarSrc} alt={displayName} />
                   <AvatarFallback className="rounded-lg">{userInitials}</AvatarFallback>
                 </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-medium">{currentUser?.fullName}</span>
+                  <span className="truncate font-medium">{displayName}</span>
                   <span className="text-muted-foreground truncate text-xs">
                     {currentUser?.email}
                   </span>
@@ -105,11 +107,11 @@ export function NavUser() {
                   className="hover:bg-accent focus:bg-accent flex items-center gap-2 px-1 py-1.5 text-left text-sm outline-none"
                 >
                   <Avatar className="h-8 w-8 rounded-lg">
-                    <AvatarImage src={avatarSrc} alt={currentUser?.fullName} />
+                    <AvatarImage src={avatarSrc} alt={displayName} />
                     <AvatarFallback className="rounded-lg">{userInitials}</AvatarFallback>
                   </Avatar>
                   <div className="grid flex-1 text-left text-sm leading-tight">
-                    <span className="truncate font-medium">{currentUser?.fullName}</span>
+                    <span className="truncate font-medium">{displayName}</span>
                     <span className="text-muted-foreground truncate text-xs">
                       {currentUser?.email}
                     </span>

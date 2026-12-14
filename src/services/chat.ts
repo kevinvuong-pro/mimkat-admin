@@ -2,7 +2,9 @@ import type {
   IceServersResponse,
   UnreadSummaryResponse,
   ChatSearchUsersRequest,
+  GetConversationRequest,
   SendChatMessageRequest,
+  GetConversationResponse,
   ListChatMessagesRequest,
   SearchChatUsersResponse,
   SendChatMessageResponse,
@@ -37,7 +39,7 @@ const searchChatUsers = (data: ChatSearchUsersRequest) =>
 
 const sendChatMessage = (data: SendChatMessageRequest) =>
   executeRequest<SendChatMessageResponse['data']>(() =>
-    apiClient.post(`/chat/conversations/${data.conversationId}/messages`, {
+    apiClient.post(`/chat/conversations/${encodeURIComponent(data.conversationId)}/messages`, {
       content: data.content,
     }),
   );
@@ -47,9 +49,14 @@ const getUnreadSummary = () =>
 
 const listChatMessages = (data: ListChatMessagesRequest) =>
   executeRequest<ListChatMessagesResponse['data']>(() =>
-    apiClient.get(`/chat/conversations/${data.conversationId}/messages`, {
+    apiClient.get(`/chat/conversations/${encodeURIComponent(data.conversationId)}/messages`, {
       params: { page: data.page, limit: data.limit },
     }),
+  );
+
+const getConversation = (data: GetConversationRequest) =>
+  executeRequest<GetConversationResponse['data']>(() =>
+    apiClient.get(`/chat/conversations/${encodeURIComponent(data.conversationId)}`),
   );
 
 const listConversations = (data: ListConversationsRequest) =>
@@ -59,12 +66,12 @@ const listConversations = (data: ListConversationsRequest) =>
 
 const markConversationRead = (data: MarkConversationReadRequest) =>
   executeRequest<MarkConversationReadResponse['data']>(() =>
-    apiClient.post(`/chat/conversations/${data.conversationId}/read`),
+    apiClient.post(`/chat/conversations/${encodeURIComponent(data.conversationId)}/read`),
   );
 
 const addConversationMembers = (data: ManageConversationMembersRequest) =>
   executeRequest<ManageConversationMembersResponse['data']>(() =>
-    apiClient.post(`/chat/conversations/${data.conversationId}/members`, {
+    apiClient.post(`/chat/conversations/${encodeURIComponent(data.conversationId)}/members`, {
       memberIds: data.memberIds,
     }),
   );
@@ -76,12 +83,12 @@ const createGroupConversation = (data: CreateGroupConversationRequest) =>
 
 const deleteGroupConversation = (data: DeleteGroupConversationRequest) =>
   executeRequest<DeleteGroupConversationResponse['data']>(() =>
-    apiClient.delete(`/chat/conversations/${data.conversationId}`),
+    apiClient.delete(`/chat/conversations/${encodeURIComponent(data.conversationId)}`),
   );
 
 const updateGroupConversation = (data: UpdateGroupConversationRequest) =>
   executeRequest<UpdateGroupConversationResponse['data']>(() =>
-    apiClient.patch(`/chat/conversations/${data.conversationId}`, {
+    apiClient.patch(`/chat/conversations/${encodeURIComponent(data.conversationId)}`, {
       title: data.title,
     }),
   );
@@ -93,11 +100,14 @@ const createDirectConversation = (data: CreateDirectConversationRequest) =>
 
 const removeConversationMember = (data: RemoveConversationMemberRequest) =>
   executeRequest<RemoveConversationMemberResponse['data']>(() =>
-    apiClient.delete(`/chat/conversations/${data.conversationId}/members/${data.memberId}`),
+    apiClient.delete(
+      `/chat/conversations/${encodeURIComponent(data.conversationId)}/members/${encodeURIComponent(data.memberId)}`,
+    ),
   );
 
 export {
   getIceServers,
+  getConversation,
   searchChatUsers,
   sendChatMessage,
   getUnreadSummary,

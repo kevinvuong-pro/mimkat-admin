@@ -1,7 +1,8 @@
 'use client';
 
-import { MessageCircle } from 'lucide-react';
+import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { Loader2, MessageCircle } from 'lucide-react';
 
 import { useI18n } from '@/providers/i18n-provider';
 import { hasPermission } from '@/lib/auth/permissions';
@@ -9,7 +10,7 @@ import { EmptyState } from '@/components/ui/state-display';
 import { ChatWorkspace } from '@/components/chat/chat-workspace';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 
-export default function MessagePage() {
+function MessagePageContent() {
   const { t } = useI18n();
 
   const searchParams = useSearchParams();
@@ -21,6 +22,7 @@ export default function MessagePage() {
   const permissions = currentUser.permissions ?? [];
   const canCall = hasPermission(permissions, 'chat', 'call');
   const canReadChat = hasPermission(permissions, 'chat', 'read');
+  const isSystemAdmin = hasPermission(permissions, '*', '*');
   const canSendMessages = hasPermission(permissions, 'chat', 'send');
   const canManageGroups = hasPermission(permissions, 'chat', 'manage_groups');
 
@@ -31,10 +33,25 @@ export default function MessagePage() {
   return (
     <ChatWorkspace
       canCall={canCall}
+      isSystemAdmin={isSystemAdmin}
       currentUserId={currentUser.id}
       canManageGroups={canManageGroups}
       canSendMessages={canSendMessages}
       initialConversationId={searchParams.get('conversation') ?? undefined}
     />
+  );
+}
+
+export default function MessagePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-0 flex-1 items-center justify-center p-6">
+          <Loader2 className="text-muted-foreground size-6 animate-spin" />
+        </div>
+      }
+    >
+      <MessagePageContent />
+    </Suspense>
   );
 }

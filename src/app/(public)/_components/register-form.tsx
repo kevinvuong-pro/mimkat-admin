@@ -17,12 +17,16 @@ import {
   FormControl,
   FormMessage,
 } from '@/components/ui/form';
+import {
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_COMPLEXITY_REGEX,
+} from '@/lib/validation/password';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/providers/i18n-provider';
 import { register, resendVerification } from '@/services/auth';
 import { PasswordInput, PasswordRequirements } from '@/components/ui/password-input';
-import { PASSWORD_MIN_LENGTH, PASSWORD_COMPLEXITY_REGEX } from '@/lib/validation/password';
 
 export function RegisterForm() {
   const { t } = useI18n();
@@ -54,6 +58,7 @@ export function RegisterForm() {
           password: z
             .string()
             .min(PASSWORD_MIN_LENGTH, t.register.passwordMinLength)
+            .max(PASSWORD_MAX_LENGTH)
             .regex(PASSWORD_COMPLEXITY_REGEX, t.resetPassword.passwordPattern),
         })
         .refine((data) => data.password === data.confirmPassword, {
@@ -120,15 +125,12 @@ export function RegisterForm() {
             <FormItem>
               <FormLabel>{t.register.email}</FormLabel>
               <FormControl>
-                <div className="relative">
-                  <Input
-                    id="email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder={t.register.email}
-                    {...field}
-                  />
-                </div>
+                <Input
+                  type="email"
+                  autoComplete="email"
+                  placeholder={t.register.email}
+                  {...field}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -142,8 +144,8 @@ export function RegisterForm() {
               <FormLabel>{t.register.password}</FormLabel>
               <FormControl>
                 <PasswordInput
-                  id="password"
                   autoComplete="new-password"
+                  maxLength={PASSWORD_MAX_LENGTH}
                   placeholder={t.register.password}
                   toggleLabel={t.home.togglePasswordVisibility}
                   {...field}
@@ -170,8 +172,8 @@ export function RegisterForm() {
               <FormLabel>{t.register.confirmPassword}</FormLabel>
               <FormControl>
                 <PasswordInput
-                  id="confirmPassword"
                   autoComplete="new-password"
+                  maxLength={PASSWORD_MAX_LENGTH}
                   placeholder={t.register.confirmPassword}
                   toggleLabel={t.home.togglePasswordVisibility}
                   {...field}

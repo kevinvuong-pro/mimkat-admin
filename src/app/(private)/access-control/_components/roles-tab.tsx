@@ -173,6 +173,7 @@ export function RolesTab({
                 onChange={setRoleSearch}
                 clearLabel={t.accessControl.clearSearch}
                 placeholder={t.accessControl.searchRolesPlaceholder}
+                showClear={Boolean(roleSearch || submittedRoleSearch)}
                 onClear={() => {
                   setRoleSearch('');
                   setSubmittedRoleSearch('');

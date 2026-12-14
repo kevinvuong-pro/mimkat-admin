@@ -4,10 +4,10 @@ import Link from 'next/link';
 import { Bell, ArrowRight, ShieldCheck, MessageCircle, LayoutDashboard } from 'lucide-react';
 
 import { useI18n } from '@/providers/i18n-provider';
-import { hasPermission } from '@/lib/auth/permissions';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/ui/state-display';
 import { UnreadBadge } from '@/components/ui/unread-badge';
+import { hasPermission, canViewAccessControl } from '@/lib/auth/permissions';
 import { useChatUnreadStore } from '@/stores/chat-unread/chat-unread-provider';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
@@ -22,11 +22,14 @@ export default function HomePage() {
 
   const permissions = currentUser?.permissions ?? [];
   const canReadChat = hasPermission(permissions, 'chat', 'read');
-  const canReadRoles = hasPermission(permissions, 'roles', 'read');
+  const canAccessControl = canViewAccessControl(permissions);
   const canReadNotifications = hasPermission(permissions, 'notifications', 'read');
 
   const displayName =
-    currentUser?.fullName || currentUser?.username || currentUser?.email || 'User';
+    currentUser?.fullName ||
+    currentUser?.username ||
+    currentUser?.email ||
+    t.accessControl.roleUser;
 
   const quickActions = [
     ...(canReadChat
@@ -51,7 +54,7 @@ export default function HomePage() {
           },
         ]
       : []),
-    ...(canReadRoles
+    ...(canAccessControl
       ? [
           {
             badge: 0,

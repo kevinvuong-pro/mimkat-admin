@@ -29,7 +29,6 @@ import {
   TableHead,
   TableHeader,
 } from '@/components/ui/table';
-import type { RbacUser } from '@/types/rbac';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { getNextPageParam } from '@/lib/utils';
@@ -38,6 +37,8 @@ import { PaginationBar } from './pagination-bar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
 import { listRoles, listUsers } from '@/services/rbac';
+import type { RbacRole, RbacUser } from '@/types/rbac';
+import { ErrorState } from '@/components/ui/state-display';
 import { errorMessage, formatRoleName, getUserInitials } from './shared';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
@@ -74,7 +75,6 @@ export function UsersTab({ isSaving, isSystemAdmin, onAssignRoles }: UsersTabPro
   const handleSearchSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmed = searchInput.trim();
-    if (!trimmed) return;
     if (trimmed !== submittedSearch) setPage(1);
     setSubmittedSearch(trimmed);
   };
@@ -117,7 +117,7 @@ export function UsersTab({ isSaving, isSystemAdmin, onAssignRoles }: UsersTabPro
               placeholder={t.accessControl.searchUsersPlaceholder}
               onChange={(event) => setSearchInput(event.target.value)}
             />
-            {searchInput && (
+            {(searchInput || submittedSearch) && (
               <button
                 type="button"
                 aria-label={t.accessControl.clearSearch}
@@ -136,12 +136,6 @@ export function UsersTab({ isSaving, isSystemAdmin, onAssignRoles }: UsersTabPro
 
         <CardContent className="p-0">
           <div className="p-4 sm:p-5">
-            {usersQuery.error && (
-              <p role="alert" className="text-destructive mb-4 text-sm">
-                {errorMessage(usersQuery.error, t.accessControl.somethingWentWrong)}
-              </p>
-            )}
-
             {usersQuery.isLoading ? (
               <div className="divide-y rounded-lg border">
                 {Array.from({ length: 6 }).map((_, index) => (
@@ -158,6 +152,12 @@ export function UsersTab({ isSaving, isSystemAdmin, onAssignRoles }: UsersTabPro
                   </div>
                 ))}
               </div>
+            ) : usersQuery.error ? (
+              <ErrorState
+                retryLabel={t.home.retry}
+                onRetry={() => void usersQuery.refetch()}
+                title={errorMessage(usersQuery.error, t.accessControl.somethingWentWrong)}
+              />
             ) : !users.length ? (
               <div className="text-muted-foreground flex flex-col items-center gap-2.5 rounded-lg border px-4 py-12 text-center">
                 <UsersRound className="size-8 opacity-40" />
@@ -421,8 +421,26 @@ function UserRoleSheet({
   );
   const availableRoles = useMemo(() => {
     const roles = rolesQuery.data?.pages.flatMap(({ items }) => items) ?? [];
-    return roles.filter((role) => !hideSystemAdminRole || role.name !== 'system-admin');
-  }, [rolesQuery.data, hideSystemAdminRole]);
+    const byId = new Map<string, RbacRole & { isFallback?: boolean }>(
+      roles.map((role) => [role.id, role]),
+    );
+    if (!submittedRoleSearch) {
+      for (const assigned of user?.roles ?? []) {
+        if (!byId.has(assigned.role.id)) {
+          byId.set(assigned.role.id, {
+            ...assigned.role,
+            permissions: [],
+            isFallback: true,
+            description: null,
+            _count: { users: 0 },
+          });
+        }
+      }
+    }
+    return Array.from(byId.values()).filter(
+      (role) => !hideSystemAdminRole || role.name !== 'system-admin',
+    );
+  }, [rolesQuery.data, hideSystemAdminRole, submittedRoleSearch, user]);
 
   const handleRoleSearchSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -474,7 +492,7 @@ function UserRoleSheet({
               placeholder={t.accessControl.searchRolesPlaceholder}
               onChange={(event) => setRoleSearch(event.target.value)}
             />
-            {roleSearch && (
+            {(roleSearch || submittedRoleSearch) && (
               <button
                 type="button"
                 aria-label={t.accessControl.clearSearch}
@@ -498,9 +516,11 @@ function UserRoleSheet({
               ))}
             </div>
           ) : rolesQuery.error ? (
-            <p role="alert" className="text-destructive py-4 text-center text-sm">
-              {errorMessage(rolesQuery.error, t.accessControl.somethingWentWrong)}
-            </p>
+            <ErrorState
+              retryLabel={t.home.retry}
+              onRetry={() => void rolesQuery.refetch()}
+              title={errorMessage(rolesQuery.error, t.accessControl.somethingWentWrong)}
+            />
           ) : (
             <div className="space-y-2">
               {availableRoles.map((role) => {
@@ -540,12 +560,14 @@ function UserRoleSheet({
                           {role.description}
                         </span>
                       )}
-                      <span className="text-muted-foreground mt-1 block text-[11px]">
-                        {role.permissions.length}{' '}
-                        {role.permissions.length === 1
-                          ? t.accessControl.permissionSingular
-                          : t.accessControl.permissionPlural}
-                      </span>
+                      {!role.isFallback && (
+                        <span className="text-muted-foreground mt-1 block text-[11px]">
+                          {role.permissions.length}{' '}
+                          {role.permissions.length === 1
+                            ? t.accessControl.permissionSingular
+                            : t.accessControl.permissionPlural}
+                        </span>
+                      )}
                     </span>
                   </label>
                 );

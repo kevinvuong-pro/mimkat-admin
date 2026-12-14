@@ -44,6 +44,7 @@ import { PaginationBar } from './pagination-bar';
 import type { RbacPermission } from '@/types/rbac';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
+import { ErrorState } from '@/components/ui/state-display';
 import { listPermissions, listPermissionResources } from '@/services/rbac';
 import { errorMessage, createPermissionSchema, type PermissionFormValues } from './shared';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
@@ -161,12 +162,6 @@ export function PermissionsTab({
 
         <CardContent className="p-0">
           <div className="p-4 sm:p-5">
-            {permissionsQuery.error && (
-              <p role="alert" className="text-destructive mb-4 text-sm">
-                {errorMessage(permissionsQuery.error, t.accessControl.somethingWentWrong)}
-              </p>
-            )}
-
             {permissionsQuery.isLoading ? (
               <div className="divide-y rounded-lg border">
                 {Array.from({ length: 6 }).map((_, index) => (
@@ -180,6 +175,12 @@ export function PermissionsTab({
                   </div>
                 ))}
               </div>
+            ) : permissionsQuery.error ? (
+              <ErrorState
+                retryLabel={t.home.retry}
+                onRetry={() => void permissionsQuery.refetch()}
+                title={errorMessage(permissionsQuery.error, t.accessControl.somethingWentWrong)}
+              />
             ) : !permissions.length ? (
               <div className="text-muted-foreground flex flex-col items-center gap-2.5 rounded-lg border px-4 py-12 text-center">
                 <KeyRound className="size-8 opacity-40" />
@@ -424,7 +425,6 @@ function PermissionDialog({ mode, onClose, isSaving, onSubmit }: PermissionDialo
                           spellCheck={false}
                           autoCapitalize="none"
                           className="font-mono md:text-sm"
-                          aria-label={t.accessControl.resourceAriaLabel}
                           placeholder={t.accessControl.resourcePlaceholder}
                         />
                       </FormControl>
@@ -446,7 +446,6 @@ function PermissionDialog({ mode, onClose, isSaving, onSubmit }: PermissionDialo
                           spellCheck={false}
                           autoCapitalize="none"
                           className="font-mono md:text-sm"
-                          aria-label={t.accessControl.actionAriaLabel}
                           placeholder={t.accessControl.actionPlaceholder}
                         />
                       </FormControl>
@@ -467,7 +466,6 @@ function PermissionDialog({ mode, onClose, isSaving, onSubmit }: PermissionDialo
                         {...field}
                         maxLength={200}
                         className="md:text-sm"
-                        aria-label={t.accessControl.descriptionAriaLabel}
                         placeholder={t.accessControl.descriptionPlaceholder}
                       />
                     </FormControl>

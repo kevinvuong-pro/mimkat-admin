@@ -7,6 +7,7 @@ import {
   withRefreshLock,
   isRefreshEndpoint,
   extractBearerToken,
+  isPublicAuthEndpoint,
   isTerminalRefreshError,
   MissingRefreshTokenError,
 } from './api-client-helpers';
@@ -18,12 +19,17 @@ import {
 } from '../auth/auth-token-storage';
 import { getDeviceHeaders } from '../device/device-info';
 
-const getApiUrl = (): string => {
+export const getNormalizedApiUrl = (): string | undefined => {
   const url = process.env.NEXT_PUBLIC_API_URL?.trim();
+  return url ? url.replace(/\/+$/, '') : undefined;
+};
+
+export const getApiUrl = (): string => {
+  const url = getNormalizedApiUrl();
   if (!url) {
     throw new Error('NEXT_PUBLIC_API_URL is not configured');
   }
-  return url.replace(/\/+$/, '');
+  return url;
 };
 
 let isRefreshing = false;
@@ -31,13 +37,17 @@ const refreshQueue = new RefreshQueue();
 
 const apiClient = axios.create({
   timeout: 30_000,
-  baseURL: process.env.NEXT_PUBLIC_API_URL,
+  baseURL: getNormalizedApiUrl(),
   headers: { 'Content-Type': 'application/json' },
 });
 apiClient.interceptors.request.use(async (config) => {
-  const accessToken = getAccessToken();
+  const accessToken = isPublicAuthEndpoint(config.url) ? null : getAccessToken();
 
-  if (accessToken) config.headers.Authorization = `Bearer ${accessToken}`;
+  if (accessToken) {
+    config.headers.Authorization = `Bearer ${accessToken}`;
+  } else if (config.headers && 'Authorization' in config.headers) {
+    delete config.headers.Authorization;
+  }
   Object.assign(config.headers, await getDeviceHeaders());
 
   return config;

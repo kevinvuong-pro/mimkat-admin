@@ -8,6 +8,8 @@ import {
   withRefreshLock,
   isRefreshEndpoint,
   extractBearerToken,
+  isPublicAuthEndpoint,
+  buildLoginRedirectPath,
   isTerminalRefreshError,
   MissingRefreshTokenError,
 } from './api-client-helpers';
@@ -41,12 +43,27 @@ describe('api-client helpers', () => {
     expect(secondReject).toHaveBeenCalledWith(error);
   });
 
-  it('identifies login, refresh, and logout endpoints', () => {
+  it('identifies login, refresh, logout, register, and verification endpoints', () => {
     expect(isRefreshEndpoint('/auth/login')).toBe(true);
     expect(isRefreshEndpoint('/auth/refresh')).toBe(true);
     expect(isRefreshEndpoint('/auth/logout')).toBe(true);
+    expect(isRefreshEndpoint('/auth/register')).toBe(true);
+    expect(isRefreshEndpoint('/verification/forgot-password')).toBe(true);
     expect(isRefreshEndpoint('/users/me')).toBe(false);
     expect(isRefreshEndpoint()).toBe(false);
+
+    expect(isPublicAuthEndpoint('/auth/register')).toBe(true);
+    expect(isPublicAuthEndpoint('/verification/email')).toBe(true);
+    expect(isPublicAuthEndpoint('/auth/logout')).toBe(false);
+    expect(isPublicAuthEndpoint('/users/me')).toBe(false);
+  });
+
+  it('builds safe login redirect URLs without double-wrapping /login', () => {
+    expect(buildLoginRedirectPath('/messages?conversation=123')).toBe(
+      '/login?redirect=%2Fmessages%3Fconversation%3D123',
+    );
+    expect(buildLoginRedirectPath('/login')).toBe('/login');
+    expect(buildLoginRedirectPath('/login?redirect=%2Fhome')).toBe('/login');
   });
 
   it('extracts bearer tokens from plain objects and AxiosHeaders', () => {

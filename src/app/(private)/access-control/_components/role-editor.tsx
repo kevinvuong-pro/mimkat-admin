@@ -61,6 +61,18 @@ export function RoleEditor({
 }: RoleEditorProps) {
   const { t } = useI18n();
 
+  const mergedCatalog = useMemo(() => {
+    const byId = new Map<string, RbacPermission>();
+    for (const permission of catalog) {
+      byId.set(permission.id, permission);
+    }
+    for (const entry of role?.permissions ?? []) {
+      if (!byId.has(entry.permission.id)) {
+        byId.set(entry.permission.id, entry.permission);
+      }
+    }
+    return Array.from(byId.values());
+  }, [catalog, role]);
   const initialPermissionIds = useMemo(
     () => (role?.permissions.map(({ permission }) => permission.id) ?? []).sort(),
     [role],
@@ -85,7 +97,7 @@ export function RoleEditor({
     const query = permSearch.trim().toLowerCase();
     const groups: Record<string, RbacPermission[]> = {};
 
-    for (const permission of catalog) {
+    for (const permission of mergedCatalog) {
       if (showSelectedOnly && !permissionIdSet.has(permission.id)) continue;
       if (query) {
         const matches =
@@ -99,7 +111,7 @@ export function RoleEditor({
     }
 
     return Object.entries(groups);
-  }, [catalog, permSearch, showSelectedOnly, permissionIdSet]);
+  }, [mergedCatalog, permSearch, showSelectedOnly, permissionIdSet]);
 
   const allCollapsed =
     permissionsByResource.length > 0 &&
@@ -209,6 +221,7 @@ export function RoleEditor({
               <div className="bg-muted inline-flex shrink-0 rounded-md p-0.5">
                 <button
                   type="button"
+                  aria-pressed={!showSelectedOnly}
                   onClick={() => setShowSelectedOnly(false)}
                   className={`rounded-sm px-2 py-1 text-xs font-medium whitespace-nowrap transition-colors sm:px-2.5 ${
                     !showSelectedOnly
@@ -220,6 +233,7 @@ export function RoleEditor({
                 </button>
                 <button
                   type="button"
+                  aria-pressed={showSelectedOnly}
                   onClick={() => setShowSelectedOnly(true)}
                   className={`rounded-sm px-2 py-1 text-xs font-medium whitespace-nowrap tabular-nums transition-colors sm:px-2.5 ${
                     showSelectedOnly
@@ -399,7 +413,7 @@ export function RoleEditor({
           <div className="flex items-center gap-2 text-xs">
             <span className="text-muted-foreground">
               {role
-                ? t.accessControl.usersWithRole.replace('{count}', String(role._count.users))
+                ? t.accessControl.usersWithRole.replace('{count}', String(role._count?.users ?? 0))
                 : t.accessControl.changesImmediate}
             </span>
             {hasUnsavedChanges && isEditable && (

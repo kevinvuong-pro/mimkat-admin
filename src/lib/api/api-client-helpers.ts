@@ -163,16 +163,30 @@ const isTerminalRefreshError = (error: unknown): boolean => {
   return false;
 };
 
+const PUBLIC_AUTH_PATHS = ['/auth/login', '/auth/refresh', '/auth/register', '/verification/'];
+
+const isPublicAuthEndpoint = (url?: string): boolean =>
+  PUBLIC_AUTH_PATHS.some((path) => url?.includes(path));
+
 const isRefreshEndpoint = (url?: string): boolean =>
-  ['/auth/login', '/auth/refresh', '/auth/logout'].some((path) => url?.includes(path));
+  ['/auth/login', '/auth/refresh', '/auth/logout', '/auth/register', '/verification/'].some(
+    (path) => url?.includes(path),
+  );
 
 const getCurrentPath = (): string =>
   typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '/';
 
+const buildLoginRedirectPath = (currentPath: string): string => {
+  if (!currentPath || currentPath === '/login' || currentPath.startsWith('/login?')) {
+    return '/login';
+  }
+  return `/login?redirect=${encodeURIComponent(currentPath)}`;
+};
+
 const redirectToLogin = (currentPath: string): void => {
   if (typeof window !== 'undefined') {
     if (window.location.pathname === '/login') return;
-    window.location.href = `/login?redirect=${encodeURIComponent(currentPath)}`;
+    window.location.href = buildLoginRedirectPath(currentPath);
   }
 };
 
@@ -183,6 +197,8 @@ export {
   withRefreshLock,
   isRefreshEndpoint,
   extractBearerToken,
+  isPublicAuthEndpoint,
   isTerminalRefreshError,
+  buildLoginRedirectPath,
   MissingRefreshTokenError,
 };

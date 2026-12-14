@@ -1,6 +1,15 @@
-const CACHE_NAME = 'mimkat-admin-runtime-v1';
+const CACHE_NAME = 'mimkat-admin-runtime-v2';
+const OFFLINE_URL = '/offline.html';
 
-self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.add(OFFLINE_URL))
+      .catch(() => undefined)
+      .then(() => self.skipWaiting()),
+  );
+});
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
@@ -18,7 +27,7 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(
     fetch(event.request).catch(() =>
-      caches.match('/').then((response) => response || Response.error()),
+      caches.match(OFFLINE_URL).then((response) => response || Response.error()),
     ),
   );
 });
@@ -47,6 +56,7 @@ self.addEventListener('push', (event) => {
       url: data.url || '/',
       type: data.type || 'notification',
       conversationId: data.conversationId || null,
+      notificationId: data.notificationId || null,
     },
     ...(isIncomingCall
       ? {
@@ -60,23 +70,25 @@ self.addEventListener('push', (event) => {
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
-      const visibleClients = clients.filter((client) => client.visibilityState === 'visible');
-      const targetClient = visibleClients.find((client) => client.focused) || visibleClients[0];
+      // Only suppress OS showNotification when a window client is actively focused
+      // to comply with Chromium userVisibleOnly background push requirements.
+      const focusedClient = clients.find((client) => client.focused);
 
-      if (targetClient) {
+      if (focusedClient) {
         if (isIncomingCall) {
-          targetClient.postMessage({
+          focusedClient.postMessage({
             type: 'MIMKAT_INCOMING_CALL_PUSH',
             conversationId: data.conversationId || null,
           });
 
           return undefined;
         }
-        targetClient.postMessage({
+        focusedClient.postMessage({
           title,
           body: options.body,
           url: options.data.url,
           type: 'MIMKAT_PUSH_NOTIFICATION',
+          notificationId: data.notificationId || null,
         });
 
         return undefined;
@@ -88,17 +100,26 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const requestedUrl = new URL(event.notification.data?.url || '/', self.location.origin);
-  const targetUrl =
-    requestedUrl.origin === self.location.origin
-      ? requestedUrl
-      : new URL('/', self.location.origin);
+  let targetUrl;
+  try {
+    const requestedUrl = new URL(event.notification.data?.url || '/', self.location.origin);
+    targetUrl =
+      requestedUrl.origin === self.location.origin
+        ? requestedUrl
+        : new URL('/', self.location.origin);
+  } catch {
+    targetUrl = new URL('/', self.location.origin);
+  }
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
-      const client = clients.find(
-        (candidate) => new URL(candidate.url).origin === self.location.origin,
-      );
+      const client = clients.find((candidate) => {
+        try {
+          return new URL(candidate.url).origin === self.location.origin;
+        } catch {
+          return false;
+        }
+      });
 
       if (client) {
         return client

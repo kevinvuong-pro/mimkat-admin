@@ -47,7 +47,12 @@ export function ChatMessageComposer({
         onChange={(event) => setMessageText(event.target.value)}
         className="bg-background max-h-32 min-h-10 resize-none py-2.5 text-sm"
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && !event.shiftKey) {
+          if (
+            event.key === 'Enter' &&
+            !event.shiftKey &&
+            !event.nativeEvent.isComposing &&
+            event.keyCode !== 229
+          ) {
             event.preventDefault();
             void submitCurrentMessage();
           }

@@ -7,6 +7,7 @@ import { useRef, useEffect, useCallback } from 'react';
 
 import type { ChatMessage } from '@/types';
 import { getUnreadSummary } from '@/services/chat';
+import { resolveSameOriginPath } from '@/lib/utils';
 import { useI18n } from '@/providers/i18n-provider';
 import { hasPermission } from '@/lib/auth/permissions';
 import { prependChatMessageToCache } from '@/lib/chat/chat-cache';
@@ -44,10 +45,6 @@ export function useChatRealtime() {
     activeConversationIdRef.current = activeConversationId;
   }, [activeConversationId]);
 
-  const handleNotificationNew = useCallback(() => {
-    incrementNotificationUnread();
-    void queryClient.invalidateQueries({ queryKey: ['notifications'] });
-  }, [incrementNotificationUnread, queryClient]);
   const refreshChatUnreadSummary = useCallback(() => {
     void getUnreadSummary()
       .then((summary) => {
@@ -58,6 +55,38 @@ export function useChatRealtime() {
       })
       .catch(() => {});
   }, [setUnreadSummary]);
+  const handleNotificationNew = useCallback(
+    (payload?: {
+      id?: string;
+      url?: null | string;
+      body?: null | string;
+      title?: null | string;
+    }) => {
+      incrementNotificationUnread();
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+
+      if (payload?.title) {
+        const safePath = resolveSameOriginPath(payload.url ?? undefined);
+        const toastId = payload.id ? `notification-${payload.id}` : undefined;
+        toast(payload.title, {
+          id: toastId,
+          description: payload.body ?? undefined,
+          ...(safePath
+            ? {
+                action: {
+                  label: t.chat.view,
+                  onClick: () => {
+                    if (toastId) toast.dismiss(toastId);
+                    router.push(safePath);
+                  },
+                },
+              }
+            : {}),
+        });
+      }
+    },
+    [incrementNotificationUnread, queryClient, router, t.chat.view],
+  );
   const handleConversationUpdated = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
   }, [queryClient]);
@@ -78,15 +107,20 @@ export function useChatRealtime() {
     (payload: { unreadCount: number; message: ChatMessage; conversationId: string }) => {
       const { message, unreadCount, conversationId } = payload;
 
-      setConversationUnread(conversationId, unreadCount);
-      prependChatMessageToCache(queryClient, conversationId, message);
-      void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
-
       const isHidden = document.visibilityState !== 'visible';
       const senderName =
         message.sender?.fullName || message.sender?.username || t.chat.otherParticipant;
       const isOwnMessage = message.senderId === (currentUserId ?? '');
       const isViewingConversation = activeConversationIdRef.current === conversationId;
+
+      if (isOwnMessage || (isViewingConversation && !isHidden)) {
+        markConversationReadStore(conversationId);
+      } else {
+        setConversationUnread(conversationId, unreadCount);
+      }
+
+      prependChatMessageToCache(queryClient, conversationId, message);
+      void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
 
       if (!isOwnMessage && !isViewingConversation) {
         toast(`${senderName}: ${message.content}`, {
@@ -108,6 +142,7 @@ export function useChatRealtime() {
     [
       router,
       setConversationUnread,
+      markConversationReadStore,
       queryClient,
       currentUserId,
       t.chat.otherParticipant,
@@ -191,6 +226,7 @@ export function useChatRealtime() {
       socket.on('message:new', handleMessageNew);
       socket.on('conversation:new', handleConversationNew);
       socket.on('conversation:updated', handleConversationUpdated);
+      socket.on('conversation:read', handleConversationChange);
       socket.on('conversation:removed', handleConversationChange);
       socket.on('conversation:deleted', handleConversationChange);
     }
@@ -203,6 +239,7 @@ export function useChatRealtime() {
         socket.off('message:new', handleMessageNew);
         socket.off('conversation:new', handleConversationNew);
         socket.off('conversation:updated', handleConversationUpdated);
+        socket.off('conversation:read', handleConversationChange);
         socket.off('conversation:removed', handleConversationChange);
         socket.off('conversation:deleted', handleConversationChange);
       }
@@ -225,4 +262,18 @@ export function useChatRealtime() {
   useEffect(() => {
     syncUnreadCounts(true);
   }, [syncUnreadCounts]);
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    const handleSwPush = (event: MessageEvent<{ type?: string }>) => {
+      if (event.data?.type !== 'MIMKAT_PUSH_NOTIFICATION' || !canReadNotifications) return;
+      void getUnreadNotificationCount()
+        .then((result) => {
+          setNotificationUnreadCount(result?.unreadCount ?? 0);
+        })
+        .catch(() => {});
+    };
+    navigator.serviceWorker.addEventListener('message', handleSwPush);
+    return () => navigator.serviceWorker.removeEventListener('message', handleSwPush);
+  }, [canReadNotifications, setNotificationUnreadCount]);
 }
