@@ -38,49 +38,84 @@ function SheetOverlay({
   );
 }
 
-function useRestoreViewportOnKeyboardClose() {
+function isTextInputElement(element: Element | null): boolean {
+  if (!(element instanceof HTMLElement)) return false;
+  const tag = element.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || element.isContentEditable;
+}
+
+function useRestoreViewportOnKeyboardClose(contentRef: React.RefObject<HTMLDivElement | null>) {
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
 
     const lockedScrollY = window.scrollY;
-    let timer: null | ReturnType<typeof setTimeout> = null;
+    const timers: Array<ReturnType<typeof setTimeout>> = [];
 
-    const resetViewportOffset = () => {
+    const clearTimers = () => {
+      while (timers.length > 0) {
+        const timer = timers.pop();
+        if (timer) clearTimeout(timer);
+      }
+    };
+
+    const resetViewport = () => {
       const vv = window.visualViewport;
       const isKeyboardClosed = !vv || vv.height >= window.innerHeight - 20;
-      if (!isKeyboardClosed) return;
+      if (!isKeyboardClosed && isTextInputElement(document.activeElement)) return;
 
-      const hasViewportOffset = Boolean(vv && vv.offsetTop > 0);
-      if (window.scrollY !== lockedScrollY || hasViewportOffset) {
-        if (window.scrollY === lockedScrollY && hasViewportOffset) {
-          window.scrollTo(0, lockedScrollY + 1);
-        }
-        window.scrollTo(0, lockedScrollY);
+      if (window.scrollY === lockedScrollY) {
+        window.scrollTo(0, lockedScrollY + 1);
+      }
+      window.scrollTo(0, lockedScrollY);
+
+      const el = contentRef.current;
+      if (el) {
+        el.style.transform = 'translateZ(0)';
+        requestAnimationFrame(() => {
+          el.style.transform = '';
+        });
       }
     };
 
     const scheduleReset = () => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        timer = null;
-        resetViewportOffset();
-      }, 60);
+      clearTimers();
+      // iOS keyboard dismiss animation takes ~250-350ms, so check at multiple intervals.
+      timers.push(setTimeout(resetViewport, 100));
+      timers.push(setTimeout(resetViewport, 300));
+      timers.push(setTimeout(resetViewport, 500));
     };
 
     const handleFocusOut = () => {
-      scheduleReset();
+      requestAnimationFrame(() => {
+        if (!isTextInputElement(document.activeElement)) {
+          scheduleReset();
+        }
+      });
+    };
+
+    const handleViewportChange = () => {
+      const vv = window.visualViewport;
+      if (
+        vv &&
+        vv.height >= window.innerHeight - 20 &&
+        !isTextInputElement(document.activeElement)
+      ) {
+        scheduleReset();
+      }
     };
 
     const vv = window.visualViewport;
     document.addEventListener('focusout', handleFocusOut);
-    vv?.addEventListener('resize', scheduleReset);
+    vv?.addEventListener('resize', handleViewportChange);
+    vv?.addEventListener('scroll', handleViewportChange);
 
     return () => {
-      if (timer) clearTimeout(timer);
+      clearTimers();
       document.removeEventListener('focusout', handleFocusOut);
-      vv?.removeEventListener('resize', scheduleReset);
+      vv?.removeEventListener('resize', handleViewportChange);
+      vv?.removeEventListener('scroll', handleViewportChange);
     };
-  }, []);
+  }, [contentRef]);
 }
 
 function SheetContent({
@@ -97,12 +132,14 @@ function SheetContent({
 }: {
   side?: 'top' | 'left' | 'right' | 'bottom';
 } & React.ComponentProps<typeof SheetPrimitive.Content>) {
-  useRestoreViewportOnKeyboardClose();
+  const contentRef = React.useRef<HTMLDivElement>(null);
+  useRestoreViewportOnKeyboardClose(contentRef);
 
   return (
     <SheetPortal>
       <SheetOverlay />
       <SheetPrimitive.Content
+        ref={contentRef}
         tabIndex={-1}
         data-slot="sheet-content"
         onOpenAutoFocus={onOpenAutoFocus}
