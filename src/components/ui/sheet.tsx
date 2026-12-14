@@ -38,72 +38,6 @@ function SheetOverlay({
   );
 }
 
-function useVisualViewportSheetSync(
-  contentRef: React.RefObject<null | HTMLDivElement>,
-  enabled: boolean,
-) {
-  React.useEffect(() => {
-    if (!enabled || typeof window === 'undefined' || !window.visualViewport) return;
-
-    const vv = window.visualViewport;
-    const contentEl = contentRef.current;
-    const lockedScrollY = window.scrollY;
-    let rafId: null | number = null;
-    let blurTimer: null | ReturnType<typeof setTimeout> = null;
-
-    const clearInlineViewportStyles = (el: HTMLDivElement) => {
-      el.style.top = '';
-      el.style.bottom = '';
-      el.style.height = '';
-    };
-
-    const syncSheetToViewport = () => {
-      rafId = null;
-      const el = contentRef.current;
-      if (!el) return;
-
-      const isViewportShifted = vv.offsetTop > 0 || vv.height < window.innerHeight - 20;
-      if (isViewportShifted) {
-        el.style.top = `${vv.offsetTop}px`;
-        el.style.bottom = 'auto';
-        el.style.height = `${vv.height}px`;
-      } else {
-        clearInlineViewportStyles(el);
-      }
-    };
-
-    const scheduleSync = () => {
-      if (rafId !== null) cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(syncSheetToViewport);
-    };
-
-    const handleFocusOut = () => {
-      if (blurTimer) clearTimeout(blurTimer);
-      blurTimer = setTimeout(() => {
-        blurTimer = null;
-        if (vv.height >= window.innerHeight - 20 && window.scrollY !== lockedScrollY) {
-          window.scrollTo(0, lockedScrollY);
-        }
-        scheduleSync();
-      }, 250);
-    };
-
-    scheduleSync();
-    vv.addEventListener('resize', scheduleSync);
-    vv.addEventListener('scroll', scheduleSync);
-    document.addEventListener('focusout', handleFocusOut);
-
-    return () => {
-      if (rafId !== null) cancelAnimationFrame(rafId);
-      if (blurTimer) clearTimeout(blurTimer);
-      vv.removeEventListener('resize', scheduleSync);
-      vv.removeEventListener('scroll', scheduleSync);
-      document.removeEventListener('focusout', handleFocusOut);
-      if (contentEl) clearInlineViewportStyles(contentEl);
-    };
-  }, [contentRef, enabled]);
-}
-
 function SheetContent({
   children,
   className,
@@ -118,16 +52,11 @@ function SheetContent({
 }: {
   side?: 'top' | 'left' | 'right' | 'bottom';
 } & React.ComponentProps<typeof SheetPrimitive.Content>) {
-  const contentRef = React.useRef<HTMLDivElement>(null);
-
-  useVisualViewportSheetSync(contentRef, side === 'left' || side === 'right');
-
   return (
     <SheetPortal>
       <SheetOverlay />
       <SheetPrimitive.Content
         tabIndex={-1}
-        ref={contentRef}
         data-slot="sheet-content"
         onOpenAutoFocus={onOpenAutoFocus}
         className={cn(
