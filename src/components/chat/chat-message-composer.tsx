@@ -1,10 +1,12 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
 import { Send, LoaderCircle } from 'lucide-react';
+import { useRef, useState, type FormEvent, useLayoutEffect } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+
+const MAX_COMPOSER_ROWS = 5;
 
 interface ChatMessageComposerProps {
   sendLabel: string;
@@ -20,6 +22,27 @@ export function ChatMessageComposer({
   placeholder,
 }: ChatMessageComposerProps) {
   const [messageText, setMessageText] = useState('');
+
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useLayoutEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+
+    el.style.height = 'auto';
+    const styles = getComputedStyle(el);
+    const lineHeight = parseFloat(styles.lineHeight) || 20;
+    const verticalPadding =
+      (parseFloat(styles.paddingTop) || 0) +
+      (parseFloat(styles.paddingBottom) || 0) +
+      (parseFloat(styles.borderTopWidth) || 0) +
+      (parseFloat(styles.borderBottomWidth) || 0);
+    const maxHeight = lineHeight * MAX_COMPOSER_ROWS + verticalPadding;
+    const nextHeight = Math.min(el.scrollHeight, maxHeight);
+
+    el.style.height = `${nextHeight}px`;
+    el.style.overflowY = el.scrollHeight > maxHeight ? 'auto' : 'hidden';
+  }, [messageText]);
 
   const submitCurrentMessage = async () => {
     const content = messageText.trim();
@@ -41,22 +64,12 @@ export function ChatMessageComposer({
       <Textarea
         rows={1}
         maxLength={4000}
+        ref={textareaRef}
         value={messageText}
         aria-label={placeholder}
         placeholder={placeholder}
         onChange={(event) => setMessageText(event.target.value)}
-        className="bg-background max-h-32 min-h-10 resize-none py-2.5 text-sm"
-        onKeyDown={(event) => {
-          if (
-            event.key === 'Enter' &&
-            !event.shiftKey &&
-            !event.nativeEvent.isComposing &&
-            event.keyCode !== 229
-          ) {
-            event.preventDefault();
-            void submitCurrentMessage();
-          }
-        }}
+        className="bg-background min-h-10 resize-none py-2.5 text-sm leading-5"
       />
       <Button
         size="icon"
