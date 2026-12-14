@@ -38,6 +38,76 @@ function SheetOverlay({
   );
 }
 
+function isTextInputElement(el: Element | null): boolean {
+  if (!(el instanceof HTMLElement)) return false;
+  if (el.isContentEditable) return true;
+  return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT';
+}
+
+/**
+ * iOS WebKit shifts `visualViewport.offsetTop` / `window.scrollY` when focusing an input near
+ * the bottom of a fixed Sheet, and often fails to restore it when the keyboard closes.
+ */
+function IosKeyboardViewportReset() {
+  React.useEffect(() => {
+    const initialScrollX = window.scrollX;
+    const initialScrollY = window.scrollY;
+    let timer: number | undefined;
+
+    const resetIfKeyboardClosed = () => {
+      const vv = window.visualViewport;
+      const keyboardLikelyOpen = vv ? vv.height < window.innerHeight - 100 : false;
+      if (keyboardLikelyOpen) return;
+
+      const hasStaleOffset =
+        (vv ? vv.offsetTop > 0 : false) ||
+        window.scrollY !== initialScrollY ||
+        window.scrollX !== initialScrollX;
+
+      if (!hasStaleOffset) return;
+
+      // If window.scrollY didn't change (only visualViewport.offsetTop is stuck), a 1px nudge
+      // forces iOS WebKit to recalculate and snap the fixed Sheet back to the bottom edge.
+      if (vv && vv.offsetTop > 0 && window.scrollY === initialScrollY) {
+        window.scrollTo(initialScrollX, initialScrollY + 1);
+      }
+      requestAnimationFrame(() => {
+        window.scrollTo(initialScrollX, initialScrollY);
+      });
+    };
+
+    const scheduleReset = (delayMs: number) => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        timer = undefined;
+        if (!isTextInputElement(document.activeElement)) {
+          resetIfKeyboardClosed();
+          return;
+        }
+        const vv = window.visualViewport;
+        if (vv && vv.height >= window.innerHeight - 100 && vv.offsetTop > 0) {
+          resetIfKeyboardClosed();
+        }
+      }, delayMs);
+    };
+
+    const handleViewportResize = () => scheduleReset(60);
+    const handleFocusOut = () => scheduleReset(120);
+
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', handleViewportResize);
+    document.addEventListener('focusout', handleFocusOut);
+
+    return () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      vv?.removeEventListener('resize', handleViewportResize);
+      document.removeEventListener('focusout', handleFocusOut);
+    };
+  }, []);
+
+  return null;
+}
+
 function SheetContent({
   children,
   className,
@@ -54,6 +124,7 @@ function SheetContent({
 } & React.ComponentProps<typeof SheetPrimitive.Content>) {
   return (
     <SheetPortal>
+      <IosKeyboardViewportReset />
       <SheetOverlay />
       <SheetPrimitive.Content
         tabIndex={-1}
