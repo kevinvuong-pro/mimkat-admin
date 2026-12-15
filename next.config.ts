@@ -46,6 +46,7 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   reactStrictMode: true,
   poweredByHeader: false,
+  allowedDevOrigins: ['192.168.*.*'],
   async headers() {
     return [
       {
