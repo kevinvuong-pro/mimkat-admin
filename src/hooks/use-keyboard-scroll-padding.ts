@@ -24,7 +24,7 @@ function isIOSDevice(): boolean {
 }
 
 /**
- * Adds a bottom spacer inside a scrollable container (e.g. a fixed Sheet body on iOS PWA)
+ * Adds a bottom spacer inside a scrollable container (e.g. a fixed Sheet body on iOS & Android)
  * while the virtual keyboard is open so inputs near the bottom can scroll above the keyboard,
  * and smoothly collapses the spacer when the keyboard closes.
  */
@@ -42,18 +42,18 @@ export function useKeyboardScrollPadding(enabled: boolean) {
       const layoutHeight = Math.max(window.innerHeight, document.documentElement.clientHeight);
       const vv = window.visualViewport;
       const keyboardHeight = vv ? layoutHeight - vv.height : 0;
-      const effectiveVisibleHeight =
+      const effectiveVisibleBottom =
         keyboardHeight >= KEYBOARD_MIN_HEIGHT_PX && vv
-          ? vv.height
+          ? vv.offsetTop + vv.height
           : fallbackKeyboardHeight > 0
             ? layoutHeight - fallbackKeyboardHeight
             : layoutHeight;
 
-      if (effectiveVisibleHeight >= layoutHeight - KEYBOARD_MIN_HEIGHT_PX) return;
+      if (effectiveVisibleBottom >= layoutHeight - KEYBOARD_MIN_HEIGHT_PX) return;
 
       const containerRect = scrollContainer.getBoundingClientRect();
       const elRect = activeEl.getBoundingClientRect();
-      const neededBottom = effectiveVisibleHeight - 16;
+      const neededBottom = Math.min(effectiveVisibleBottom, containerRect.bottom) - 16;
 
       if (elRect.bottom <= neededBottom) return;
 
@@ -69,7 +69,7 @@ export function useKeyboardScrollPadding(enabled: boolean) {
   );
 
   useEffect(() => {
-    if (!enabled || !scrollContainer || !isIOSDevice()) {
+    if (!enabled || !scrollContainer) {
       const resetId = requestAnimationFrame(() => setSpacerHeight(0));
       return () => cancelAnimationFrame(resetId);
     }
@@ -79,6 +79,7 @@ export function useKeyboardScrollPadding(enabled: boolean) {
 
     const timers: number[] = [];
     let focusOutTimer: number | undefined;
+    const iosDevice = isIOSDevice();
 
     const clearScheduledTimers = () => {
       while (timers.length > 0) {
@@ -101,8 +102,8 @@ export function useKeyboardScrollPadding(enabled: boolean) {
 
       let effectiveKeyboardBottom = layoutHeight;
       if (vvKeyboardHeight >= KEYBOARD_MIN_HEIGHT_PX && vv) {
-        effectiveKeyboardBottom = vv.height;
-      } else if (allowIosFallback && hasFocusedInput) {
+        effectiveKeyboardBottom = vv.offsetTop + vv.height;
+      } else if (iosDevice && allowIosFallback && hasFocusedInput) {
         effectiveKeyboardBottom = Math.round(layoutHeight * (1 - IOS_FALLBACK_KEYBOARD_RATIO));
       } else {
         setSpacerHeight(0);
@@ -122,11 +123,13 @@ export function useKeyboardScrollPadding(enabled: boolean) {
       }
       clearScheduledTimers();
 
-      // iOS PWA often animates the keyboard and updates visualViewport asynchronously after focusin.
+      // Mobile browsers often animate the keyboard and update visualViewport asynchronously after focusin.
       syncSpacer(false);
       timers.push(window.setTimeout(() => syncSpacer(false), 80));
       timers.push(window.setTimeout(() => syncSpacer(false), 200));
-      timers.push(window.setTimeout(() => syncSpacer(true), 350));
+      if (iosDevice) {
+        timers.push(window.setTimeout(() => syncSpacer(true), 350));
+      }
     };
 
     const handleFocusOut = () => {

@@ -483,7 +483,7 @@ function UserRoleSheet({
           </div>
         </SheetHeader>
 
-        <div className="border-b px-4 py-3">
+        <div className="shrink-0 border-b px-4 py-3">
           <form className="relative" onSubmit={handleRoleSearchSubmit}>
             <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
             <Input

@@ -38,10 +38,54 @@ function SheetOverlay({
   );
 }
 
-function isTextInputElement(el: null | Element): boolean {
+const KEYBOARD_MIN_HEIGHT_PX = 100;
+
+function isTextInputElement(el: null | Element): el is HTMLElement {
   if (!(el instanceof HTMLElement)) return false;
   if (el.isContentEditable) return true;
   return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT';
+}
+
+function findScrollableAncestor(el: HTMLElement, boundary: HTMLElement): null | HTMLElement {
+  let current = el.parentElement;
+  while (current && current !== boundary) {
+    const { overflowY } = window.getComputedStyle(current);
+    if (
+      (overflowY === 'auto' || overflowY === 'scroll') &&
+      current.scrollHeight > current.clientHeight
+    ) {
+      return current;
+    }
+    current = current.parentElement;
+  }
+  return null;
+}
+
+function scrollActiveInputIntoSheetView(container: HTMLElement) {
+  const activeEl = document.activeElement;
+  if (!isTextInputElement(activeEl) || !container.contains(activeEl)) return;
+
+  const scrollParent = findScrollableAncestor(activeEl, container);
+  if (!scrollParent) return;
+
+  const parentRect = scrollParent.getBoundingClientRect();
+  const elRect = activeEl.getBoundingClientRect();
+  const bottomMargin = 12;
+  const topMargin = 8;
+
+  if (elRect.bottom > parentRect.bottom - bottomMargin) {
+    const desiredDelta = elRect.bottom - (parentRect.bottom - bottomMargin);
+    const maxDelta = Math.max(0, elRect.top - parentRect.top - topMargin);
+    const safeDelta = Math.min(desiredDelta, maxDelta);
+    if (safeDelta > 0) {
+      scrollParent.scrollBy({ top: safeDelta, behavior: 'instant' });
+    }
+  } else if (elRect.top < parentRect.top + topMargin) {
+    scrollParent.scrollBy({
+      behavior: 'instant',
+      top: elRect.top - (parentRect.top + topMargin),
+    });
+  }
 }
 
 /**
@@ -111,7 +155,118 @@ function IosKeyboardViewportReset() {
   return null;
 }
 
+function useSheetViewportPinning(
+  side: 'top' | 'left' | 'right' | 'bottom',
+  contentRef: React.RefObject<null | HTMLDivElement>,
+): undefined | React.CSSProperties {
+  const [viewportStyle, setViewportStyle] = React.useState<undefined | React.CSSProperties>(
+    undefined,
+  );
+
+  React.useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+
+    const timers: number[] = [];
+
+    const clearTimers = () => {
+      while (timers.length > 0) {
+        const id = timers.pop();
+        if (id !== undefined) window.clearTimeout(id);
+      }
+    };
+
+    const syncViewport = () => {
+      const layoutHeight = window.innerHeight;
+      const isKeyboardOpen = vv.height < layoutHeight - KEYBOARD_MIN_HEIGHT_PX;
+      const hasInputFocused =
+        contentRef.current !== null &&
+        isTextInputElement(document.activeElement) &&
+        contentRef.current.contains(document.activeElement);
+
+      if (!isKeyboardOpen && !(vv.offsetTop > 0 && hasInputFocused)) {
+        setViewportStyle((prev) => (prev === undefined ? prev : undefined));
+        return;
+      }
+
+      const vvTop = Math.max(0, Math.round(vv.offsetTop));
+      const vvHeight = Math.max(0, Math.round(vv.height));
+
+      let nextStyle: React.CSSProperties;
+      if (side === 'left' || side === 'right') {
+        nextStyle = {
+          bottom: 'auto',
+          top: `${vvTop}px`,
+          height: `${vvHeight}px`,
+        };
+      } else if (side === 'bottom') {
+        const keyboardOffset = Math.max(0, Math.round(layoutHeight - (vv.offsetTop + vv.height)));
+        nextStyle = {
+          maxHeight: `${vvHeight}px`,
+          bottom: `${keyboardOffset}px`,
+        };
+      } else {
+        nextStyle = {
+          top: `${vvTop}px`,
+          maxHeight: `${vvHeight}px`,
+        };
+      }
+
+      setViewportStyle((prev) => {
+        if (
+          prev &&
+          prev.top === nextStyle.top &&
+          prev.height === nextStyle.height &&
+          prev.bottom === nextStyle.bottom &&
+          prev.maxHeight === nextStyle.maxHeight
+        ) {
+          return prev;
+        }
+        return nextStyle;
+      });
+
+      if (contentRef.current && isKeyboardOpen) {
+        const container = contentRef.current;
+        requestAnimationFrame(() => scrollActiveInputIntoSheetView(container));
+      }
+    };
+
+    const handleFocusIn = () => {
+      clearTimers();
+      syncViewport();
+      timers.push(window.setTimeout(syncViewport, 80));
+      timers.push(window.setTimeout(syncViewport, 220));
+    };
+
+    const handleFocusOut = () => {
+      clearTimers();
+      timers.push(window.setTimeout(syncViewport, 120));
+    };
+
+    syncViewport();
+    vv.addEventListener('resize', syncViewport);
+    vv.addEventListener('scroll', syncViewport);
+    window.addEventListener('resize', syncViewport);
+    const node = contentRef.current;
+    node?.addEventListener('focusin', handleFocusIn);
+    node?.addEventListener('focusout', handleFocusOut);
+
+    return () => {
+      clearTimers();
+      vv.removeEventListener('resize', syncViewport);
+      vv.removeEventListener('scroll', syncViewport);
+      window.removeEventListener('resize', syncViewport);
+      node?.removeEventListener('focusin', handleFocusIn);
+      node?.removeEventListener('focusout', handleFocusOut);
+    };
+  }, [side, contentRef]);
+
+  return viewportStyle;
+}
+
 function SheetContent({
+  ref,
+  style,
   children,
   className,
   side = 'right',
@@ -125,14 +280,32 @@ function SheetContent({
 }: {
   side?: 'top' | 'left' | 'right' | 'bottom';
 } & React.ComponentProps<typeof SheetPrimitive.Content>) {
+  const contentRef = React.useRef<null | HTMLDivElement>(null);
+
+  const viewportStyle = useSheetViewportPinning(side, contentRef);
+
+  const mergedRef = React.useCallback(
+    (node: null | HTMLDivElement) => {
+      contentRef.current = node;
+      if (typeof ref === 'function') {
+        ref(node);
+      } else if (ref) {
+        ref.current = node;
+      }
+    },
+    [ref],
+  );
+
   return (
     <SheetPortal>
       <IosKeyboardViewportReset />
       <SheetOverlay />
       <SheetPrimitive.Content
         tabIndex={-1}
+        ref={mergedRef}
         data-slot="sheet-content"
         onOpenAutoFocus={onOpenAutoFocus}
+        style={viewportStyle ? { ...style, ...viewportStyle } : style}
         className={cn(
           'bg-background data-[state=open]:animate-in data-[state=closed]:animate-out fixed z-50 flex flex-col gap-4 shadow-lg transition ease-in-out outline-none data-[state=closed]:duration-250 data-[state=open]:duration-300',
           side === 'right' &&
@@ -161,7 +334,7 @@ function SheetHeader({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="sheet-header"
-      className={cn('flex flex-col gap-1.5 p-4', className)}
+      className={cn('flex shrink-0 flex-col gap-1.5 p-4', className)}
       {...props}
     />
   );
@@ -171,7 +344,7 @@ function SheetFooter({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="sheet-footer"
-      className={cn('mt-auto flex flex-col gap-2 p-4', className)}
+      className={cn('mt-auto flex shrink-0 flex-col gap-2 p-4', className)}
       {...props}
     />
   );
