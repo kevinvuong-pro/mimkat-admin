@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { useState, useEffect } from 'react';
+import { useSyncExternalStore } from 'react';
 import { Bell, ArrowRight, ShieldCheck, MessageCircle } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -10,15 +10,18 @@ import { useI18n } from '@/providers/i18n-provider';
 import { getAccessToken } from '@/lib/auth/auth-token-storage';
 import { PwaInstallManager } from '@/components/pwa/pwa-install-manager';
 
+const subscribeNoop = () => () => {};
+const getServerAuthSnapshot = () => null;
+const getClientAuthSnapshot = () => Boolean(getAccessToken());
+
 export default function Home() {
   const { t } = useI18n();
 
-  const [hasToken, setHasToken] = useState(false);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setHasToken(Boolean(getAccessToken()));
-  }, []);
+  const hasToken = useSyncExternalStore(
+    subscribeNoop,
+    getClientAuthSnapshot,
+    getServerAuthSnapshot,
+  );
 
   const highlights = [
     {
@@ -39,16 +42,17 @@ export default function Home() {
   ];
 
   return (
-    <main className="bg-background text-foreground relative min-h-dvh overflow-hidden">
+    <main className="bg-background text-foreground relative flex min-h-dvh flex-col overflow-x-hidden">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 -z-0 h-[28rem] bg-[radial-gradient(ellipse_60%_50%_at_50%_-10%,color-mix(in_oklch,var(--primary)_12%,transparent),transparent)]"
       />
-      <div className="relative z-10 mx-auto flex min-h-dvh max-w-6xl flex-col px-5 py-6 sm:px-6 lg:px-10">
-        <header className="flex items-center justify-between gap-4">
+      <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 py-6 sm:px-6 lg:px-10">
+        <header className="flex min-h-9 items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2.5">
             <div className="bg-primary/10 ring-primary/15 flex size-9 items-center justify-center rounded-lg ring-1">
               <Image
+                priority
                 width={22}
                 height={22}
                 alt={t.landing.brand}
@@ -60,23 +64,26 @@ export default function Home() {
               {t.landing.brand}
             </span>
           </Link>
-          {!hasToken ? (
-            <div className="flex items-center gap-2">
-              <Button asChild size="sm" variant="ghost">
-                <Link href="/login">{t.landing.login}</Link>
-              </Button>
+          <div className="flex min-h-9 items-center gap-2">
+            {hasToken === false && (
+              <>
+                <Button asChild size="sm" variant="ghost">
+                  <Link href="/login">{t.landing.login}</Link>
+                </Button>
+                <Button asChild size="sm">
+                  <Link href="/register">{t.landing.register}</Link>
+                </Button>
+              </>
+            )}
+            {hasToken === true && (
               <Button asChild size="sm">
-                <Link href="/register">{t.landing.register}</Link>
+                <Link href="/home">
+                  {t.landing.goHome}
+                  <ArrowRight className="size-3.5" />
+                </Link>
               </Button>
-            </div>
-          ) : (
-            <Button asChild size="sm">
-              <Link href="/home">
-                {t.landing.goHome}
-                <ArrowRight className="size-3.5" />
-              </Link>
-            </Button>
-          )}
+            )}
+          </div>
         </header>
 
         <section className="flex flex-1 items-center py-12 sm:py-16">
@@ -91,8 +98,8 @@ export default function Home() {
             <p className="text-muted-foreground mt-5 max-w-2xl text-base leading-relaxed sm:mt-6 sm:text-lg sm:leading-8">
               {t.landing.description}
             </p>
-            <div className="mt-8 flex flex-wrap items-center gap-3 sm:mt-9">
-              {!hasToken ? (
+            <div className="mt-8 flex min-h-11 flex-wrap items-center gap-3 sm:mt-9">
+              {hasToken === false && (
                 <>
                   <Button asChild size="lg" className="rounded-full px-6 shadow-xs">
                     <Link href="/register">
@@ -104,7 +111,8 @@ export default function Home() {
                     <Link href="/login">{t.landing.login}</Link>
                   </Button>
                 </>
-              ) : (
+              )}
+              {hasToken === true && (
                 <Button asChild size="lg" className="rounded-full px-6 shadow-xs">
                   <Link href="/home">
                     {t.landing.goHome}
