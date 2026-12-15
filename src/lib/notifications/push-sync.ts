@@ -6,6 +6,7 @@ import {
   clearSyncedPushToken,
 } from '@/lib/auth/auth-token-storage';
 import { revokeFcmToken, registerFcmToken } from '@/services/notifications';
+import { isPushConfigured, getExistingPushToken } from '@/lib/notifications/firebase-messaging';
 
 const PUSH_DISABLED_KEY_PREFIX = 'mimkat-admin-push-disabled';
 
@@ -79,6 +80,19 @@ const revokeCurrentPushToken = async (): Promise<void> => {
   }
 };
 
+const ensurePushTokenSynced = async (userId: string): Promise<boolean> => {
+  if (typeof window === 'undefined' || !('Notification' in window)) return false;
+  if (!isPushConfigured() || Notification.permission !== 'granted') return false;
+  if (isPushDisabledForUser(userId)) return false;
+
+  const token = await getExistingPushToken();
+  if (!token) return false;
+
+  await syncPushTokenForUser(userId, token);
+  setPushDisabledForUser(userId, false);
+  return true;
+};
+
 export {
   registerWebPushToken,
   syncPushTokenForUser,
@@ -86,5 +100,6 @@ export {
   isPushDisabledForUser,
   setPushDisabledForUser,
   revokeCurrentPushToken,
+  ensurePushTokenSynced,
   extractSyncedTokenValue,
 };

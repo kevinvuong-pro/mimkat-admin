@@ -2,9 +2,9 @@
 
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
-import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
 import { Bell, Send, BellOff, Loader2, ArrowUpRight, CheckCircle2 } from 'lucide-react';
+import { useRef, useMemo, useState, useEffect, useCallback, useSyncExternalStore } from 'react';
 
 import {
   revokeFcmToken,
@@ -15,8 +15,7 @@ import {
 import {
   clearSyncedPushToken,
   registerWebPushToken,
-  syncPushTokenForUser,
-  isPushDisabledForUser,
+  ensurePushTokenSynced,
   setPushDisabledForUser,
 } from '@/lib/notifications/push-sync';
 import { Badge } from '@/components/ui/badge';
@@ -42,6 +41,44 @@ import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/com
 
 type InboxFilter = 'all' | 'unread';
 
+const permissionListeners = new Set<() => void>();
+
+const notifyPermissionListeners = () => {
+  permissionListeners.forEach((listener) => listener());
+};
+
+const subscribeNotificationPermission = (listener: () => void) => {
+  permissionListeners.add(listener);
+  let permissionStatus: null | PermissionStatus = null;
+  let active = true;
+
+  if (typeof navigator !== 'undefined' && navigator.permissions?.query) {
+    navigator.permissions
+      .query({ name: 'notifications' })
+      .then((status) => {
+        if (!active) return;
+        permissionStatus = status;
+        status.onchange = notifyPermissionListeners;
+      })
+      .catch(() => {
+        // Ignore Permissions API errors on unsupported browsers
+      });
+  }
+
+  return () => {
+    active = false;
+    permissionListeners.delete(listener);
+    if (permissionStatus) {
+      permissionStatus.onchange = null;
+    }
+  };
+};
+
+const getNotificationPermissionSnapshot = (): NotificationPermission =>
+  typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'default';
+
+const getNotificationPermissionServerSnapshot = (): NotificationPermission => 'default';
+
 export function NotificationCenter() {
   const router = useRouter();
 
@@ -59,8 +96,11 @@ export function NotificationCenter() {
   const [pushEnabled, setPushEnabled] = useState(false);
   const [isPushUpdating, setIsPushUpdating] = useState(false);
   const [inboxFilter, setInboxFilter] = useState<InboxFilter>('all');
-  const [permission, setPermission] = useState<NotificationPermission>(() =>
-    typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'default',
+
+  const permission = useSyncExternalStore(
+    subscribeNotificationPermission,
+    getNotificationPermissionSnapshot,
+    getNotificationPermissionServerSnapshot,
   );
 
   const refreshNotificationUnreadCount = useCallback(async () => {
@@ -118,23 +158,12 @@ export function NotificationCenter() {
   });
 
   useEffect(() => {
-    if (!currentUserId || !canManageDevices) return;
-    if (typeof window === 'undefined' || !('Notification' in window)) return;
-    if (!configured || Notification.permission !== 'granted') return;
-    try {
-      if (isPushDisabledForUser(currentUserId)) return;
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : t.notifications.pushPreferenceError);
-      return;
-    }
+    if (!currentUserId || !canManageDevices || !configured) return;
 
     let active = true;
-    getExistingPushToken()
-      .then(async (token) => {
-        if (!token || !active) return;
-        await syncPushTokenForUser(currentUserId, token);
-        if (!active) return;
-        setPushDisabledForUser(currentUserId, false);
+    ensurePushTokenSynced(currentUserId)
+      .then((synced) => {
+        if (!active || !synced) return;
         setPushEnabled(true);
       })
       .catch((error: Error) => {
@@ -144,7 +173,7 @@ export function NotificationCenter() {
     return () => {
       active = false;
     };
-  }, [currentUserId, canManageDevices, configured, t.notifications.pushPreferenceError]);
+  }, [currentUserId, canManageDevices, configured]);
 
   const enablePush = async () => {
     if (!currentUserId || !canManageDevices) return;
@@ -153,11 +182,11 @@ export function NotificationCenter() {
       const token = await requestPushToken();
       await registerWebPushToken(currentUserId, token);
       setPushDisabledForUser(currentUserId, false);
-      setPermission(Notification.permission);
+      notifyPermissionListeners();
       setPushEnabled(true);
       toast.success(t.notifications.pushEnabled);
     } catch (error) {
-      if ('Notification' in window) setPermission(Notification.permission);
+      notifyPermissionListeners();
       toast.error(error instanceof Error ? error.message : t.notifications.pushEnableError);
     } finally {
       setIsPushUpdating(false);

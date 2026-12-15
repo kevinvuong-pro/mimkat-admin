@@ -6,6 +6,7 @@ import {
 } from '@/types';
 import { apiClient } from '@/lib/api/api-client';
 import { executeRequest } from '@/lib/api/error-handler';
+import { revokeCurrentPushToken } from '@/lib/notifications/push-sync';
 
 const getSessions = (params: GetSessionsRequest) =>
   executeRequest<GetSessionsResponse['data']>(() => apiClient.get('/users/sessions', { params }));
@@ -13,8 +14,10 @@ const getSessions = (params: GetSessionsRequest) =>
 const logoutDevice = (sessionId: string) =>
   executeRequest<null>(() => apiClient.delete(`/users/sessions/${encodeURIComponent(sessionId)}`));
 
-const logoutAllDevices = () =>
-  executeRequest<{ revokedCount: number }>(() => apiClient.delete('/users/sessions'));
+const logoutAllDevices = async () => {
+  await revokeCurrentPushToken();
+  return executeRequest<{ revokedCount: number }>(() => apiClient.delete('/users/sessions'));
+};
 
 const updateCurrentSessionLocation = (data: UpdateCurrentSessionLocationRequest) =>
   executeRequest<UpdateCurrentSessionLocationResponse['data']>(() =>

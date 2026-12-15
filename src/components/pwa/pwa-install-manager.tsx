@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useRef, useState, useEffect } from 'react';
 import { X, Download, ExternalLink } from 'lucide-react';
 
 import {
@@ -39,6 +39,8 @@ export function PwaInstallManager() {
   const [state, setState] = useState<ManagerState>('hidden');
   const [showInstructions, setShowInstructions] = useState(false);
   const [prompt, setPrompt] = useState<null | BeforeInstallPromptEvent>(null);
+
+  const fallbackTimerRef = useRef<null | number>(null);
 
   useEffect(() => {
     const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : '';
@@ -94,6 +96,10 @@ export function PwaInstallManager() {
 
     return () => {
       cancelled = true;
+      if (fallbackTimerRef.current !== null) {
+        window.clearTimeout(fallbackTimerRef.current);
+        fallbackTimerRef.current = null;
+      }
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       window.removeEventListener('appinstalled', handleAppInstalled);
     };
@@ -113,7 +119,11 @@ export function PwaInstallManager() {
       const result = openInBrowser();
       if (result === 'instructions') setShowInstructions(true);
       else {
-        window.setTimeout(() => {
+        if (fallbackTimerRef.current !== null) {
+          window.clearTimeout(fallbackTimerRef.current);
+        }
+        fallbackTimerRef.current = window.setTimeout(() => {
+          fallbackTimerRef.current = null;
           if (document.visibilityState === 'visible') setShowInstructions(true);
         }, 500);
       }

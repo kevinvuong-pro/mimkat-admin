@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { CheckCircle2 } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
@@ -30,9 +30,13 @@ export default function ForgotPasswordPage() {
 
   const { mutate, isPending } = useMutation({ mutationFn: forgotPassword });
 
-  const formSchema = z.object({
-    email: z.string().email(t.forgotPassword.invalidEmail),
-  });
+  const formSchema = useMemo(
+    () =>
+      z.object({
+        email: z.string().email(t.forgotPassword.invalidEmail),
+      }),
+    [t.forgotPassword.invalidEmail],
+  );
 
   const form = useForm<z.infer<typeof formSchema>>({
     defaultValues: { email: '' },

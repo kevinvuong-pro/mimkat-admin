@@ -562,12 +562,14 @@ export function ChatWorkspace({
     }
   };
 
+  const { mutateAsync: sendMessageAsync } = sendMessageMutation;
+
   const sendMessage = useCallback(
     async (content: string): Promise<boolean> => {
       if (!canSendMessages || !activeConversation) return false;
       const targetConversationId = activeConversation.id;
       try {
-        const message = await sendMessageMutation.mutateAsync({
+        const message = await sendMessageAsync({
           content,
           conversationId: targetConversationId,
         });
@@ -582,7 +584,7 @@ export function ChatWorkspace({
         return false;
       }
     },
-    [activeConversation, canSendMessages, queryClient, reportChatError, sendMessageMutation],
+    [activeConversation, canSendMessages, queryClient, reportChatError, sendMessageAsync],
   );
 
   const submitContactSearch = (event: FormEvent) => {

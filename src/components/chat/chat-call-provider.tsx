@@ -134,6 +134,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       setRemoteVideoStream(null);
       setRemoteAudioStream(null);
       setCallActive(false);
+      callBusyRef.current = false;
       setCallBusy(false);
       setMicMuted(false);
       setRemoteAudioMuted(false);
@@ -477,6 +478,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
           description: { sdp: offer.sdp, type: offer.type },
         });
         setCallActive(true);
+        callBusyRef.current = false;
         setCallBusy(false);
       } catch {
         acquiredStream.current?.getTracks().forEach((track) => track.stop());
@@ -518,6 +520,7 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
       });
       setIncomingOffer(null);
       setCallActive(true);
+      callBusyRef.current = false;
       setCallBusy(false);
     } catch {
       acquiredStream.current?.getTracks().forEach((track) => track.stop());
@@ -583,6 +586,9 @@ export function ChatCallProvider({ children }: { children: React.ReactNode }) {
           await applyVideoTrack(recoveredTrack, previousFacingMode);
         }
       } catch {
+        const audioOnlyStream = new MediaStream(audioTracks);
+        localStreamRef.current = audioOnlyStream;
+        setLocalStream(audioOnlyStream);
         setCallError(text.callError);
       }
     } finally {
