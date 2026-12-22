@@ -31,7 +31,6 @@ const MAX_REFRESH_RETRY_DELAY_MS = 30_000;
 const hasChatSocketPermission = (permissions: string[]) =>
   hasPermission(permissions, 'chat', 'read') ||
   hasPermission(permissions, 'chat', 'send') ||
-  hasPermission(permissions, 'chat', 'call') ||
   hasPermission(permissions, 'notifications', 'read');
 
 function useChatSocketConnection(): ChatSocketState {

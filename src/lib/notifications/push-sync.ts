@@ -16,16 +16,24 @@ const getPushDisabledKey = (userId: string) => `${PUSH_DISABLED_KEY_PREFIX}:${us
 
 const isPushDisabledForUser = (userId: string): boolean => {
   if (typeof window === 'undefined') return false;
-  return window.localStorage.getItem(getPushDisabledKey(userId)) === 'true';
+  try {
+    return window.localStorage.getItem(getPushDisabledKey(userId)) === 'true';
+  } catch {
+    return false;
+  }
 };
 
 const setPushDisabledForUser = (userId: string, disabled: boolean): void => {
   if (typeof window === 'undefined') return;
   const key = getPushDisabledKey(userId);
-  if (disabled) {
-    window.localStorage.setItem(key, 'true');
-  } else {
-    window.localStorage.removeItem(key);
+  try {
+    if (disabled) {
+      window.localStorage.setItem(key, 'true');
+    } else {
+      window.localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage access errors in privacy-restricted browsers
   }
 };
 

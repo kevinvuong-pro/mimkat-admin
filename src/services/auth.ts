@@ -28,11 +28,10 @@ const login = async (data: LoginRequest) => {
 
 const logout = async () => {
   await revokeCurrentPushToken();
+  const refreshToken = getRefreshToken();
   try {
     return await executeRequest<LogoutResponse['data']>(() =>
-      apiClient.post('/auth/logout', {
-        refreshToken: getRefreshToken(),
-      }),
+      apiClient.post('/auth/logout', refreshToken ? { refreshToken } : {}),
     );
   } finally {
     clearTokens();

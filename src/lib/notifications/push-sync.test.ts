@@ -68,4 +68,27 @@ describe('ensurePushTokenSynced', () => {
 
     vi.unstubAllGlobals();
   });
+
+  it('does not throw when localStorage throws in privacy-restricted browsers', async () => {
+    vi.stubGlobal('window', {
+      Notification: { permission: 'granted' },
+      localStorage: {
+        getItem: () => {
+          throw new Error('SecurityError');
+        },
+        setItem: () => {
+          throw new Error('SecurityError');
+        },
+        removeItem: () => {
+          throw new Error('SecurityError');
+        },
+      },
+    });
+    vi.stubGlobal('navigator', { userAgent: 'vitest-agent' });
+    vi.stubGlobal('Notification', { permission: 'granted' });
+
+    await expect(ensurePushTokenSynced('user-1')).resolves.toBe(true);
+
+    vi.unstubAllGlobals();
+  });
 });

@@ -131,7 +131,7 @@ export function useChatRealtime() {
             onClick: () => {
               toast.dismiss(`chat-message-${message.id}`);
               if (typeof window !== 'undefined') {
-                router.push(`/messages?conversation=${conversationId}`);
+                router.push(`/messages?conversation=${encodeURIComponent(conversationId)}`);
               }
             },
           },
@@ -170,7 +170,7 @@ export function useChatRealtime() {
           onClick: () => {
             toast.dismiss(`chat-conversation-${conversation.id}`);
             if (typeof window !== 'undefined') {
-              router.push(`/messages?conversation=${conversation.id}`);
+              router.push(`/messages?conversation=${encodeURIComponent(conversation.id)}`);
             }
           },
         },
