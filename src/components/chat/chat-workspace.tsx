@@ -108,6 +108,11 @@ export function ChatWorkspace({
   const markingReadIdsRef = useRef<Set<string>>(new Set());
   const shownDeepLinkErrorRef = useRef<null | string>(null);
   const scrolledConversationIdRef = useRef<null | string>(null);
+  const lastScrolledListConversationIdRef = useRef<null | string>(null);
+  const autoFetchedListPagesRef = useRef<{ count: number; id: null | string }>({
+    count: 0,
+    id: null,
+  });
   const prependScrollAnchorRef = useRef<null | { scrollTop: number; scrollHeight: number }>(null);
 
   const [search, setSearch] = useState('');
@@ -413,6 +418,60 @@ export function ChatWorkspace({
       socket.off('conversation:deleted', handleConversationChange);
     };
   }, [socket, activeConversationId, setSelectedConversation]);
+
+  useEffect(() => {
+    if (!activeConversationId) {
+      lastScrolledListConversationIdRef.current = null;
+      autoFetchedListPagesRef.current = { count: 0, id: null };
+      return;
+    }
+    if (autoFetchedListPagesRef.current.id !== activeConversationId) {
+      autoFetchedListPagesRef.current = { count: 0, id: activeConversationId };
+    }
+    if (lastScrolledListConversationIdRef.current === activeConversationId) return;
+
+    const isLoadedInList = conversations.some(
+      (conversation) => conversation.id === activeConversationId,
+    );
+    if (!isLoadedInList) {
+      if (
+        !loadingConversations &&
+        hasMoreConversations &&
+        !fetchingMoreConversations &&
+        autoFetchedListPagesRef.current.count < 5
+      ) {
+        autoFetchedListPagesRef.current.count += 1;
+        void fetchMoreConversations();
+      }
+      return;
+    }
+
+    const frame = window.requestAnimationFrame(() => {
+      const container = listRef.current;
+      if (!container || container.clientHeight === 0) return;
+      const target = Array.from(
+        container.querySelectorAll<HTMLElement>('[data-conversation-id]'),
+      ).find((item) => item.dataset.conversationId === activeConversationId);
+      if (!target) return;
+      const containerRect = container.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      if (targetRect.top < containerRect.top) {
+        container.scrollTop -= containerRect.top - targetRect.top;
+      } else if (targetRect.bottom > containerRect.bottom) {
+        container.scrollTop += targetRect.bottom - containerRect.bottom;
+      }
+      lastScrolledListConversationIdRef.current = activeConversationId;
+    });
+
+    return () => window.cancelAnimationFrame(frame);
+  }, [
+    activeConversationId,
+    conversations,
+    loadingConversations,
+    hasMoreConversations,
+    fetchingMoreConversations,
+    fetchMoreConversations,
+  ]);
 
   useEffect(() => {
     const element = listRef.current;
@@ -1149,6 +1208,7 @@ export function ChatWorkspace({
                   type="button"
                   aria-label={label}
                   key={conversation.id}
+                  data-conversation-id={conversation.id}
                   onClick={() => {
                     selectConversation(conversation);
                   }}

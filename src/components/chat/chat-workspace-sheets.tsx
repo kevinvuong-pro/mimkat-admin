@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import type { ReactNode, RefObject } from 'react';
 import { X, Users, UserPlus, LoaderCircle } from 'lucide-react';
 
@@ -99,33 +100,45 @@ export function ChatWorkspaceSheets({
       <div>
         {visibleMembers.map((member) => {
           const isSelf = member.userId === currentUserId;
+          const profileHref = `/${encodeURIComponent(member.user.username || member.user.id)}`;
           return (
             <div
               key={member.userId}
               className="hover:bg-muted/50 flex items-center gap-2.5 border-b px-3 py-2 last:border-b-0"
             >
-              <Avatar className="size-7 shrink-0">
-                <AvatarImage
-                  alt={displayUser(member.user)}
-                  src={member.user.avatar || DEFAULT_AVATAR_URL}
-                />
-                <AvatarFallback>
-                  {member.user.fullName?.[0] || member.user.username?.[0] || '?'}
-                </AvatarFallback>
-              </Avatar>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <span className="truncate text-sm font-medium">{displayUser(member.user)}</span>
-                  {isSelf && (
-                    <Badge variant="secondary" className="h-4 shrink-0 px-1.5 text-[10px]">
-                      {text.you}
-                    </Badge>
+              <Link
+                prefetch={false}
+                href={profileHref}
+                onClick={onCloseDialog}
+                className="group flex min-w-0 flex-1 items-center gap-2.5"
+              >
+                <Avatar className="size-7 shrink-0">
+                  <AvatarImage
+                    alt={displayUser(member.user)}
+                    src={member.user.avatar || DEFAULT_AVATAR_URL}
+                  />
+                  <AvatarFallback>
+                    {member.user.fullName?.[0] || member.user.username?.[0] || '?'}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="truncate text-sm font-medium underline-offset-4 group-hover:underline">
+                      {displayUser(member.user)}
+                    </span>
+                    {isSelf && (
+                      <Badge variant="secondary" className="h-4 shrink-0 px-1.5 text-[10px]">
+                        {text.you}
+                      </Badge>
+                    )}
+                  </div>
+                  {member.user.fullName && member.user.username && (
+                    <p className="text-muted-foreground truncate text-xs">
+                      @{member.user.username}
+                    </p>
                   )}
                 </div>
-                {member.user.fullName && member.user.username && (
-                  <p className="text-muted-foreground truncate text-xs">@{member.user.username}</p>
-                )}
-              </div>
+              </Link>
 
               {canManageGroups && !isSelf && activeConversation?.createdById !== member.userId && (
                 <Button
