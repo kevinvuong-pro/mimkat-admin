@@ -11,7 +11,7 @@ A modern admin dashboard built with Next.js 16, React 19, and TypeScript.
 - 📱 Responsive design and PWA support (`manifest.webmanifest`, service worker, install prompt)
 - 🔐 Authentication (login, register, Google OAuth, email verification, forgot/reset password)
 - 🛡️ Role-Based Access Control (RBAC) management (`/access-control`)
-- 💬 Real-time chat and WebRTC voice/video calls (`/messages`)
+- 💬 Real-time direct and group chat (`/messages`)
 - 🔔 Notification center and browser/PWA push notifications (`/notifications`)
 - 🖥️ Active session management with location capture (`/sessions`)
 - 👤 User profile management, avatar upload, and password settings (`/[identifier]`)
@@ -70,7 +70,7 @@ Set `NEXT_PUBLIC_API_URL` in `.env` to the URL where the API is running:
 NEXT_PUBLIC_API_URL=http://localhost:3000
 ```
 
-For browser and PWA push notifications, also configure the Firebase Web App and public VAPID values shown in `.env.example` (see [Environment Variables](documents/setup/environment-variables.md)). The API must have its Firebase service-account credential configured. A global `PushTokenSync` automatically syncs an existing granted browser FCM token on login for users with `notifications:manage_devices` permission (unless the user has opted out), and `revokeCurrentPushToken` revokes the browser token on logout, password change, or current-session termination. Foreground pushes in `sw.js` forward the notification (including `url`) only to the focused tab, and incoming call pushes (`type: "chat_call"`) notify the single focused tab (or display a persistent incoming-call notification in the background). The **Notifications** page includes the inbox, browser opt-in controls, and a recipient composer for users with the required RBAC permissions. Setup and API details are documented in the API repository at `documents/modules/push-notifications.md`. For production Docker deployment, see [Self-Hosting](self-host/README.md).
+For browser and PWA push notifications, also configure the Firebase Web App and public VAPID values shown in `.env.example` (see [Environment Variables](documents/setup/environment-variables.md)). The API must have its Firebase service-account credential configured. A global `PushTokenSync` automatically syncs an existing granted browser FCM token on login for users with `notifications:manage_devices` permission (unless the user has opted out), and `revokeCurrentPushToken` revokes the browser token on logout, password change, or current-session termination. Foreground pushes in `sw.js` forward the notification (including `url`) only to the focused tab. The **Notifications** page includes the inbox, browser opt-in controls, and a recipient composer for users with the required RBAC permissions. Setup and API details are documented in the API repository at `documents/modules/push-notifications.md`. For production Docker deployment, see [Self-Hosting](self-host/README.md).
 
 4. Run the development server:
 
@@ -105,7 +105,7 @@ src/
 │   ├── (private)/          # Protected routes (home, access-control, messages, notifications, sessions, [identifier])
 │   └── (public)/           # Public routes (login, register, auth/callback, forgot-password, reset-password, verify-email)
 ├── components/             # Reusable components
-│   ├── chat/               # Chat workspace, Socket.IO & WebRTC call providers
+│   ├── chat/               # Chat workspace & Socket.IO providers
 │   ├── data-table/         # Data table components
 │   ├── notifications/      # Notification center & push token sync
 │   ├── preferences/        # Theme & layout pre-hydration boot script

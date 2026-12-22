@@ -97,8 +97,6 @@ interface ManageConversationMembersRequest {
 }
 
 // Response
-type IceServersResponse = ChatResponse<{ iceServers: RTCIceServer[] }>;
-
 type UnreadSummaryResponse = ChatResponse<{
   unreadConversationCount: number;
   conversationUnreadCounts: UnreadSummaryEntry[];
@@ -161,7 +159,6 @@ export type {
   ManageConversationMembersRequest,
 
   // Response
-  IceServersResponse,
   UnreadSummaryResponse,
   GetConversationResponse,
   SearchChatUsersResponse,

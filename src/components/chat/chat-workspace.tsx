@@ -13,7 +13,6 @@ import {
   X,
   Check,
   Users,
-  Video,
   Search,
   Settings,
   UserPlus,
@@ -59,7 +58,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
 import { PageHeader } from '@/components/ui/page-header';
 import { getIntlLocale } from '@/lib/formatting/formatters';
-import { useChatCall } from '@/components/chat/chat-call-provider';
 import { getNextPageParam, DEFAULT_AVATAR_URL } from '@/lib/utils';
 import { useChatSocket } from '@/components/chat/chat-socket-provider';
 import { EmptyState, ErrorState } from '@/components/ui/state-display';
@@ -74,7 +72,6 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 const PAGE_SIZE = CHAT_PAGE_SIZE;
 
 interface ChatWorkspaceProps {
-  canCall: boolean;
   currentUserId: string;
   isSystemAdmin: boolean;
   canManageGroups: boolean;
@@ -83,7 +80,6 @@ interface ChatWorkspaceProps {
 }
 
 export function ChatWorkspace({
-  canCall,
   currentUserId,
   isSystemAdmin,
   canManageGroups,
@@ -101,8 +97,6 @@ export function ChatWorkspace({
   const searchParams = useSearchParams();
 
   const { socket, connected, connectionFailed } = useChatSocket();
-
-  const { startCall, callActive, callConversationId } = useChatCall();
 
   const listRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLElement>(null);
@@ -1364,28 +1358,6 @@ export function ChatWorkspace({
                       </PopoverContent>
                     </Popover>
                   )}
-                  {canCall &&
-                    activeConversation.type === 'DIRECT' &&
-                    !callActive &&
-                    !callConversationId && (
-                      <Button
-                        size="sm"
-                        type="button"
-                        className="h-8"
-                        variant="outline"
-                        disabled={!connected}
-                        aria-label={text.videoCall}
-                        onClick={() =>
-                          void startCall(
-                            activeConversation.id,
-                            conversationLabel(activeConversation),
-                          )
-                        }
-                      >
-                        <Video className="size-3.5" />
-                        <span className="hidden sm:inline">{text.videoCall}</span>
-                      </Button>
-                    )}
                 </div>
               </header>
 

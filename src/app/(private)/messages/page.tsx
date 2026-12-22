@@ -20,7 +20,6 @@ function MessagePageContent() {
   if (!currentUser) return null;
 
   const permissions = currentUser.permissions ?? [];
-  const canCall = hasPermission(permissions, 'chat', 'call');
   const canReadChat = hasPermission(permissions, 'chat', 'read');
   const isSystemAdmin = hasPermission(permissions, '*', '*');
   const canSendMessages = hasPermission(permissions, 'chat', 'send');
@@ -32,7 +31,6 @@ function MessagePageContent() {
 
   return (
     <ChatWorkspace
-      canCall={canCall}
       isSystemAdmin={isSystemAdmin}
       currentUserId={currentUser.id}
       canManageGroups={canManageGroups}

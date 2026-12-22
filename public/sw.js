@@ -46,7 +46,6 @@ self.addEventListener('push', (event) => {
 
   const data = payload.data || {};
   const notification = payload.notification || {};
-  const isIncomingCall = data.type === 'chat_call';
   const title = notification.title || data.title || 'Mimkat Admin';
   const options = {
     icon: '/images/icon-192.png',
@@ -58,14 +57,6 @@ self.addEventListener('push', (event) => {
       conversationId: data.conversationId || null,
       notificationId: data.notificationId || null,
     },
-    ...(isIncomingCall
-      ? {
-          renotify: true,
-          requireInteraction: true,
-          vibrate: [200, 100, 200, 100, 200],
-          tag: data.conversationId ? `chat-call-${data.conversationId}` : 'chat-call',
-        }
-      : {}),
   };
 
   event.waitUntil(
@@ -75,14 +66,6 @@ self.addEventListener('push', (event) => {
       const focusedClient = clients.find((client) => client.focused);
 
       if (focusedClient) {
-        if (isIncomingCall) {
-          focusedClient.postMessage({
-            type: 'MIMKAT_INCOMING_CALL_PUSH',
-            conversationId: data.conversationId || null,
-          });
-
-          return undefined;
-        }
         focusedClient.postMessage({
           title,
           body: options.body,

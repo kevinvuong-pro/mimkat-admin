@@ -1,5 +1,4 @@
 import type {
-  IceServersResponse,
   UnreadSummaryResponse,
   ChatSearchUsersRequest,
   GetConversationRequest,
@@ -28,9 +27,6 @@ import type {
 } from '@/types';
 import { apiClient } from '@/lib/api/api-client';
 import { executeRequest } from '@/lib/api/error-handler';
-
-const getIceServers = () =>
-  executeRequest<IceServersResponse['data']>(() => apiClient.get('/chat/ice-servers'));
 
 const searchChatUsers = (data: ChatSearchUsersRequest) =>
   executeRequest<SearchChatUsersResponse['data']>(() =>
@@ -106,7 +102,6 @@ const removeConversationMember = (data: RemoveConversationMemberRequest) =>
   );
 
 export {
-  getIceServers,
   getConversation,
   searchChatUsers,
   sendChatMessage,
