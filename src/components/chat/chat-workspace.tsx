@@ -33,6 +33,7 @@ import {
   listConversations,
   markConversationRead,
   addConversationMembers,
+  findDirectConversation,
   createGroupConversation,
   deleteGroupConversation,
   updateGroupConversation,
@@ -124,6 +125,7 @@ export function ChatWorkspace({
   const [groupTitleDraft, setGroupTitleDraft] = useState('');
   const [submittedSearch, setSubmittedSearch] = useState('');
   const [manageGroupOpen, setManageGroupOpen] = useState(false);
+  const [draftPeer, setDraftPeer] = useState<null | ChatUser>(null);
   const [selectedMembers, setSelectedMembers] = useState<ChatUser[]>([]);
   const [visibleMemberCount, setVisibleMemberCount] = useState(PAGE_SIZE);
   const [deleteGroupDialogOpen, setDeleteGroupDialogOpen] = useState(false);
@@ -148,6 +150,9 @@ export function ChatWorkspace({
           current.conversation?.id === initialConversationId ? current.conversation : null,
       }));
     }
+    if (draftPeer && initialConversationId) {
+      setDraftPeer(null);
+    }
   }
 
   const syncConversationUrl = useCallback(
@@ -171,6 +176,7 @@ export function ChatWorkspace({
 
   const setSelectedConversation = useCallback(
     (conversation: null | ChatConversation) => {
+      setDraftPeer(null);
       setSelection({
         conversation,
         hasUserSelection: true,
@@ -301,14 +307,20 @@ export function ChatWorkspace({
     activeConversation?.type === 'DIRECT'
       ? activeConversation.members.find((member) => member.userId !== currentUserId)?.user
       : undefined;
-  const activePeerHref = activePeer
-    ? `/${encodeURIComponent(activePeer.username || activePeer.id)}`
+  const currentPeer = activeConversation ? activePeer : (draftPeer ?? undefined);
+  const currentPeerHref = currentPeer
+    ? `/${encodeURIComponent(currentPeer.username || currentPeer.id)}`
     : undefined;
   const conversationLabel = (conversation: ChatConversation) => {
     if (conversation.type === 'GROUP') return conversation.title || text.group;
     const peer = conversation.members.find((member) => member.userId !== currentUserId)?.user;
     return peer ? displayUser(peer) : text.privateChat;
   };
+  const headerLabel = activeConversation
+    ? conversationLabel(activeConversation)
+    : currentPeer
+      ? displayUser(currentPeer)
+      : text.privateChat;
 
   const {
     isLoading: loadingMessages,
@@ -338,6 +350,7 @@ export function ChatWorkspace({
   const createGroupMutation = useMutation({ mutationFn: createGroupConversation });
   const updateGroupMutation = useMutation({ mutationFn: updateGroupConversation });
   const deleteGroupMutation = useMutation({ mutationFn: deleteGroupConversation });
+  const findDirectMutation = useMutation({ mutationFn: findDirectConversation });
   const createDirectMutation = useMutation({ mutationFn: createDirectConversation });
   const removeMemberMutation = useMutation({ mutationFn: removeConversationMember });
 
@@ -527,10 +540,26 @@ export function ChatWorkspace({
 
   const openDirect = async (target: ChatUser) => {
     if (!canSendMessages) return;
+    const existingLocal = conversations.find(
+      (conversation) =>
+        conversation.type === 'DIRECT' &&
+        conversation.members.some((member) => member.userId === target.id),
+    );
+    if (existingLocal) {
+      selectConversation(existingLocal);
+      closeDialog();
+      return;
+    }
     try {
-      const conversation = await createDirectMutation.mutateAsync({ targetUserId: target.id });
-      selectConversation(conversation);
-      void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
+      const existing = await findDirectMutation.mutateAsync({ targetUserId: target.id });
+      if (existing) {
+        selectConversation(existing);
+      } else {
+        setSelection({ conversation: null, hasUserSelection: true });
+        setDraftPeer(target);
+        setGroupTitleDraft('');
+        syncConversationUrl(null);
+      }
       closeDialog();
     } catch (err) {
       reportChatError(err);
@@ -557,12 +586,17 @@ export function ChatWorkspace({
   };
 
   const { mutateAsync: sendMessageAsync } = sendMessageMutation;
+  const { mutateAsync: createDirectAsync } = createDirectMutation;
 
   const sendMessage = useCallback(
     async (content: string): Promise<boolean> => {
-      if (!canSendMessages || !activeConversation) return false;
-      const targetConversationId = activeConversation.id;
+      if (!canSendMessages) return false;
+      if (!activeConversation && !draftPeer) return false;
       try {
+        const isCreatingDirect = !activeConversation;
+        const targetConversation =
+          activeConversation ?? (await createDirectAsync({ targetUserId: draftPeer!.id }));
+        const targetConversationId = targetConversation.id;
         const message = await sendMessageAsync({
           content,
           conversationId: targetConversationId,
@@ -572,13 +606,26 @@ export function ChatWorkspace({
             queryKey: ['chat', 'messages', targetConversationId],
           });
         }
+        if (isCreatingDirect) {
+          selectConversation(targetConversation);
+          void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
+        }
         return true;
       } catch (err) {
         reportChatError(err);
         return false;
       }
     },
-    [activeConversation, canSendMessages, queryClient, reportChatError, sendMessageAsync],
+    [
+      activeConversation,
+      canSendMessages,
+      createDirectAsync,
+      draftPeer,
+      queryClient,
+      reportChatError,
+      selectConversation,
+      sendMessageAsync,
+    ],
   );
 
   const submitContactSearch = (event: FormEvent) => {
@@ -1009,7 +1056,9 @@ export function ChatWorkspace({
     </form>
   );
 
-  const showConversationPane = Boolean(activeConversation || deepLinkedConversationQuery.isLoading);
+  const showConversationPane = Boolean(
+    activeConversation || draftPeer || deepLinkedConversationQuery.isLoading,
+  );
 
   return (
     <div data-viewport-fit="true" className="flex min-h-0 min-w-0 flex-1 flex-col gap-4">
@@ -1229,7 +1278,7 @@ export function ChatWorkspace({
             showConversationPane ? 'flex' : 'hidden'
           }`}
         >
-          {activeConversation ? (
+          {activeConversation || draftPeer ? (
             <>
               <header className="bg-surface/40 flex h-15 shrink-0 items-center justify-between gap-2 border-b px-3 sm:px-4">
                 <div className="flex min-w-0 items-center gap-2">
@@ -1244,37 +1293,37 @@ export function ChatWorkspace({
                   >
                     <ArrowLeft className="size-4" />
                   </Button>
-                  {activeConversation.type === 'GROUP' ? (
+                  {activeConversation?.type === 'GROUP' ? (
                     <div className="bg-primary/10 text-primary flex size-8 shrink-0 items-center justify-center rounded-full">
                       <Users className="size-4" />
                     </div>
                   ) : (
                     <Avatar className="size-8 shrink-0">
                       <AvatarImage
-                        src={activePeer?.avatar || DEFAULT_AVATAR_URL}
-                        alt={activePeer ? displayUser(activePeer) : ''}
+                        src={currentPeer?.avatar || DEFAULT_AVATAR_URL}
+                        alt={currentPeer ? displayUser(currentPeer) : ''}
                       />
                       <AvatarFallback>
-                        {activePeer?.fullName?.[0] || activePeer?.username?.[0] || '?'}
+                        {currentPeer?.fullName?.[0] || currentPeer?.username?.[0] || '?'}
                       </AvatarFallback>
                     </Avatar>
                   )}
                   <div className="min-w-0">
                     <h2 className="truncate text-sm font-semibold">
-                      {activePeerHref ? (
+                      {currentPeerHref ? (
                         <Link
                           prefetch={false}
-                          href={activePeerHref}
+                          href={currentPeerHref}
                           className="underline-offset-4 hover:underline"
                         >
-                          {conversationLabel(activeConversation)}
+                          {headerLabel}
                         </Link>
                       ) : (
-                        conversationLabel(activeConversation)
+                        headerLabel
                       )}
                     </h2>
                     <p className="text-muted-foreground text-xs">
-                      {activeConversation.type === 'GROUP' ? (
+                      {activeConversation?.type === 'GROUP' ? (
                         <button
                           type="button"
                           onClick={() => openDialog('members')}
@@ -1289,7 +1338,7 @@ export function ChatWorkspace({
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
-                  {canManageGroups && activeConversation.type === 'GROUP' && (
+                  {canManageGroups && activeConversation?.type === 'GROUP' && (
                     <Popover
                       open={manageGroupOpen}
                       onOpenChange={(open) => {
@@ -1455,7 +1504,7 @@ export function ChatWorkspace({
                             >
                               {!ownMessage &&
                                 !isSameAsPrev &&
-                                activeConversation.type === 'GROUP' && (
+                                activeConversation?.type === 'GROUP' && (
                                   <p className="text-muted-foreground mb-1 text-xs font-medium">
                                     {displayUser(message.sender)}
                                   </p>
@@ -1496,7 +1545,8 @@ export function ChatWorkspace({
                   </div>
                 )}
 
-                {!messages.length && !loadingMessages && !messagesQuery.isError && (
+                {(!activeConversation ||
+                  (!messages.length && !loadingMessages && !messagesQuery.isError)) && (
                   <div className="flex flex-1 items-center justify-center">
                     <EmptyState
                       title={text.noMessages}
@@ -1509,9 +1559,9 @@ export function ChatWorkspace({
                 <ChatMessageComposer
                   onSend={sendMessage}
                   sendLabel={text.send}
-                  key={activeConversation.id}
                   placeholder={text.messagePlaceholder}
-                  isPending={sendMessageMutation.isPending}
+                  key={activeConversation?.id ?? `draft:${draftPeer!.id}`}
+                  isPending={sendMessageMutation.isPending || createDirectMutation.isPending}
                 />
               )}
             </>

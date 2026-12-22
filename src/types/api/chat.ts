@@ -68,6 +68,10 @@ interface MarkConversationReadRequest {
   conversationId: string;
 }
 
+interface FindDirectConversationRequest {
+  targetUserId: string;
+}
+
 interface CreateGroupConversationRequest {
   title: string;
   memberIds: string[];
@@ -118,6 +122,8 @@ type MarkConversationReadResponse = ChatResponse<{
   conversationId: string;
 }>;
 
+type FindDirectConversationResponse = ChatResponse<null | ChatConversation>;
+
 type CreateGroupConversationResponse = ChatResponse<ChatConversation>;
 
 type DeleteGroupConversationResponse = ChatResponse<{
@@ -151,6 +157,7 @@ export type {
   ListChatMessagesRequest,
   ListConversationsRequest,
   MarkConversationReadRequest,
+  FindDirectConversationRequest,
   CreateGroupConversationRequest,
   DeleteGroupConversationRequest,
   UpdateGroupConversationRequest,
@@ -166,6 +173,7 @@ export type {
   ListChatMessagesResponse,
   ListConversationsResponse,
   MarkConversationReadResponse,
+  FindDirectConversationResponse,
   CreateGroupConversationResponse,
   DeleteGroupConversationResponse,
   UpdateGroupConversationResponse,

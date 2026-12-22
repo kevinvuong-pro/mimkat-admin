@@ -12,8 +12,10 @@ import type {
   ListConversationsResponse,
   MarkConversationReadRequest,
   MarkConversationReadResponse,
+  FindDirectConversationRequest,
   CreateGroupConversationRequest,
   DeleteGroupConversationRequest,
+  FindDirectConversationResponse,
   UpdateGroupConversationRequest,
   CreateDirectConversationRequest,
   CreateGroupConversationResponse,
@@ -89,6 +91,11 @@ const updateGroupConversation = (data: UpdateGroupConversationRequest) =>
     }),
   );
 
+const findDirectConversation = (data: FindDirectConversationRequest) =>
+  executeRequest<FindDirectConversationResponse['data']>(() =>
+    apiClient.get(`/chat/conversations/direct/${encodeURIComponent(data.targetUserId)}`),
+  );
+
 const createDirectConversation = (data: CreateDirectConversationRequest) =>
   executeRequest<CreateDirectConversationResponse['data']>(() =>
     apiClient.post('/chat/conversations/direct', data),
@@ -113,6 +120,7 @@ export {
   createGroupConversation,
   deleteGroupConversation,
   updateGroupConversation,
+  findDirectConversation,
   createDirectConversation,
   removeConversationMember,
 };
