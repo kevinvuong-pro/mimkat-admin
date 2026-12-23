@@ -1,9 +1,24 @@
 'use client';
 
+import {
+  Bell,
+  Clock,
+  Scale,
+  Users,
+  History,
+  Network,
+  BookOpen,
+  Calendar,
+  Newspaper,
+  FolderOpen,
+  ShieldCheck,
+  MessageCircle,
+  ClipboardCheck,
+  LayoutDashboard,
+} from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useShallow } from 'zustand/react/shallow';
-import { Bell, ShieldCheck, MessageCircle, LayoutDashboard } from 'lucide-react';
 
 import {
   Sidebar,
@@ -75,6 +90,22 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       : []),
   ];
 
+  const giaphaItems = [
+    { icon: BookOpen, title: 'Gia phả', url: '/genealogies' },
+    { icon: Users, url: '/persons', title: 'Hồ sơ cá nhân' },
+    { icon: Scale, url: '/kinship', title: 'Tra cứu vai vế' },
+    { icon: Network, title: 'Liên gia phả', url: '/cross-genealogy' },
+    { url: '/approvals', title: 'Phê duyệt', icon: ClipboardCheck },
+    { icon: History, url: '/audit-logs', title: 'Nhật ký thay đổi' },
+  ];
+
+  const communityItems = [
+    { icon: Clock, url: '/timeline', title: 'Dòng thời gian' },
+    { icon: Calendar, url: '/events', title: 'Sự kiện & Giỗ tổ' },
+    { icon: Newspaper, url: '/community', title: 'Tin tức dòng họ' },
+    { url: '/archive', icon: FolderOpen, title: 'Lưu trữ & Album' },
+  ];
+
   const adminItems = [
     ...(canAccessControl
       ? [
@@ -121,10 +152,20 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               items: workspaceItems,
               label: t.shell.workspace,
             },
+            {
+              id: 2,
+              items: giaphaItems,
+              label: 'Quản lý gia phả',
+            },
+            {
+              id: 3,
+              items: communityItems,
+              label: 'Cộng đồng & Lịch sử',
+            },
             ...(adminItems.length > 0
               ? [
                   {
-                    id: 2,
+                    id: 4,
                     items: adminItems,
                     label: t.shell.administration,
                   },
