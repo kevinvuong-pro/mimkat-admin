@@ -35,8 +35,8 @@ const getSupportedMessaging = async () => {
   }
 
   const app =
-    firebaseApp.getApps().find((existingApp) => existingApp.name === 'mimkat-admin-push') ??
-    firebaseApp.initializeApp(firebaseConfig, 'mimkat-admin-push');
+    firebaseApp.getApps().find((existingApp) => existingApp.name === 'gia-pha-admin-push') ??
+    firebaseApp.initializeApp(firebaseConfig, 'gia-pha-admin-push');
   return { firebaseMessaging, messaging: firebaseMessaging.getMessaging(app) };
 };
 

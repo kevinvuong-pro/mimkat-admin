@@ -4,7 +4,7 @@
     "node": ">=20"
   },
   "version": "0.0.1",
-  "name": "mimkat-admin",
+  "name": "gia-pha-admin",
   "dependencies": {
     "zod": "^4.6.7",
     "clsx": "^2.1.1",

@@ -1,5 +1,5 @@
 const OFFLINE_URL = '/offline.html';
-const CACHE_NAME = 'mimkat-admin-runtime-v2';
+const CACHE_NAME = 'gia-pha-admin-runtime-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -46,7 +46,7 @@ self.addEventListener('push', (event) => {
 
   const data = payload.data || {};
   const notification = payload.notification || {};
-  const title = notification.title || data.title || 'Mimkat Admin';
+  const title = notification.title || data.title || 'Gia Pha Admin';
   const options = {
     icon: '/images/icon-192.png',
     badge: '/images/icon-192.png',
@@ -70,7 +70,7 @@ self.addEventListener('push', (event) => {
           title,
           body: options.body,
           url: options.data.url,
-          type: 'MIMKAT_PUSH_NOTIFICATION',
+          type: 'GIAPHA_PUSH_NOTIFICATION',
           notificationId: data.notificationId || null,
         });
 

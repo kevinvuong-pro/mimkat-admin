@@ -3,7 +3,7 @@ import { it, expect, describe } from 'vitest';
 import { resolveSameOriginPath, resolvePostAuthDestination } from './utils';
 
 describe('resolveSameOriginPath', () => {
-  const origin = 'https://admin.mimkat.example';
+  const origin = 'https://admin.gia-pha.example';
 
   it('resolves safe relative paths with query and hash', () => {
     expect(resolveSameOriginPath('/messages?conversation=123#latest', origin)).toBe(
@@ -12,7 +12,7 @@ describe('resolveSameOriginPath', () => {
   });
 
   it('resolves same-origin absolute URLs to relative paths', () => {
-    expect(resolveSameOriginPath('https://admin.mimkat.example/sessions', origin)).toBe(
+    expect(resolveSameOriginPath('https://admin.gia-pha.example/sessions', origin)).toBe(
       '/sessions',
     );
   });
@@ -21,10 +21,10 @@ describe('resolveSameOriginPath', () => {
     expect(resolveSameOriginPath('https://evil.example/phish', origin)).toBeNull();
     expect(resolveSameOriginPath('//evil.example/phish', origin)).toBeNull();
     expect(
-      resolveSameOriginPath('https://admin.mimkat.example//evil.example/phish', origin),
+      resolveSameOriginPath('https://admin.gia-pha.example//evil.example/phish', origin),
     ).toBeNull();
     expect(
-      resolveSameOriginPath('https://admin.mimkat.example/\\evil.example/phish', origin),
+      resolveSameOriginPath('https://admin.gia-pha.example/\\evil.example/phish', origin),
     ).toBeNull();
     expect(resolveSameOriginPath('/\t/evil.example', origin)).toBeNull();
   });
@@ -36,7 +36,7 @@ describe('resolveSameOriginPath', () => {
 });
 
 describe('resolvePostAuthDestination', () => {
-  const origin = 'https://admin.mimkat.example';
+  const origin = 'https://admin.gia-pha.example';
 
   it('rejects auth loop destinations and falls back to /home', () => {
     expect(resolvePostAuthDestination('/login', '/home', origin)).toBe('/home');

@@ -2,10 +2,10 @@
   "id": "/",
   "scope": "/",
   "start_url": "/",
-  "name": "Mimkat Admin",
+  "name": "Gia Pha Admin",
   "display": "standalone",
   "theme_color": "#2563eb",
-  "short_name": "Mimkat Admin",
+  "short_name": "Gia Pha Admin",
   "background_color": "#ffffff",
   "icons": [
     {
@@ -42,5 +42,5 @@
   "launch_handler": {
     "client_mode": ["focus-existing", "auto"]
   },
-  "description": "Mimkat administration dashboard"
+  "description": "Gia Pha administration dashboard"
 }

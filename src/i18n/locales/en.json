@@ -102,10 +102,10 @@
     "restoreDefaults": "Restore Defaults"
   },
   "landing": {
-    "brand": "Mimkat Admin",
+    "brand": "Gia Pha Admin",
     "login": "Login",
     "register": "Register",
-    "eyebrow": "Welcome to Mimkat Admin",
+    "eyebrow": "Welcome to Gia Pha Admin",
     "headlineStart": "A simple place",
     "headlineHighlight": "for your account.",
     "description": "Manage your profile, security, and login sessions in a fast, clear, and friendly experience.",
@@ -329,7 +329,7 @@
     "sendToAll": "Send to all users",
     "sendNotification": "Send notification",
     "inboxTitle": "Your inbox",
-    "inboxDescription": "Notifications sent to your Mimkat Admin account.",
+    "inboxDescription": "Notifications sent to your Gia Pha Admin account.",
     "loadingInbox": "Loading notifications",
     "emptyInbox": "You have no notifications yet.",
     "unread": "Unread"

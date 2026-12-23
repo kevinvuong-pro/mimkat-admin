@@ -7,7 +7,7 @@ import { useI18n } from '@/providers/i18n-provider';
 import { cn, resolveSameOriginPath } from '@/lib/utils';
 import { getNormalizedApiUrl } from '@/lib/api/api-client';
 
-export const OAUTH_REDIRECT_STORAGE_KEY = 'mimkat-oauth-redirect';
+export const OAUTH_REDIRECT_STORAGE_KEY = 'gia-pha-oauth-redirect';
 
 export function GoogleButton({ className, ...props }: React.ComponentProps<typeof Button>) {
   const { t } = useI18n();

@@ -1,4 +1,4 @@
-# Mimkat Admin self-hosting
+# Gia Pha Admin self-hosting
 
 This deployment is separate from local development. It builds a standalone
 Next.js image serving on container port `3000` (with a built-in healthcheck on

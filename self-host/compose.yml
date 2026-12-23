@@ -29,11 +29,11 @@ services:
     labels:
       - traefik.enable=true
       - traefik.docker.network=proxy
-      - traefik.http.routers.mimkat-admin.tls=true
-      - traefik.http.routers.mimkat-admin.entrypoints=websecure
-      - traefik.http.services.mimkat-admin.loadbalancer.server.port=3000
-      - traefik.http.routers.mimkat-admin.rule=Host(`${APP_HOST:?APP_HOST is required}`)
-      - traefik.http.routers.mimkat-admin.tls.certresolver=${TRAEFIK_CERTRESOLVER:?TRAEFIK_CERTRESOLVER is required}
+      - traefik.http.routers.gia-pha-admin.tls=true
+      - traefik.http.routers.gia-pha-admin.entrypoints=websecure
+      - traefik.http.services.gia-pha-admin.loadbalancer.server.port=3000
+      - traefik.http.routers.gia-pha-admin.rule=Host(`${APP_HOST:?APP_HOST is required}`)
+      - traefik.http.routers.gia-pha-admin.tls.certresolver=${TRAEFIK_CERTRESOLVER:?TRAEFIK_CERTRESOLVER is required}
 
 networks:
   proxy:

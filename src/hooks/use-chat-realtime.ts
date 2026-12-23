@@ -266,7 +266,7 @@ export function useChatRealtime() {
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
     const handleSwPush = (event: MessageEvent<{ type?: string }>) => {
-      if (event.data?.type !== 'MIMKAT_PUSH_NOTIFICATION' || !canReadNotifications) return;
+      if (event.data?.type !== 'GIAPHA_PUSH_NOTIFICATION' || !canReadNotifications) return;
       void getUnreadNotificationCount()
         .then((result) => {
           setNotificationUnreadCount(result?.unreadCount ?? 0);

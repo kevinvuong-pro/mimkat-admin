@@ -102,10 +102,10 @@
     "restoreDefaults": "Khôi phục mặc định"
   },
   "landing": {
-    "brand": "Mimkat Admin",
+    "brand": "Gia Pha Admin",
     "login": "Đăng nhập",
     "register": "Đăng ký",
-    "eyebrow": "Chào mừng đến với Mimkat Admin",
+    "eyebrow": "Chào mừng đến với Gia Pha Admin",
     "headlineStart": "Một nơi đơn giản",
     "headlineHighlight": "cho tài khoản của bạn.",
     "description": "Quản lý hồ sơ, bảo mật và các phiên đăng nhập của bạn trong một trải nghiệm nhanh, rõ ràng và thân thiện.",
@@ -329,7 +329,7 @@
     "sendToAll": "Gửi cho tất cả người dùng",
     "sendNotification": "Gửi thông báo",
     "inboxTitle": "Hộp thư của bạn",
-    "inboxDescription": "Các thông báo được gửi tới tài khoản Mimkat Admin của bạn.",
+    "inboxDescription": "Các thông báo được gửi tới tài khoản Gia Pha Admin của bạn.",
     "loadingInbox": "Đang tải thông báo",
     "emptyInbox": "Bạn chưa có thông báo nào.",
     "unread": "Chưa đọc"

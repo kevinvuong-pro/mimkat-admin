@@ -170,7 +170,7 @@ describe('api-client helpers', () => {
 
   it('reclaims an expired localStorage lock', async () => {
     const store = new Map<string, string>([
-      ['mimkat-auth-refresh-lock', JSON.stringify({ expiresAt: 1, owner: 'crashed-tab' })],
+      ['gia-pha-auth-refresh-lock', JSON.stringify({ expiresAt: 1, owner: 'crashed-tab' })],
     ]);
     const originalWindow = globalThis.window;
     const originalNavigator = globalThis.navigator;

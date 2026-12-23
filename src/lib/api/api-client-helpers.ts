@@ -41,8 +41,8 @@ class RefreshQueue {
 const STORAGE_LOCK_POLL_MS = 50;
 const STORAGE_LOCK_TTL_MS = 20_000;
 const STORAGE_LOCK_WAIT_TIMEOUT_MS = 20_000;
-const REFRESH_LOCK_NAME = 'mimkat-auth-refresh';
-const STORAGE_LOCK_KEY = 'mimkat-auth-refresh-lock';
+const REFRESH_LOCK_NAME = 'gia-pha-auth-refresh';
+const STORAGE_LOCK_KEY = 'gia-pha-auth-refresh-lock';
 
 type StorageLockRecord = {
   owner: string;

@@ -15,7 +15,7 @@ const CHAT_LIST_DEFAULT_WIDTH = 320;
 const CHAT_MESSAGES_MIN_WIDTH = 360;
 export const CHAT_LIST_MAX_WIDTH = 520;
 export const CHAT_LIST_MIN_WIDTH = 220;
-const CHAT_LIST_WIDTH_STORAGE_KEY = 'mimkat:chat-list-width';
+const CHAT_LIST_WIDTH_STORAGE_KEY = 'gia-pha:chat-list-width';
 
 const chatListWidthListeners = new Set<() => void>();
 

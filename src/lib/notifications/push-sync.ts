@@ -8,7 +8,7 @@ import {
 import { revokeFcmToken, registerFcmToken } from '@/services/notifications';
 import { isPushConfigured, getExistingPushToken } from '@/lib/notifications/firebase-messaging';
 
-const PUSH_DISABLED_KEY_PREFIX = 'mimkat-admin-push-disabled';
+const PUSH_DISABLED_KEY_PREFIX = 'gia-pha-admin-push-disabled';
 
 let inFlightPushSync: null | { key: string; promise: Promise<unknown> } = null;
 

@@ -1,6 +1,6 @@
 const ACCESS_TOKEN_KEY = 'accessToken';
 const REFRESH_TOKEN_KEY = 'refreshToken';
-const SYNCED_PUSH_TOKEN_KEY = 'mimkat-admin-synced-push-token';
+const SYNCED_PUSH_TOKEN_KEY = 'gia-pha-admin-synced-push-token';
 const SESSION_LOCATION_CAPTURED_KEY = 'sessionLocationCaptured';
 
 const safeGetItem = (key: string): null | string => {

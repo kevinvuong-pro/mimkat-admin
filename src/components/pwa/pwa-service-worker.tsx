@@ -20,7 +20,7 @@ export function PwaServiceWorker() {
     if (!('serviceWorker' in navigator)) return;
 
     navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch((error) => {
-      console.error('Failed to register the Mimkat Admin service worker', error);
+      console.error('Failed to register the Gia Pha Admin service worker', error);
     });
 
     const handleMessage = (
@@ -32,7 +32,7 @@ export function PwaServiceWorker() {
         notificationId?: null | string;
       }>,
     ) => {
-      if (event.data?.type !== 'MIMKAT_PUSH_NOTIFICATION') return;
+      if (event.data?.type !== 'GIAPHA_PUSH_NOTIFICATION') return;
       if (!getAccessToken()) return;
       void queryClient.invalidateQueries({ queryKey: ['notifications'] });
       const safePath = resolveSameOriginPath(event.data.url);

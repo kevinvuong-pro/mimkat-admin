@@ -1,6 +1,6 @@
 # Cấu hình biến môi trường
 
-Tạo file `.env` ở thư mục gốc của `mimkat-admin`. Các giá trị `NEXT_PUBLIC_*` được nhúng vào ứng dụng lúc build; khi thay đổi chúng trên môi trường deploy, cần build lại ứng dụng.
+Tạo file `.env` ở thư mục gốc của `gia-pha-admin`. Các giá trị `NEXT_PUBLIC_*` được nhúng vào ứng dụng lúc build; khi thay đổi chúng trên môi trường deploy, cần build lại ứng dụng.
 
 ## URL của API
 
