@@ -25,7 +25,6 @@ import {
 import {
   getGenderLabel,
   formatPersonLifespan,
-  getLivingStatusLabel,
   getVerificationLabel,
   toFriendlyVietnameseError,
 } from '@/lib/giapha/vn-labels';
@@ -241,18 +240,15 @@ export default function PersonsPage() {
 
                       <TableCell className="px-4 whitespace-normal">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <Badge className="text-xs" variant="secondary">
-                            {getLivingStatusLabel(p.livingStatus)}
-                          </Badge>
+                          {p.hometown && (
+                            <Badge className="text-xs" variant="secondary">
+                              {p.hometown}
+                            </Badge>
+                          )}
                           <Badge variant="outline" className="text-xs">
                             {getVerificationLabel(p.verificationStatus)}
                           </Badge>
                         </div>
-                        {p.hometown && (
-                          <div className="text-muted-foreground mt-1 text-xs">
-                            Quê quán: {p.hometown}
-                          </div>
-                        )}
                       </TableCell>
 
                       <TableCell className="px-4 text-right">
