@@ -15,7 +15,6 @@ import {
 } from '@/services/rbac';
 import {
   errorMessage,
-  formatRoleName,
   type DeleteTarget,
   RBAC_CATALOG_PAGE_SIZE,
   type PermissionFormValues,
@@ -277,8 +276,8 @@ export default function AccessControlPage() {
                 setDeleteTarget({
                   id: role.id,
                   type: 'role',
+                  label: role.name,
                   userCount: role._count.users,
-                  label: formatRoleName(role.name, t.accessControl),
                 })
               }
             />

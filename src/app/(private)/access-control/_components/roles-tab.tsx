@@ -11,6 +11,7 @@ import {
   SheetContent,
   SheetDescription,
 } from '@/components/ui/sheet';
+import { errorMessage } from './shared';
 import { RoleEditor } from './role-editor';
 import { listRoles } from '@/services/rbac';
 import { Badge } from '@/components/ui/badge';
@@ -18,7 +19,6 @@ import { getNextPageParam } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
-import { errorMessage, formatRoleName } from './shared';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { SearchInput } from '@/components/ui/search-input';
 import { ErrorState } from '@/components/ui/state-display';
@@ -117,7 +117,7 @@ export function RolesTab({
   const editorTitle = isCreatingRole
     ? t.accessControl.createRole
     : selectedRole
-      ? formatRoleName(selectedRole.name, t.accessControl)
+      ? selectedRole.name
       : t.accessControl.roleDetails;
 
   const editorDescription = isCreatingRole
@@ -213,9 +213,7 @@ export function RolesTab({
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <span className="truncate text-sm font-medium">
-                            {formatRoleName(role.name, t.accessControl)}
-                          </span>
+                          <span className="truncate text-sm font-medium">{role.name}</span>
                           {role.isSystem && (
                             <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-[10px]">
                               {t.accessControl.systemBadge}

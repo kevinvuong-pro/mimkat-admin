@@ -17,15 +17,6 @@ export const errorMessage = (error: unknown, fallback: string) => {
   return fallback;
 };
 
-export const formatRoleName = (name: string, messages: Messages['accessControl']) => {
-  const builtInNames: Record<string, string> = {
-    user: messages.roleUser,
-    admin: messages.roleAdmin,
-    'system-admin': messages.roleSystemAdmin,
-  };
-  return builtInNames[name] ?? name;
-};
-
 export const createPermissionSchema = (messages: Messages['accessControl']) =>
   z.object({
     description: z.string().max(200, messages.descriptionMax),

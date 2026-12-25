@@ -29,6 +29,7 @@ import {
   TableHead,
   TableHeader,
 } from '@/components/ui/table';
+import { errorMessage } from './shared';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { getUserInitials } from '@/lib/utils';
@@ -39,7 +40,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
 import { listRoles, listUsers } from '@/services/rbac';
 import type { RbacRole, RbacUser } from '@/types/rbac';
-import { errorMessage, formatRoleName } from './shared';
 import { ErrorState } from '@/components/ui/state-display';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
@@ -227,7 +227,7 @@ export function UsersTab({ isSaving, isSystemAdmin, onAssignRoles }: UsersTabPro
                                         className="font-normal"
                                         variant={role.isSystem ? 'secondary' : 'outline'}
                                       >
-                                        {formatRoleName(role.name, t.accessControl)}
+                                        {role.name}
                                       </Badge>
                                     ))}
                                     {extraCount > 0 && (
@@ -311,7 +311,7 @@ export function UsersTab({ isSaving, isSystemAdmin, onAssignRoles }: UsersTabPro
                                     className="px-1.5 py-0 text-[11px] font-normal"
                                     variant={role.isSystem ? 'secondary' : 'outline'}
                                   >
-                                    {formatRoleName(role.name, t.accessControl)}
+                                    {role.name}
                                   </Badge>
                                 ))}
                                 {extraCount > 0 && (
@@ -567,9 +567,7 @@ function UserRoleSheet({
                       />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-2 text-sm font-medium">
-                          <span className="truncate">
-                            {formatRoleName(role.name, t.accessControl)}
-                          </span>
+                          <span className="truncate">{role.name}</span>
                           {role.isSystem && (
                             <Badge variant="outline" className="ml-auto shrink-0 text-[11px]">
                               {t.accessControl.systemBadge}
