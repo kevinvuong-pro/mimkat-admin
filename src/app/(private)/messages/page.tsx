@@ -5,9 +5,9 @@ import { useSearchParams } from 'next/navigation';
 import { Loader2, MessageCircle } from 'lucide-react';
 
 import { useI18n } from '@/providers/i18n-provider';
-import { hasPermission } from '@/lib/auth/permissions';
 import { EmptyState } from '@/components/ui/state-display';
 import { ChatWorkspace } from '@/components/chat/chat-workspace';
+import { hasPermission, hasSystemAdminRole } from '@/lib/auth/permissions';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 
 function MessagePageContent() {
@@ -21,7 +21,7 @@ function MessagePageContent() {
 
   const permissions = currentUser.permissions ?? [];
   const canReadChat = hasPermission(permissions, 'chat', 'read');
-  const isSystemAdmin = hasPermission(permissions, '*', '*');
+  const isSystemAdmin = hasSystemAdminRole(currentUser.roles);
   const canSendMessages = hasPermission(permissions, 'chat', 'send');
   const canManageGroups = hasPermission(permissions, 'chat', 'manage_groups');
 

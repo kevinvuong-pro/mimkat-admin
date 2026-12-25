@@ -108,7 +108,7 @@ describe('Frontend GiaPha Tree, Maternal Navigation & Global RBAC UI Permissions
     expect(resolveMaternalNavigationHref(fatherX.spouses[1].maternalGenealogy)).toBeNull();
   });
 
-  it('computes Global RBAC action visibility for guest, standard user, genealogy-editor, and system-admin', () => {
+  it('computes Global RBAC action visibility for guest, standard user, Biên tập viên gia phả, admin, and isolated system-admin', () => {
     const guest = computeGenealogyUiPermissions(['genealogies/read']);
     expect(guest.isReadOnlyGuest).toBe(true);
     expect(guest.canUpdateGenealogy).toBe(false);
@@ -139,12 +139,38 @@ describe('Frontend GiaPha Tree, Maternal Navigation & Global RBAC UI Permissions
     expect(editor.canDeleteRelationship).toBe(true);
     expect(editor.canManageKinshipRules).toBe(true);
 
-    const sysAdmin = computeGenealogyUiPermissions(['*/*']);
-    expect(sysAdmin.canUpdateGenealogy).toBe(true);
-    expect(sysAdmin.canDeleteGenealogy).toBe(true);
-    expect(sysAdmin.canCreateRelationship).toBe(true);
-    expect(sysAdmin.canDeleteRelationship).toBe(true);
-    expect(sysAdmin.canManageKinshipRules).toBe(true);
-    expect(sysAdmin.canPropose).toBe(true);
+    // system-admin holds only platform/chat/notifications/audit permissions — zero genealogy intervention
+    const sysAdmin = computeGenealogyUiPermissions([
+      'roles/read',
+      'roles/update',
+      'permissions/manage',
+      'users/assign_roles',
+      'chat/manage_groups',
+      'notifications/create',
+      'audit/read',
+    ]);
+    expect(sysAdmin.canUpdateGenealogy).toBe(false);
+    expect(sysAdmin.canDeleteGenealogy).toBe(false);
+    expect(sysAdmin.canCreateRelationship).toBe(false);
+    expect(sysAdmin.canDeleteRelationship).toBe(false);
+    expect(sysAdmin.canManageKinshipRules).toBe(false);
+    expect(sysAdmin.canPropose).toBe(false);
+
+    // Clan admin holds explicit genealogy management permissions
+    const clanAdmin = computeGenealogyUiPermissions([
+      'genealogies/read',
+      'genealogies/update',
+      'genealogies/delete',
+      'relationships/create',
+      'relationships/delete',
+      'kinship/manage_rules',
+      'approvals/create',
+    ]);
+    expect(clanAdmin.canUpdateGenealogy).toBe(true);
+    expect(clanAdmin.canDeleteGenealogy).toBe(true);
+    expect(clanAdmin.canCreateRelationship).toBe(true);
+    expect(clanAdmin.canDeleteRelationship).toBe(true);
+    expect(clanAdmin.canManageKinshipRules).toBe(true);
+    expect(clanAdmin.canPropose).toBe(true);
   });
 });

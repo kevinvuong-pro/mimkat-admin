@@ -55,9 +55,9 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { hasPermission } from '@/lib/auth/permissions';
 import { PageHeader } from '@/components/ui/page-header';
 import { ErrorState } from '@/components/ui/state-display';
+import { hasPermission, hasSystemAdminRole } from '@/lib/auth/permissions';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
@@ -85,6 +85,7 @@ export default function PersonDetailPage() {
   const [historicalNotes, setHistoricalNotes] = useState('');
 
   const permissions = currentUser?.permissions ?? [];
+  const isSystemAdmin = hasSystemAdminRole(currentUser?.roles);
   const canCreatePerson = hasPermission(permissions, 'persons', 'create');
   const canUpdatePerson = hasPermission(permissions, 'persons', 'update');
   const canDeletePerson = hasPermission(permissions, 'persons', 'delete');
@@ -256,7 +257,7 @@ export default function PersonDetailPage() {
                 Chỉnh sửa tiểu sử
               </Button>
             )}
-            {canUpdatePerson && currentUser?.id && !isLinkedSelf && (
+            {canUpdatePerson && currentUser?.id && !isLinkedSelf && !isSystemAdmin && (
               <Button
                 variant="outline"
                 disabled={linkSelfMutation.isPending}

@@ -87,7 +87,7 @@ function KinshipLookupContent() {
               : 'Mẹo: Bạn có thể chọn bản thân ở ô “Người thứ hai (B)” để xem ngay mình cần gọi người kia là gì.'}
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-3.5 sm:grid-cols-2">
+        <CardContent className="grid gap-3.5 sm:grid-cols-[1fr_auto_1fr]">
           <FormField required htmlFor="kin-a" label="Người thứ nhất (A)">
             <select
               id="kin-a"
@@ -103,6 +103,19 @@ function KinshipLookupContent() {
               ))}
             </select>
           </FormField>
+
+          <Button
+            size="icon"
+            type="button"
+            variant="outline"
+            onClick={handleSwap}
+            title="Đổi chiều hai người"
+            aria-label="Đổi chiều hai người"
+            disabled={!personAId && !personBId}
+            className="justify-self-center sm:self-end"
+          >
+            <Repeat className="size-4" />
+          </Button>
 
           <FormField required htmlFor="kin-b" label="Người thứ hai / Bản thân (B)">
             <select
@@ -136,7 +149,11 @@ function KinshipLookupContent() {
             </select>
           </FormField>
 
-          <FormField htmlFor="kin-region" label="Tập quán xưng hô phổ thông">
+          <FormField
+            htmlFor="kin-region"
+            className="sm:col-start-3"
+            label="Tập quán xưng hô phổ thông"
+          >
             <select
               id="kin-region"
               value={regionCode}
@@ -149,7 +166,7 @@ function KinshipLookupContent() {
             </select>
           </FormField>
 
-          <div className="sm:col-span-2">
+          <div className="sm:col-span-3">
             <label className="text-foreground flex cursor-pointer items-center gap-2 text-sm">
               <input
                 type="checkbox"
@@ -162,7 +179,7 @@ function KinshipLookupContent() {
             </label>
           </div>
 
-          <div className="flex flex-wrap gap-2 pt-1 sm:col-span-2">
+          <div className="flex flex-wrap gap-2 pt-1 sm:col-span-3">
             <Button
               type="button"
               onClick={() => resolveMutation.mutate(undefined)}
@@ -170,16 +187,6 @@ function KinshipLookupContent() {
             >
               <ArrowLeftRight className="size-4" />
               {resolveMutation.isPending ? 'Đang tính vai vế...' : 'Tra cứu vai vế & xưng hô'}
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleSwap}
-              disabled={!personAId && !personBId}
-            >
-              <Repeat className="size-4" />
-              Đổi chiều A và B
             </Button>
           </div>
         </CardContent>

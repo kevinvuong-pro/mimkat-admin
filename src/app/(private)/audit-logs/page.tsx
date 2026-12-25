@@ -12,31 +12,39 @@ import {
 } from '@/lib/giapha/vn-labels';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { hasPermission } from '@/lib/auth/permissions';
 import { Card, CardContent } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
 import { listAuditLogs, listGenealogies } from '@/services/giapha';
 import { EmptyState, ErrorState } from '@/components/ui/state-display';
+import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 import { FormField, PaginationBar, SELECT_CLASS_NAME } from '@/components/giapha/giapha-shared';
 
 const PAGE_SIZE = 20;
 
 export default function AuditLogsPage() {
+  const currentUser = useCurrentUserStore((state) => state.currentUser);
+
   const [page, setPage] = useState(1);
   const [entityType, setEntityType] = useState('');
   const [genealogyId, setGenealogyId] = useState('');
 
+  const permissions = currentUser?.permissions ?? [];
+  const canReadGenealogies = hasPermission(permissions, 'genealogies', 'read');
+
   const { data: genealogiesData } = useQuery({
+    enabled: canReadGenealogies,
     queryKey: ['genealogies', 'audit-filter'],
     queryFn: () => listGenealogies({ limit: 50 }),
   });
   const { data, error, isError, refetch, isLoading } = useQuery({
-    queryKey: ['audit-logs', page, genealogyId, entityType],
+    queryKey: ['audit-logs', page, canReadGenealogies ? genealogyId : '', entityType],
     queryFn: () =>
       listAuditLogs({
         page,
         limit: PAGE_SIZE,
         entityType: entityType || undefined,
-        genealogyId: genealogyId || undefined,
+        genealogyId: canReadGenealogies ? genealogyId || undefined : undefined,
       }),
   });
 
@@ -48,29 +56,41 @@ export default function AuditLogsPage() {
       <PageHeader
         title="Nhật ký lịch sử thay đổi"
         icon={<History className="size-5" />}
-        description="Ghi chép nguyên vẹn người thực hiện, thời điểm, người phê duyệt, lý do và nội dung trước – sau mỗi lần cập nhật sổ gia phả. Nhật ký được bảo toàn vĩnh viễn, không thể tự ý xóa sửa."
+        description={
+          canReadGenealogies
+            ? 'Ghi chép nguyên vẹn người thực hiện, thời điểm, người phê duyệt, lý do và nội dung trước – sau mỗi lần cập nhật hệ thống và sổ gia phả. Nhật ký được bảo toàn vĩnh viễn.'
+            : 'Ghi chép nguyên vẹn người thực hiện, thời điểm và nội dung trước – sau mỗi thao tác quản trị phân quyền và tài khoản hệ thống.'
+        }
       />
 
       <Card className="py-4">
-        <CardContent className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto] lg:items-end">
-          <FormField htmlFor="audit-gen" label="Lọc theo sổ gia phả">
-            <select
-              id="audit-gen"
-              value={genealogyId}
-              className={SELECT_CLASS_NAME}
-              onChange={(e) => {
-                setGenealogyId(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">Tất cả sổ gia phả</option>
-              {(genealogiesData?.items ?? []).map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
-          </FormField>
+        <CardContent
+          className={`grid gap-3.5 ${
+            canReadGenealogies
+              ? 'sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto] lg:items-end'
+              : 'sm:grid-cols-[1fr_auto] sm:items-end'
+          }`}
+        >
+          {canReadGenealogies && (
+            <FormField htmlFor="audit-gen" label="Lọc theo sổ gia phả">
+              <select
+                id="audit-gen"
+                value={genealogyId}
+                className={SELECT_CLASS_NAME}
+                onChange={(e) => {
+                  setGenealogyId(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">Tất cả sổ gia phả & hệ thống</option>
+                {(genealogiesData?.items ?? []).map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          )}
 
           <FormField htmlFor="audit-entity" label="Lọc theo loại thông tin">
             <select
@@ -83,13 +103,20 @@ export default function AuditLogsPage() {
               }}
             >
               <option value="">Tất cả loại thông tin</option>
-              <option value="Genealogy">Sổ gia phả</option>
-              <option value="Person">Hồ sơ cá nhân</option>
-              <option value="GenealogyPerson">Tộc nhân trong sổ phả</option>
-              <option value="ParentChildRelationship">Quan hệ Cha mẹ – Con</option>
-              <option value="Marriage">Quan hệ hôn nhân</option>
-              <option value="Branch">Chi / nhánh dòng họ</option>
-              <option value="PersonIdentityLink">Đối chiếu hồ sơ cùng một người</option>
+              <option value="Role">Vai trò phân quyền</option>
+              <option value="Permission">Quyền hạn hệ thống</option>
+              <option value="UserRole">Phân quyền tài khoản</option>
+              {canReadGenealogies && (
+                <>
+                  <option value="Genealogy">Sổ gia phả</option>
+                  <option value="Person">Hồ sơ cá nhân</option>
+                  <option value="GenealogyPerson">Tộc nhân trong sổ phả</option>
+                  <option value="ParentChildRelationship">Quan hệ Cha mẹ – Con</option>
+                  <option value="Marriage">Quan hệ hôn nhân</option>
+                  <option value="Branch">Chi / nhánh dòng họ</option>
+                  <option value="PersonIdentityLink">Đối chiếu hồ sơ cùng một người</option>
+                </>
+              )}
             </select>
           </FormField>
 

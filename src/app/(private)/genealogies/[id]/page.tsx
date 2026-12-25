@@ -644,7 +644,7 @@ export default function GenealogyDetailPage() {
                   value={gpSearchInput}
                   clearLabel="Xóa từ khóa"
                   onChange={setGpSearchInput}
-                  placeholder="Nhập họ tên rồi nhấn Enter..."
+                  placeholder="Nhập họ tên rồi"
                   showClear={Boolean(gpSearchInput || gpSearch)}
                   onClear={() => {
                     setGpSearchInput('');

@@ -20,6 +20,7 @@ export interface RbacUser {
   isActive?: boolean;
   avatar: null | string;
   fullName: null | string;
+  hasPersonLink?: boolean;
   username: null | string;
   roles: { role: Pick<RbacRole, 'id' | 'name' | 'isSystem'> }[];
 }

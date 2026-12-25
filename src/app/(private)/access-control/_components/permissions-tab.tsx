@@ -212,113 +212,94 @@ export function PermissionsTab({
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {permissions.map((permission) => {
-                        const isReserved = permission.resource === '*' && permission.action === '*';
-
-                        return (
-                          <TableRow key={permission.id}>
-                            <TableCell className="py-2.5 pl-4">
-                              <Badge variant="secondary" className="font-mono font-normal">
-                                {permission.resource}
-                              </Badge>
+                      {permissions.map((permission) => (
+                        <TableRow key={permission.id}>
+                          <TableCell className="py-2.5 pl-4">
+                            <Badge variant="secondary" className="font-mono font-normal">
+                              {permission.resource}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="py-2.5 font-mono text-sm font-medium">
+                            {permission.action}
+                          </TableCell>
+                          <TableCell className="text-muted-foreground max-w-md truncate py-2.5 text-sm">
+                            {permission.description || t.accessControl.noDescription}
+                          </TableCell>
+                          {canManage && (
+                            <TableCell className="py-2.5 pr-4 text-right">
+                              <div className="inline-flex items-center justify-end gap-1">
+                                <Button
+                                  type="button"
+                                  size="icon-sm"
+                                  variant="ghost"
+                                  aria-label={t.accessControl.editPermission}
+                                  onClick={() => setDialogMode({ permission, type: 'edit' })}
+                                >
+                                  <Pencil className="size-3.5" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="icon-sm"
+                                  variant="ghost"
+                                  disabled={isDeleting}
+                                  onClick={() => onDelete(permission)}
+                                  aria-label={t.accessControl.deletePermission}
+                                  className="text-destructive hover:text-destructive"
+                                >
+                                  <Trash2 className="size-3.5" />
+                                </Button>
+                              </div>
                             </TableCell>
-                            <TableCell className="py-2.5 font-mono text-sm font-medium">
-                              {permission.action}
-                            </TableCell>
-                            <TableCell className="text-muted-foreground max-w-md truncate py-2.5 text-sm">
-                              {permission.description || t.accessControl.noDescription}
-                            </TableCell>
-                            {canManage && (
-                              <TableCell className="py-2.5 pr-4 text-right">
-                                {isReserved ? (
-                                  <Badge variant="outline" className="text-[11px]">
-                                    {t.accessControl.systemOnly}
-                                  </Badge>
-                                ) : (
-                                  <div className="inline-flex items-center justify-end gap-1">
-                                    <Button
-                                      type="button"
-                                      size="icon-sm"
-                                      variant="ghost"
-                                      aria-label={t.accessControl.editPermission}
-                                      onClick={() => setDialogMode({ permission, type: 'edit' })}
-                                    >
-                                      <Pencil className="size-3.5" />
-                                    </Button>
-                                    <Button
-                                      type="button"
-                                      size="icon-sm"
-                                      variant="ghost"
-                                      disabled={isDeleting}
-                                      onClick={() => onDelete(permission)}
-                                      aria-label={t.accessControl.deletePermission}
-                                      className="text-destructive hover:text-destructive"
-                                    >
-                                      <Trash2 className="size-3.5" />
-                                    </Button>
-                                  </div>
-                                )}
-                              </TableCell>
-                            )}
-                          </TableRow>
-                        );
-                      })}
+                          )}
+                        </TableRow>
+                      ))}
                     </TableBody>
                   </Table>
                 </div>
 
                 {/* Mobile compact list */}
                 <div className="divide-y rounded-lg border md:hidden">
-                  {permissions.map((permission) => {
-                    const isReserved = permission.resource === '*' && permission.action === '*';
-
-                    return (
-                      <div
-                        key={permission.id}
-                        className="flex items-center justify-between gap-3 px-4 py-3"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className="truncate font-mono text-sm font-medium">
-                              {permission.resource}/{permission.action}
-                            </span>
-                            {isReserved && (
-                              <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-[10px]">
-                                {t.accessControl.systemOnly}
-                              </Badge>
-                            )}
-                          </div>
-                          <p className="text-muted-foreground mt-0.5 line-clamp-2 text-xs">
-                            {permission.description || t.accessControl.noDescription}
-                          </p>
+                  {permissions.map((permission) => (
+                    <div
+                      key={permission.id}
+                      className="flex items-center justify-between gap-3 px-4 py-3"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="truncate font-mono text-sm font-medium">
+                            {permission.resource}/{permission.action}
+                          </span>
                         </div>
-                        {canManage && !isReserved && (
-                          <div className="flex shrink-0 items-center gap-1">
-                            <Button
-                              type="button"
-                              size="icon-sm"
-                              variant="ghost"
-                              aria-label={t.accessControl.editPermission}
-                              onClick={() => setDialogMode({ permission, type: 'edit' })}
-                            >
-                              <Pencil className="size-4" />
-                            </Button>
-                            <Button
-                              type="button"
-                              size="icon-sm"
-                              variant="ghost"
-                              disabled={isDeleting}
-                              onClick={() => onDelete(permission)}
-                              aria-label={t.accessControl.deletePermission}
-                              className="text-destructive hover:text-destructive"
-                            >
-                              <Trash2 className="size-4" />
-                            </Button>
-                          </div>
-                        )}
+                        <p className="text-muted-foreground mt-0.5 line-clamp-2 text-xs">
+                          {permission.description || t.accessControl.noDescription}
+                        </p>
                       </div>
-                    );
-                  })}
+                      {canManage && (
+                        <div className="flex shrink-0 items-center gap-1">
+                          <Button
+                            type="button"
+                            size="icon-sm"
+                            variant="ghost"
+                            aria-label={t.accessControl.editPermission}
+                            onClick={() => setDialogMode({ permission, type: 'edit' })}
+                          >
+                            <Pencil className="size-4" />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon-sm"
+                            variant="ghost"
+                            disabled={isDeleting}
+                            onClick={() => onDelete(permission)}
+                            aria-label={t.accessControl.deletePermission}
+                            className="text-destructive hover:text-destructive"
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
                 </div>
               </div>
             )}

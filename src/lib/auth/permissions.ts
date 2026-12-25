@@ -1,5 +1,9 @@
+export const SYSTEM_ADMIN_ROLE_NAME = 'system-admin';
+
+export const hasSystemAdminRole = (roles?: null | ReadonlyArray<{ name: string }>): boolean =>
+  Boolean(roles?.some((role) => role.name === SYSTEM_ADMIN_ROLE_NAME));
+
 export const hasPermission = (permissions: string[], resource: string, action: string): boolean =>
-  permissions.includes('*/*') ||
   permissions.includes(`${resource}/*`) ||
   permissions.includes(`*/${action}`) ||
   permissions.includes(`${resource}/${action}`);

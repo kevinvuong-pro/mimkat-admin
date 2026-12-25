@@ -105,9 +105,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     ...(hasPermission(permissions, 'approvals', 'read')
       ? [{ url: '/approvals', title: 'Phê duyệt', icon: ClipboardCheck }]
       : []),
-    ...(hasPermission(permissions, 'audit', 'read')
-      ? [{ icon: History, url: '/audit-logs', title: 'Lịch sử thay đổi' }]
-      : []),
   ];
 
   const archiveAndEventItems = hasPermission(permissions, 'content', 'read')
@@ -127,6 +124,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             title: t.sidebar.accessControl,
           },
         ]
+      : []),
+    ...(hasPermission(permissions, 'audit', 'read')
+      ? [{ icon: History, url: '/audit-logs', title: 'Lịch sử thay đổi' }]
       : []),
   ];
 

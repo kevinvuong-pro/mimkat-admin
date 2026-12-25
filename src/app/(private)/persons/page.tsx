@@ -146,8 +146,7 @@ export default function PersonsPage() {
                 Tìm kiếm hồ sơ cá nhân
               </label>
               <p className="text-muted-foreground text-xs">
-                Nhập họ tên, tên thường gọi hoặc tên hiệu rồi nhấn Enter (
-                {meta?.total ?? items.length} hồ sơ).
+                Nhập họ tên, tên thường gọi hoặc tên hiệu rồi.
               </p>
             </div>
             <SearchInput

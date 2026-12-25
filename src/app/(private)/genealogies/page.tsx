@@ -97,7 +97,7 @@ export default function GenealogiesPage() {
       <PageHeader
         title="Sổ gia phả các dòng họ"
         icon={<BookOpen className="size-5" />}
-        description="Quản lý sổ phả từng dòng họ, chi phái, tộc nhân và tra cứu phả đồ bên nội. Phân quyền truy cập được quản lý tập trung qua hệ thống vai trò (RBAC)."
+        description="Quản lý sổ phả từng dòng họ, chi phái, tộc nhân và tra cứu phả đồ bên nội."
         actions={
           canCreateGenealogy ? (
             <Button onClick={() => setShowCreate(true)}>
@@ -124,8 +124,7 @@ export default function GenealogiesPage() {
                 Tìm kiếm sổ gia phả
               </label>
               <p className="text-muted-foreground text-xs">
-                Nhập tên dòng họ, tên sổ hoặc nguyên quán rồi nhấn Enter (
-                {meta?.total ?? items.length} sổ gia phả).
+                Nhập tên dòng họ, tên sổ hoặc nguyên quán rồi.
               </p>
             </div>
             <SearchInput
@@ -134,7 +133,7 @@ export default function GenealogiesPage() {
               clearLabel="Xóa từ khóa"
               onChange={setSearchInput}
               showClear={Boolean(searchInput || search)}
-              containerClassName="w-full sm:w-80 md:w-96"
+              containerClassName="w-full sm:w-80 md:w-98"
               placeholder="Ví dụ: Họ Nguyễn, Đông Ngạc, Nam Định..."
               onClear={() => {
                 setSearchInput('');
@@ -338,7 +337,7 @@ export default function GenealogiesPage() {
                     className={SELECT_CLASS_NAME}
                     onChange={(e) => setVisibility(e.target.value as GenealogyVisibility)}
                   >
-                    <option value="PRIVATE">Nội bộ dòng họ (Chỉ thành viên được cấp quyền)</option>
+                    <option value="PRIVATE">Nội bộ dòng họ</option>
                     <option value="UNLISTED">Chỉ người có liên kết dẫn chiếu</option>
                     <option value="PUBLIC">Công khai thông tin cơ bản</option>
                   </select>
