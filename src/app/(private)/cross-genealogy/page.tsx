@@ -5,17 +5,13 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Scale, GitFork, Network, BookOpen, ExternalLink } from 'lucide-react';
 
-import {
-  getAccessLevelLabel,
-  toFriendlyVietnameseError,
-  getGenealogyVisibilityLabel,
-} from '@/lib/giapha/vn-labels';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState } from '@/components/ui/state-display';
 import { listGenealogies, listRelatedGenealogies } from '@/services/giapha';
 import { FormField, SELECT_CLASS_NAME } from '@/components/giapha/giapha-shared';
+import { toFriendlyVietnameseError, getGenealogyVisibilityLabel } from '@/lib/giapha/vn-labels';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
 export default function CrossGenealogyPage() {
@@ -119,7 +115,7 @@ export default function CrossGenealogyPage() {
                         <strong className="text-foreground">{target.connectorName}</strong>
                       </div>
                       <Badge className="text-xs" variant="secondary">
-                        Quyền của bạn: {getAccessLevelLabel(target.accessLevel)}
+                        Phạm vi: {getGenealogyVisibilityLabel(target.visibility)}
                       </Badge>
                     </div>
                     <Button asChild size="sm" className="shrink-0">

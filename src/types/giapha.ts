@@ -12,9 +12,6 @@ export type DatePrecision =
   | 'APPROXIMATE';
 export type VerificationStatus = 'UNKNOWN' | 'INFERRED' | 'POSSIBLE' | 'CONFIRMED' | 'CONFLICTED';
 export type GenealogyVisibility = 'PUBLIC' | 'PRIVATE' | 'UNLISTED';
-export type GenealogyMemberRole = 'GUEST' | 'MEMBER' | 'BRANCH_ADMIN' | 'GENEALOGY_ADMIN';
-export type CrossGenealogyAccessLevel = 'VIEW' | 'ADMIN' | 'EDITOR' | 'PROPOSE';
-export type EffectiveAccessLevel = 'NONE' | 'VIEW' | 'ADMIN' | 'EDITOR' | 'PROPOSE';
 export type MediaVisibility = 'BRANCH' | 'PUBLIC' | 'PRIVATE' | 'GENEALOGY' | 'ADMIN_ONLY';
 export type ParentChildType =
   | 'OTHER'
@@ -31,10 +28,8 @@ export type ApprovalActionType =
   | 'CREATE'
   | 'DELETE'
   | 'UPDATE'
-  | 'ADD_MEMBER'
   | 'MOVE_BRANCH'
   | 'LINK_IDENTITY'
-  | 'REMOVE_MEMBER'
   | 'CHANGE_GENERATION';
 export type RegionCode = 'vi-north' | 'vi-south' | 'vi-central';
 
@@ -56,7 +51,6 @@ export interface MaternalGenealogyTarget {
   surname: null | string;
   connectorPersonId: string;
   visibility: GenealogyVisibility;
-  accessLevel: Exclude<EffectiveAccessLevel, 'NONE'>;
 }
 
 export interface PersonItem {
@@ -89,14 +83,6 @@ export interface PersonItem {
   verificationStatus: VerificationStatus;
 }
 
-export interface BranchAccessGrantItem {
-  id: string;
-  userId: string;
-  branchId: string;
-  accessLevel: CrossGenealogyAccessLevel;
-  user?: { id: string; email: string; fullName?: null | string; username?: null | string };
-}
-
 export interface BranchItem {
   id: string;
   name: string;
@@ -108,7 +94,6 @@ export interface BranchItem {
   headPersonId?: null | string;
   historyNotes?: null | string;
   parentBranchId?: null | string;
-  accessGrants?: BranchAccessGrantItem[];
   headPerson?: null | { id: string; fullName: string; commonName?: null | string };
 }
 
@@ -117,17 +102,12 @@ export interface GenealogyItem {
   name: string;
   slug: string;
   branches?: BranchItem[];
-  isSystemAdmin?: boolean;
   surname?: null | string;
   description?: null | string;
   originPlace?: null | string;
-  editableBranchIds?: string[];
   visibility: GenealogyVisibility;
-  accessLevel?: EffectiveAccessLevel;
-  memberRole?: null | GenealogyMemberRole;
   defaultRuleSet?: null | { id: string; code: string; name: string; scope: string };
   _count?: {
-    members?: number;
     persons?: number;
     branches?: number;
     marriages?: number;
@@ -151,37 +131,6 @@ export interface GenealogyPersonItem {
   birthOrderInFamily?: null | number;
   verificationStatus: VerificationStatus;
   branch?: null | { id: string; name: string; code?: null | string };
-}
-
-export interface GenealogyMemberItem {
-  id: string;
-  userId: string;
-  joinedAt: string;
-  genealogyId: string;
-  role: 'EDITOR' | GenealogyMemberRole;
-  user: {
-    id: string;
-    email: string;
-    avatar?: null | string;
-    fullName?: null | string;
-    username?: null | string;
-  };
-}
-
-export interface GenealogyAccessGrantItem {
-  id: string;
-  userId: string;
-  genealogyId: string;
-  expiresAt?: null | string;
-  relationNote?: null | string;
-  accessLevel: CrossGenealogyAccessLevel;
-  user: {
-    id: string;
-    email: string;
-    avatar?: null | string;
-    fullName?: null | string;
-    username?: null | string;
-  };
 }
 
 export interface ParentChildEdgeItem {

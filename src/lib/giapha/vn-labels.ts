@@ -8,10 +8,7 @@ import type {
   ParentChildType,
   ApprovalActionType,
   VerificationStatus,
-  GenealogyMemberRole,
   GenealogyVisibility,
-  EffectiveAccessLevel,
-  CrossGenealogyAccessLevel,
 } from '@/types/giapha';
 
 export const GENDER_LABELS: Record<Gender, string> = {
@@ -44,30 +41,6 @@ export const GENEALOGY_VISIBILITY_LABELS: Record<GenealogyVisibility, string> = 
   PUBLIC: 'Công khai',
   PRIVATE: 'Nội bộ dòng họ',
   UNLISTED: 'Chỉ người có liên kết',
-};
-
-export const MEMBER_ROLE_LABELS: Record<string, string> = {
-  GUEST: 'Khách xem công khai',
-  MEMBER: 'Thành viên dòng họ',
-  EDITOR: 'Biên tập viên gia phả',
-  SYSTEM_ADMIN: 'Quản trị hệ thống',
-  GENEALOGY_ADMIN: 'Trưởng ban gia phả',
-  BRANCH_ADMIN: 'Trưởng chi / Quản lý chi',
-};
-
-export const ACCESS_LEVEL_LABELS: Record<CrossGenealogyAccessLevel, string> = {
-  VIEW: 'Chỉ xem sổ phả',
-  ADMIN: 'Toàn quyền quản lý',
-  EDITOR: 'Được cập nhật trực tiếp',
-  PROPOSE: 'Được gửi đề xuất bổ sung',
-};
-
-export const EFFECTIVE_ACCESS_LABELS: Record<EffectiveAccessLevel, string> = {
-  VIEW: 'Chỉ xem',
-  EDITOR: 'Được chỉnh sửa',
-  ADMIN: 'Quản trị gia phả',
-  NONE: 'Chưa có quyền xem',
-  PROPOSE: 'Thành viên (Đề xuất thay đổi)',
 };
 
 export const MEDIA_VISIBILITY_LABELS: Record<MediaVisibility, string> = {
@@ -116,8 +89,6 @@ export const APPROVAL_ACTION_LABELS: Record<string | ApprovalActionType, string>
   CREATE: 'Thêm mới thông tin',
   UPDATE: 'Cập nhật thông tin',
   MOVE_BRANCH: 'Chuyển chi / nhánh',
-  ADD_MEMBER: 'Thêm thành viên dòng họ',
-  REMOVE_MEMBER: 'Thu hồi quyền thành viên',
   CHANGE_GENERATION: 'Điều chỉnh số đời (thế hệ)',
   LINK_IDENTITY: 'Đối chiếu & liên kết hồ sơ trùng',
 };
@@ -132,11 +103,8 @@ export const ENTITY_TYPE_LABELS: Record<string, string> = {
   MediaItem: 'Tư liệu & Tài liệu',
   ApprovalRequest: 'Đề xuất chỉnh sửa',
   TimelineEvent: 'Mốc lịch sử dòng họ',
-  GenealogyMember: 'Thành viên dòng họ',
   GenealogyPerson: 'Tộc nhân trong sổ phả',
   SiblingRelationship: 'Quan hệ anh chị em',
-  BranchAccessGrant: 'Phân quyền quản lý chi',
-  GenealogyAccessGrant: 'Quyền truy cập liên họ',
   GenealogyKinshipRule: 'Quy tắc xưng hô dòng họ',
   ParentChildRelationship: 'Quan hệ cha mẹ – con',
   PersonIdentityLink: 'Liên kết hồ sơ cùng một người',
@@ -332,20 +300,6 @@ export function getGenealogyVisibilityLabel(value?: null | string): string {
   return GENEALOGY_VISIBILITY_LABELS[value as GenealogyVisibility] ?? value;
 }
 
-export function getMemberRoleLabel(value?: null | string | GenealogyMemberRole): string {
-  if (!value) return 'Khách xem';
-  return MEMBER_ROLE_LABELS[value] ?? value;
-}
-
-export function getAccessLevelLabel(value?: null | string): string {
-  if (!value) return 'Chỉ xem';
-  return (
-    ACCESS_LEVEL_LABELS[value as CrossGenealogyAccessLevel] ??
-    EFFECTIVE_ACCESS_LABELS[value as EffectiveAccessLevel] ??
-    value
-  );
-}
-
 export function getMediaVisibilityLabel(value?: null | string): string {
   if (!value) return 'Thành viên trong dòng họ';
   return MEDIA_VISIBILITY_LABELS[value as MediaVisibility] ?? value;
@@ -529,8 +483,6 @@ function formatSingleFieldValue(key: string, val: unknown): string {
         GENEALOGY_VISIBILITY_LABELS[val as GenealogyVisibility] ?? getMediaVisibilityLabel(val)
       );
     }
-    if (key === 'role') return getMemberRoleLabel(val);
-    if (key === 'accessLevel') return getAccessLevelLabel(val);
     if (key === 'relationType') return getParentChildLabel(val);
     if (key === 'siblingType') return getSiblingTypeLabel(val);
     if (key === 'status' || key === 'verificationStatus') {

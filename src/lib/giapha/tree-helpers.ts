@@ -1,9 +1,5 @@
-import type {
-  TreeSpouseView,
-  TraditionalTreeNode,
-  EffectiveAccessLevel,
-  MaternalGenealogyTarget,
-} from '@/types/giapha';
+import { hasPermission } from '@/lib/auth/permissions';
+import type { TreeSpouseView, TraditionalTreeNode, MaternalGenealogyTarget } from '@/types/giapha';
 
 export interface MarriageChildrenGroup {
   key: string;
@@ -95,27 +91,25 @@ export function resolveMaternalNavigationHref(
 }
 
 /**
- * UI action visibility helper ensuring unauthorized controls are never shown.
+ * Global RBAC UI action visibility helper for Genealogy pages.
  */
-export function computeGenealogyUiPermissions(params: {
-  editableBranchIds?: string[];
-  accessLevel?: EffectiveAccessLevel;
-}) {
-  const level = params.accessLevel ?? 'NONE';
-  const editableBranches = params.editableBranchIds ?? [];
-  const isAdmin = level === 'ADMIN';
-  const isGenealogyEditor = level === 'ADMIN' || level === 'EDITOR';
-  const isBranchEditor = editableBranches.length > 0;
-  const canEditSomeScope = isGenealogyEditor || isBranchEditor;
-  const canPropose = level === 'PROPOSE' || level === 'EDITOR' || level === 'ADMIN';
-  const isReadOnlyGuest = level === 'VIEW' || level === 'NONE';
+export function computeGenealogyUiPermissions(permissions: string[] = []) {
+  const canUpdateGenealogy = hasPermission(permissions, 'genealogies', 'update');
+  const canDeleteGenealogy = hasPermission(permissions, 'genealogies', 'delete');
+  const canCreateRelationship = hasPermission(permissions, 'relationships', 'create');
+  const canUpdateRelationship = hasPermission(permissions, 'relationships', 'update');
+  const canDeleteRelationship = hasPermission(permissions, 'relationships', 'delete');
+  const canManageKinshipRules = hasPermission(permissions, 'kinship', 'manage_rules');
+  const canPropose = hasPermission(permissions, 'approvals', 'create');
 
   return {
-    isAdmin,
     canPropose,
-    isBranchEditor,
-    isReadOnlyGuest,
-    canEditSomeScope,
-    isGenealogyEditor,
+    canDeleteGenealogy,
+    canUpdateGenealogy,
+    canCreateRelationship,
+    canDeleteRelationship,
+    canManageKinshipRules,
+    canUpdateRelationship,
+    isReadOnlyGuest: !canUpdateGenealogy && !canCreateRelationship && !canPropose,
   };
 }

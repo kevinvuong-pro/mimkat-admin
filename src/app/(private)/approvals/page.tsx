@@ -38,9 +38,9 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { hasPermission } from '@/lib/auth/permissions';
 import { PageHeader } from '@/components/ui/page-header';
 import type { ApprovalActionType } from '@/types/giapha';
-import { canViewAccessControl } from '@/lib/auth/permissions';
 import { EmptyState, ErrorState } from '@/components/ui/state-display';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
@@ -129,7 +129,9 @@ export default function ApprovalsPage() {
     },
   });
 
-  const isSystemAdmin = canViewAccessControl(currentUser?.permissions ?? []);
+  const permissions = currentUser?.permissions ?? [];
+  const canCreateApproval = hasPermission(permissions, 'approvals', 'create');
+  const canReviewApprovals = hasPermission(permissions, 'approvals', 'review');
 
   const items = data?.items ?? [];
   const meta = data?.meta;
@@ -140,13 +142,15 @@ export default function ApprovalsPage() {
       <PageHeader
         title="Đề xuất & Phê duyệt thay đổi"
         icon={<ClipboardCheck className="size-5" />}
-        actions={
-          <Button onClick={() => setShowPropose(true)}>
-            <Plus className="size-4" />
-            Gửi đề xuất bổ sung
-          </Button>
-        }
         description="Nơi con cháu gửi thông tin bổ sung vào sổ gia phả và Ban quản trị kiểm duyệt các thay đổi quan trọng về thế hệ, hôn nhân, cha mẹ – con hoặc đối chiếu hồ sơ."
+        actions={
+          canCreateApproval ? (
+            <Button onClick={() => setShowPropose(true)}>
+              <Plus className="size-4" />
+              Gửi đề xuất bổ sung
+            </Button>
+          ) : undefined
+        }
       />
 
       {/* Bộ lọc rõ ràng */}
@@ -244,7 +248,8 @@ export default function ApprovalsPage() {
           <div className="flex flex-col gap-3.5">
             {items.map((req) => {
               const isRequester = req.requesterId === currentUser?.id;
-              const canReview = typeof req.canReview === 'boolean' ? req.canReview : isSystemAdmin;
+              const canReview =
+                typeof req.canReview === 'boolean' ? req.canReview : canReviewApprovals;
               const formattedEntries = formatDataEntriesForDisplay(req.proposedData);
 
               return (
@@ -327,7 +332,7 @@ export default function ApprovalsPage() {
                           </>
                         )}
 
-                        {isRequester && (
+                        {isRequester && canCreateApproval && (
                           <ConfirmActionButton
                             variant="ghost"
                             confirmLabel="Đồng ý hủy"

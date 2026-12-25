@@ -16,8 +16,6 @@ import {
 } from '@/components/ui/sheet';
 import {
   slugifyVietnamese,
-  getMemberRoleLabel,
-  getAccessLevelLabel,
   toFriendlyVietnameseError,
   getGenealogyVisibilityLabel,
 } from '@/lib/giapha/vn-labels';
@@ -25,11 +23,13 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { hasPermission } from '@/lib/auth/permissions';
 import { PageHeader } from '@/components/ui/page-header';
 import type { GenealogyVisibility } from '@/types/giapha';
 import { SearchInput } from '@/components/ui/search-input';
 import { createGenealogy, listGenealogies } from '@/services/giapha';
 import { EmptyState, ErrorState } from '@/components/ui/state-display';
+import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 import { FormField, PaginationBar, SELECT_CLASS_NAME } from '@/components/giapha/giapha-shared';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
@@ -58,6 +58,9 @@ export default function GenealogiesPage() {
         search: search.trim() || undefined,
       }),
   });
+
+  const permissions = useCurrentUserStore((s) => s.currentUser?.permissions) ?? [];
+  const canCreateGenealogy = hasPermission(permissions, 'genealogies', 'create');
 
   const computedSlug = customSlug.trim() || slugifyVietnamese(name);
 
@@ -94,12 +97,14 @@ export default function GenealogiesPage() {
       <PageHeader
         title="Sổ gia phả các dòng họ"
         icon={<BookOpen className="size-5" />}
-        description="Quản lý sổ phả từng dòng họ, chi phái, thành viên và tra cứu phả đồ bên nội. Mỗi dòng họ có sổ gia phả và phân quyền riêng biệt."
+        description="Quản lý sổ phả từng dòng họ, chi phái, tộc nhân và tra cứu phả đồ bên nội. Phân quyền truy cập được quản lý tập trung qua hệ thống vai trò (RBAC)."
         actions={
-          <Button onClick={() => setShowCreate(true)}>
-            <Plus className="size-4" />
-            Lập sổ gia phả mới
-          </Button>
+          canCreateGenealogy ? (
+            <Button onClick={() => setShowCreate(true)}>
+              <Plus className="size-4" />
+              Lập sổ gia phả mới
+            </Button>
+          ) : undefined
         }
       />
 
@@ -162,104 +167,87 @@ export default function GenealogiesPage() {
             title={
               search ? 'Không tìm thấy sổ gia phả phù hợp' : 'Chưa có sổ gia phả nào được hiển thị'
             }
+            description={
+              search
+                ? 'Vui lòng thử tìm với tên họ hoặc quê quán khác.'
+                : 'Chưa có sổ gia phả nào được tạo trong hệ thống.'
+            }
             action={
-              !search ? (
+              !search && canCreateGenealogy ? (
                 <Button size="sm" onClick={() => setShowCreate(true)}>
                   <Plus className="size-4" />
                   Lập sổ gia phả đầu tiên
                 </Button>
               ) : undefined
             }
-            description={
-              search
-                ? 'Vui lòng thử tìm với tên họ hoặc quê quán khác.'
-                : 'Nhấn nút “Lập sổ gia phả mới” để khởi tạo sổ phả đầu tiên của dòng họ, hoặc liên hệ Trưởng ban gia phả để được cấp quyền xem.'
-            }
           />
         </Card>
       ) : (
         <>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {items.map((g) => {
-              const roleBadge = g.isSystemAdmin
-                ? 'Quản trị hệ thống'
-                : g.memberRole
-                  ? getMemberRoleLabel(g.memberRole)
-                  : g.accessLevel
-                    ? getAccessLevelLabel(g.accessLevel)
-                    : null;
+            {items.map((g) => (
+              <Card
+                key={g.id}
+                className="border-t-primary flex flex-col justify-between border-t-4 transition-shadow hover:shadow-md"
+              >
+                <CardHeader className="space-y-1.5 pb-3">
+                  <div className="flex items-start justify-between gap-2.5">
+                    <CardTitle className="text-base leading-snug font-semibold">{g.name}</CardTitle>
+                    <Badge variant="secondary" className="shrink-0 text-xs font-medium">
+                      {getGenealogyVisibilityLabel(g.visibility)}
+                    </Badge>
+                  </div>
 
-              return (
-                <Card
-                  key={g.id}
-                  className="border-t-primary flex flex-col justify-between border-t-4 transition-shadow hover:shadow-md"
-                >
-                  <CardHeader className="space-y-1.5 pb-3">
-                    <div className="flex items-start justify-between gap-2.5">
-                      <CardTitle className="text-base leading-snug font-semibold">
-                        {g.name}
-                      </CardTitle>
-                      <Badge variant="secondary" className="shrink-0 text-xs font-medium">
-                        {getGenealogyVisibilityLabel(g.visibility)}
-                      </Badge>
-                    </div>
-
-                    <CardDescription className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                      {g.surname && (
-                        <span className="text-foreground/85 font-medium">Dòng họ: {g.surname}</span>
-                      )}
-                      {g.originPlace && (
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin className="size-3.5 shrink-0" />
-                          {g.originPlace}
-                        </span>
-                      )}
-                    </CardDescription>
-
-                    {g.description && (
-                      <p className="text-muted-foreground line-clamp-2 text-xs leading-relaxed">
-                        {g.description}
-                      </p>
+                  <CardDescription className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                    {g.surname && (
+                      <span className="text-foreground/85 font-medium">Dòng họ: {g.surname}</span>
                     )}
-                  </CardHeader>
+                    {g.originPlace && (
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="size-3.5 shrink-0" />
+                        {g.originPlace}
+                      </span>
+                    )}
+                  </CardDescription>
 
-                  <CardContent className="flex flex-col gap-3.5 pt-0">
-                    <div className="bg-muted/45 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs">
-                      <div className="flex flex-wrap items-center gap-3">
-                        <span className="inline-flex items-center gap-1.5 font-medium">
-                          <Users className="text-primary size-3.5" />
-                          {g._count?.persons ?? 0} tộc nhân
-                        </span>
-                        <span className="inline-flex items-center gap-1.5 font-medium">
-                          <GitFork className="text-primary size-3.5" />
-                          {g._count?.branches ?? 0} chi / nhánh
-                        </span>
-                      </div>
-                      {roleBadge && (
-                        <Badge variant="outline" className="text-xs">
-                          {roleBadge}
-                        </Badge>
-                      )}
-                    </div>
+                  {g.description && (
+                    <p className="text-muted-foreground line-clamp-2 text-xs leading-relaxed">
+                      {g.description}
+                    </p>
+                  )}
+                </CardHeader>
 
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <Button asChild size="sm" variant="outline">
-                        <Link href={`/genealogies/${g.id}/tree`}>
-                          <GitFork className="size-3.5" />
-                          Xem cây gia phả
-                        </Link>
-                      </Button>
-                      <Button asChild size="sm">
-                        <Link href={`/genealogies/${g.id}`}>
-                          Mở sổ chi tiết
-                          <ArrowRight className="size-3.5" />
-                        </Link>
-                      </Button>
+                <CardContent className="flex flex-col gap-3.5 pt-0">
+                  <div className="bg-muted/45 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span className="inline-flex items-center gap-1.5 font-medium">
+                        <Users className="text-primary size-3.5" />
+                        {g._count?.persons ?? 0} tộc nhân
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 font-medium">
+                        <GitFork className="text-primary size-3.5" />
+                        {g._count?.branches ?? 0} chi / nhánh
+                      </span>
                     </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={`/genealogies/${g.id}/tree`}>
+                        <GitFork className="size-3.5" />
+                        Xem cây gia phả
+                      </Link>
+                    </Button>
+                    <Button asChild size="sm">
+                      <Link href={`/genealogies/${g.id}`}>
+                        Mở sổ chi tiết
+                        <ArrowRight className="size-3.5" />
+                      </Link>
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
           </div>
 
           {meta && (

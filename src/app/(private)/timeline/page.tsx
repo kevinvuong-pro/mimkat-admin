@@ -6,12 +6,6 @@ import { Plus, Clock } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import {
-  getGenealogy,
-  listTimeline,
-  listGenealogies,
-  createTimelineEvent,
-} from '@/services/giapha';
-import {
   Sheet,
   SheetTitle,
   SheetFooter,
@@ -31,9 +25,12 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import type { CalendarType } from '@/types/giapha';
 import { Textarea } from '@/components/ui/textarea';
+import { hasPermission } from '@/lib/auth/permissions';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState } from '@/components/ui/state-display';
 import { FormField, SELECT_CLASS_NAME } from '@/components/giapha/giapha-shared';
+import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
+import { listTimeline, listGenealogies, createTimelineEvent } from '@/services/giapha';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
 export default function TimelinePage() {
@@ -53,16 +50,10 @@ export default function TimelinePage() {
     queryFn: () => listGenealogies({ limit: 50 }),
   });
 
+  const permissions = useCurrentUserStore((s) => s.currentUser?.permissions) ?? [];
+  const canEdit = hasPermission(permissions, 'content', 'manage');
+
   const activeId = genealogyId || genealogies?.items[0]?.id || '';
-
-  const { data: activeGenealogy } = useQuery({
-    enabled: Boolean(activeId),
-    queryKey: ['genealogy', activeId],
-    queryFn: () => getGenealogy(activeId),
-  });
-
-  const canEdit =
-    activeGenealogy?.accessLevel === 'ADMIN' || activeGenealogy?.accessLevel === 'EDITOR';
 
   const {
     error,

@@ -37,7 +37,7 @@ const makeNode = (
   ...extra,
 });
 
-describe('Frontend GiaPha Tree, Maternal Navigation & UI Permissions (Sections 6, 7 & 14)', () => {
+describe('Frontend GiaPha Tree, Maternal Navigation & Global RBAC UI Permissions', () => {
   it('separates children of Father X with Wife Y (Y1) and Wife Z (Z1, Z2) into distinct marriage groups', () => {
     const y1 = makeNode('y1', 'Con Y1', { motherName: 'Bà Y', parentMarriageId: 'm-xy' });
     const z1 = makeNode('z1', 'Con Z1', { motherName: 'Bà Z', parentMarriageId: 'm-xz' });
@@ -69,7 +69,6 @@ describe('Frontend GiaPha Tree, Maternal Navigation & UI Permissions (Sections 6
             slug: 'ho-y',
             surname: 'Trần',
             genealogyId: 'g-y',
-            accessLevel: 'VIEW',
             visibility: 'PUBLIC',
             connectorName: 'Bà Y',
             connectorPersonId: 'y',
@@ -86,7 +85,7 @@ describe('Frontend GiaPha Tree, Maternal Navigation & UI Permissions (Sections 6
           marriageOrder: 2,
           marriageId: 'm-xz',
           livingStatus: 'ALIVE',
-          maternalGenealogy: null, // Viewer Y1 is NOT allowed to navigate to co-wife Z's clan
+          maternalGenealogy: null,
           childrenIds: ['z1', 'z2'],
           marriageStatus: 'CURRENT',
         },
@@ -103,40 +102,49 @@ describe('Frontend GiaPha Tree, Maternal Navigation & UI Permissions (Sections 6
     expect(groups[1].children.map((c) => c.personId)).toEqual(['z1', 'z2']);
     expect(groups[1].title).toContain('Ông X – Bà Z');
 
-    // Frontend maternal navigation button href check for viewer Y1:
     expect(resolveMaternalNavigationHref(fatherX.spouses[0].maternalGenealogy)).toBe(
       '/genealogies/g-y/tree',
     );
     expect(resolveMaternalNavigationHref(fatherX.spouses[1].maternalGenealogy)).toBeNull();
   });
 
-  it('hides unauthorized actions for Guest, Member, Branch Admin, and Genealogy Admin', () => {
-    const guest = computeGenealogyUiPermissions({ accessLevel: 'VIEW', editableBranchIds: [] });
+  it('computes Global RBAC action visibility for guest, standard user, genealogy-editor, and system-admin', () => {
+    const guest = computeGenealogyUiPermissions(['genealogies/read']);
     expect(guest.isReadOnlyGuest).toBe(true);
-    expect(guest.canEditSomeScope).toBe(false);
+    expect(guest.canUpdateGenealogy).toBe(false);
+    expect(guest.canCreateRelationship).toBe(false);
     expect(guest.canPropose).toBe(false);
-    expect(guest.isAdmin).toBe(false);
 
-    const member = computeGenealogyUiPermissions({ editableBranchIds: [], accessLevel: 'PROPOSE' });
-    expect(member.isReadOnlyGuest).toBe(false);
-    expect(member.canPropose).toBe(true);
-    expect(member.canEditSomeScope).toBe(false);
-    expect(member.isAdmin).toBe(false);
+    const standardUser = computeGenealogyUiPermissions([
+      'genealogies/read',
+      'relationships/read',
+      'approvals/read',
+      'approvals/create',
+    ]);
+    expect(standardUser.isReadOnlyGuest).toBe(false);
+    expect(standardUser.canPropose).toBe(true);
+    expect(standardUser.canUpdateGenealogy).toBe(false);
+    expect(standardUser.canCreateRelationship).toBe(false);
 
-    const branchAdmin = computeGenealogyUiPermissions({
-      accessLevel: 'PROPOSE',
-      editableBranchIds: ['branch-1'],
-    });
-    expect(branchAdmin.canEditSomeScope).toBe(true);
-    expect(branchAdmin.isGenealogyEditor).toBe(false);
-    expect(branchAdmin.isAdmin).toBe(false);
+    const editor = computeGenealogyUiPermissions([
+      'genealogies/read',
+      'genealogies/update',
+      'relationships/create',
+      'relationships/delete',
+      'kinship/manage_rules',
+    ]);
+    expect(editor.canUpdateGenealogy).toBe(true);
+    expect(editor.canDeleteGenealogy).toBe(false);
+    expect(editor.canCreateRelationship).toBe(true);
+    expect(editor.canDeleteRelationship).toBe(true);
+    expect(editor.canManageKinshipRules).toBe(true);
 
-    const genealogyAdmin = computeGenealogyUiPermissions({
-      accessLevel: 'ADMIN',
-      editableBranchIds: ['branch-1', 'branch-2'],
-    });
-    expect(genealogyAdmin.isAdmin).toBe(true);
-    expect(genealogyAdmin.isGenealogyEditor).toBe(true);
-    expect(genealogyAdmin.canEditSomeScope).toBe(true);
+    const sysAdmin = computeGenealogyUiPermissions(['*/*']);
+    expect(sysAdmin.canUpdateGenealogy).toBe(true);
+    expect(sysAdmin.canDeleteGenealogy).toBe(true);
+    expect(sysAdmin.canCreateRelationship).toBe(true);
+    expect(sysAdmin.canDeleteRelationship).toBe(true);
+    expect(sysAdmin.canManageKinshipRules).toBe(true);
+    expect(sysAdmin.canPropose).toBe(true);
   });
 });

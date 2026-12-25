@@ -6,7 +6,6 @@ import {
   Heart,
   Scale,
   Users,
-  Shield,
   Trash2,
   GitFork,
   Network,
@@ -25,9 +24,7 @@ import type {
   SiblingType,
   MarriageStatus,
   ParentChildType,
-  GenealogyMemberRole,
   GenealogyVisibility,
-  CrossGenealogyAccessLevel,
 } from '@/types/giapha';
 import {
   listPersons,
@@ -41,19 +38,11 @@ import {
   updateGenealogy,
   createParentChild,
   deleteParentChild,
-  grantBranchAccess,
-  revokeBranchAccess,
   listKinshipRuleSets,
-  grantGenealogyAccess,
-  listGenealogyMembers,
   listGenealogyPersons,
   createApprovalRequest,
-  removeGenealogyMember,
   removeGenealogyPerson,
-  revokeGenealogyAccess,
-  upsertGenealogyMember,
   upsertGenealogyPerson,
-  listGenealogyAccessGrants,
   listGenealogyKinshipRules,
   listGenealogyRelationships,
   upsertGenealogyKinshipRule,
@@ -76,8 +65,6 @@ import {
 } from '@/components/ui/table';
 import {
   getGenderLabel,
-  getMemberRoleLabel,
-  getAccessLevelLabel,
   getParentChildLabel,
   getSiblingTypeLabel,
   PARENT_CHILD_LABELS,
@@ -101,15 +88,11 @@ import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { SearchInput } from '@/components/ui/search-input';
 import { EmptyState, ErrorState } from '@/components/ui/state-display';
+import { computeGenealogyUiPermissions } from '@/lib/giapha/tree-helpers';
+import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
-type DetailTab =
-  | 'persons'
-  | 'branches'
-  | 'settings'
-  | 'marriages'
-  | 'permissions'
-  | 'relationships';
+type DetailTab = 'persons' | 'branches' | 'settings' | 'marriages' | 'relationships';
 
 const KINSHIP_RULE_KEY_LABELS: Record<string, string> = {
   MOTHER: 'Mẹ ruột',
@@ -130,30 +113,31 @@ export default function GenealogyDetailPage() {
 
   // Filter & pagination for Tộc nhân tab
   const [gpPage, setGpPage] = useState(1);
+
   // Sibling form state
   const [sibAId, setSibAId] = useState('');
   const [sibBId, setSibBId] = useState('');
   const [childId, setChildId] = useState('');
   const [gpSearch, setGpSearch] = useState('');
+
   // Relationship form state
   const [parentId, setParentId] = useState('');
   const [pcSource, setPcSource] = useState('');
-  const [grantNote, setGrantNote] = useState('');
+
   // Marriage form state
   const [spouseAId, setSpouseAId] = useState('');
   const [spouseBId, setSpouseBId] = useState('');
   const [branchCode, setBranchCode] = useState('');
-  // Branch & Branch Admin state
+
+  // Branch state
   const [branchName, setBranchName] = useState('');
   const [callTarget, setCallTarget] = useState('');
   const [gpBranchId, setGpBranchId] = useState('');
-  const [grantEmail, setGrantEmail] = useState('');
+
   // Custom kinship rule state
   const [ruleKey, setRuleKey] = useState('FATHER');
   const [openAddPc, setOpenAddPc] = useState(false);
   const [gpFilterGen, setGpFilterGen] = useState('');
-  // Member & Cross-genealogy permission state
-  const [memberEmail, setMemberEmail] = useState('');
   const [gpBirthOrder, setGpBirthOrder] = useState('');
   const [gpGeneration, setGpGeneration] = useState('');
   const [pcBirthOrder, setPcBirthOrder] = useState('');
@@ -166,26 +150,31 @@ export default function GenealogyDetailPage() {
   const [marriageOrderA, setMarriageOrderA] = useState('1');
   const [marriageOrderB, setMarriageOrderB] = useState('1');
   const [openAddBranch, setOpenAddBranch] = useState(false);
-  const [openAddMember, setOpenAddMember] = useState(false);
+
   // Dialog open states
   const [openAddPerson, setOpenAddPerson] = useState(false);
   const [openAddSibling, setOpenAddSibling] = useState(false);
   const [openCustomRule, setOpenCustomRule] = useState(false);
   const [sibType, setSibType] = useState<SiblingType>('FULL');
-  const [branchAdminEmail, setBranchAdminEmail] = useState('');
   const [gpIsPatrilineal, setGpIsPatrilineal] = useState(true);
+
   // Add person to genealogy state
   const [selectedPersonId, setSelectedPersonId] = useState('');
   const [gpIsPrimaryRoot, setGpIsPrimaryRoot] = useState(false);
   const [openAddMarriage, setOpenAddMarriage] = useState(false);
-  const [openGrantAccess, setOpenGrantAccess] = useState(false);
   const [marriageStartYear, setMarriageStartYear] = useState('');
-  const [openAssignBranchAdmin, setOpenAssignBranchAdmin] = useState(false);
   const [pcType, setPcType] = useState<ParentChildType>('BIOLOGICAL_FATHER');
-  const [memberRole, setMemberRole] = useState<GenealogyMemberRole>('MEMBER');
-  const [branchAdminTargetBranchId, setBranchAdminTargetBranchId] = useState('');
-  const [grantLevel, setGrantLevel] = useState<CrossGenealogyAccessLevel>('VIEW');
   const [marriageStatus, setMarriageStatus] = useState<MarriageStatus>('CURRENT');
+
+  const permissions = useCurrentUserStore((s) => s.currentUser?.permissions) ?? [];
+  const {
+    canPropose,
+    canDeleteGenealogy,
+    canUpdateGenealogy,
+    canCreateRelationship,
+    canDeleteRelationship,
+    canManageKinshipRules,
+  } = computeGenealogyUiPermissions(permissions);
 
   const genealogyId = params.id;
   const {
@@ -199,15 +188,6 @@ export default function GenealogyDetailPage() {
     queryKey: ['genealogy', genealogyId],
     queryFn: () => getGenealogy(genealogyId),
   });
-
-  const accessLevel = g?.accessLevel ?? 'NONE';
-  const isAdmin = accessLevel === 'ADMIN';
-  const isGenealogyEditor = accessLevel === 'ADMIN' || accessLevel === 'EDITOR';
-  const editableBranchIds = g?.editableBranchIds ?? [];
-  const hasScopedBranchEdit = editableBranchIds.length > 0;
-  const canEditSomeScope = isGenealogyEditor || hasScopedBranchEdit;
-  const canPropose =
-    accessLevel === 'PROPOSE' || accessLevel === 'EDITOR' || accessLevel === 'ADMIN';
 
   // Paginated & filtered persons table
   const { data: gpData, isLoading: loadingGpTable } = useQuery({
@@ -232,7 +212,7 @@ export default function GenealogyDetailPage() {
 
   const { data: allPersonsData } = useQuery({
     queryKey: ['persons', 'all-for-genealogy'],
-    enabled: Boolean(canEditSomeScope && openAddPerson),
+    enabled: Boolean(canUpdateGenealogy && openAddPerson),
     queryFn: () => listPersons({ limit: 100 }),
   });
 
@@ -242,21 +222,9 @@ export default function GenealogyDetailPage() {
     queryFn: () => listGenealogyRelationships(genealogyId),
   });
 
-  const { data: membersData } = useQuery({
-    queryKey: ['genealogy-members', genealogyId],
-    enabled: Boolean(genealogyId && g && tab === 'permissions'),
-    queryFn: () => listGenealogyMembers(genealogyId),
-  });
-
-  const { data: grantsData } = useQuery({
-    queryKey: ['genealogy-grants', genealogyId],
-    enabled: Boolean(genealogyId && isAdmin && tab === 'permissions'),
-    queryFn: () => listGenealogyAccessGrants(genealogyId),
-  });
-
   const { data: ruleSetsData } = useQuery({
     queryKey: ['kinship-rulesets'],
-    enabled: Boolean(isAdmin && tab === 'settings'),
+    enabled: Boolean(canUpdateGenealogy && tab === 'settings'),
     queryFn: () => listKinshipRuleSets(),
   });
 
@@ -482,89 +450,6 @@ export default function GenealogyDetailPage() {
     },
   });
 
-  const assignBranchAdminMutation = useMutation({
-    onError: (err: unknown) =>
-      toast.error(toFriendlyVietnameseError(err, 'Không thể phân công người quản lý chi.')),
-    mutationFn: () =>
-      grantBranchAccess(genealogyId, branchAdminTargetBranchId, {
-        accessLevel: 'EDITOR',
-        email: branchAdminEmail.trim(),
-      }),
-    onSuccess: () => {
-      toast.success('Đã phân công người quản lý chi / nhánh');
-      setOpenAssignBranchAdmin(false);
-      setBranchAdminEmail('');
-      invalidateAll();
-      void queryClient.invalidateQueries({ queryKey: ['genealogy-members', genealogyId] });
-    },
-  });
-
-  const revokeBranchAdminMutation = useMutation({
-    onError: (err: unknown) =>
-      toast.error(toFriendlyVietnameseError(err, 'Không thể thu hồi quyền quản lý chi.')),
-    mutationFn: ({ userId, branchId }: { userId: string; branchId: string }) =>
-      revokeBranchAccess(genealogyId, branchId, userId),
-    onSuccess: () => {
-      toast.success('Đã thu hồi quyền quản lý chi');
-      invalidateAll();
-    },
-  });
-
-  const upsertMemberMutation = useMutation({
-    onError: (err: unknown) =>
-      toast.error(toFriendlyVietnameseError(err, 'Không thể cập nhật thành viên.')),
-    mutationFn: () =>
-      upsertGenealogyMember(genealogyId, {
-        role: memberRole,
-        email: memberEmail.trim(),
-      }),
-    onSuccess: () => {
-      toast.success('Đã cập nhật thành viên và vai trò trong dòng họ');
-      setOpenAddMember(false);
-      setMemberEmail('');
-      void queryClient.invalidateQueries({ queryKey: ['genealogy-members', genealogyId] });
-      invalidateAll();
-    },
-  });
-
-  const removeMemberMutation = useMutation({
-    onError: (err: unknown) =>
-      toast.error(toFriendlyVietnameseError(err, 'Không thể gỡ thành viên khỏi sổ phả.')),
-    mutationFn: (userId: string) => removeGenealogyMember(genealogyId, userId),
-    onSuccess: () => {
-      toast.success('Đã gỡ thành viên khỏi sổ gia phả');
-      void queryClient.invalidateQueries({ queryKey: ['genealogy-members', genealogyId] });
-    },
-  });
-
-  const grantAccessMutation = useMutation({
-    onError: (err: unknown) =>
-      toast.error(toFriendlyVietnameseError(err, 'Không thể cấp quyền xem liên họ.')),
-    mutationFn: () =>
-      grantGenealogyAccess(genealogyId, {
-        accessLevel: grantLevel,
-        email: grantEmail.trim(),
-        relationNote: grantNote.trim() || undefined,
-      }),
-    onSuccess: () => {
-      toast.success('Đã cấp quyền truy cập liên dòng họ');
-      setOpenGrantAccess(false);
-      setGrantEmail('');
-      setGrantNote('');
-      void queryClient.invalidateQueries({ queryKey: ['genealogy-grants', genealogyId] });
-    },
-  });
-
-  const revokeAccessMutation = useMutation({
-    onError: (err: unknown) =>
-      toast.error(toFriendlyVietnameseError(err, 'Không thể thu hồi quyền truy cập.')),
-    mutationFn: (userId: string) => revokeGenealogyAccess(genealogyId, userId),
-    onSuccess: () => {
-      toast.success('Đã thu hồi quyền truy cập liên dòng họ');
-      void queryClient.invalidateQueries({ queryKey: ['genealogy-grants', genealogyId] });
-    },
-  });
-
   const updateSettingsMutation = useMutation({
     onError: (err: unknown) =>
       toast.error(toFriendlyVietnameseError(err, 'Không thể lưu cài đặt sổ gia phả.')),
@@ -625,26 +510,17 @@ export default function GenealogyDetailPage() {
   const gpMeta = gpData?.meta;
   const rosterItems = gpRosterData?.items ?? gpItems;
   const branches = g.branches ?? [];
-  const editableBranchesList = isGenealogyEditor
-    ? branches
-    : branches.filter((b) => editableBranchIds.includes(b.id));
   const marriagesForSelectedParent = (relData?.marriages ?? []).filter(
     (m) => m.personAId === parentId || m.personBId === parentId,
   );
-
-  const userRoleDisplay = g.isSystemAdmin
-    ? 'Quản trị hệ thống'
-    : g.memberRole
-      ? getMemberRoleLabel(g.memberRole)
-      : getAccessLevelLabel(accessLevel);
+  const canViewSettingsTab = canUpdateGenealogy || canManageKinshipRules;
 
   const tabs: Array<{ id: DetailTab; label: string; hidden?: boolean }> = [
     { id: 'persons', label: `Tộc nhân (${g._count?.persons ?? gpItems.length})` },
     { id: 'relationships', label: 'Quan hệ gia đình' },
     { id: 'marriages', label: `Hôn nhân (${g._count?.marriages ?? 0})` },
     { id: 'branches', label: `Chi / Nhánh (${branches.length})` },
-    { id: 'permissions', hidden: accessLevel === 'VIEW', label: 'Thành viên & Phân quyền' },
-    { id: 'settings', hidden: accessLevel === 'VIEW', label: 'Tộc ước Xưng hô & Cài đặt' },
+    { id: 'settings', hidden: !canViewSettingsTab, label: 'Tộc ước Xưng hô & Cài đặt' },
   ];
 
   return (
@@ -665,7 +541,7 @@ export default function GenealogyDetailPage() {
         }
         actions={
           <div className="flex flex-wrap gap-2">
-            {canPropose && !canEditSomeScope && (
+            {canPropose && !canCreateRelationship && (
               <Button asChild variant="outline">
                 <Link href="/approvals">
                   <ClipboardCheck className="size-4" />
@@ -717,10 +593,10 @@ export default function GenealogyDetailPage() {
         </Card>
         <Card className="border-t-primary/40 border-t-4">
           <CardHeader className="pb-3">
-            <CardDescription className="text-sm">Vai trò của bạn trong sổ phả</CardDescription>
+            <CardDescription className="text-sm">Phạm vi hiển thị sổ phả</CardDescription>
             <CardTitle className="pt-0.5 text-base">
               <Badge variant="secondary" className="px-2.5 py-0.5 text-xs font-semibold">
-                {userRoleDisplay}
+                {getGenealogyVisibilityLabel(g.visibility)}
               </Badge>
             </CardTitle>
           </CardHeader>
@@ -754,7 +630,7 @@ export default function GenealogyDetailPage() {
                   Lọc theo họ tên, chi phái hoặc số đời để tìm nhanh từng người trong họ.
                 </CardDescription>
               </div>
-              {canEditSomeScope && (
+              {canUpdateGenealogy && (
                 <Button onClick={() => setOpenAddPerson(true)}>
                   <Plus className="size-4" />
                   Đưa cá nhân vào sổ phả
@@ -867,9 +743,6 @@ export default function GenealogyDetailPage() {
                     </TableHeader>
                     <TableBody>
                       {gpItems.map((gp) => {
-                        const canEditRow =
-                          isGenealogyEditor ||
-                          Boolean(gp.branchId && editableBranchIds.includes(gp.branchId));
                         const displayName = gp.localName || gp.person.fullName;
 
                         return (
@@ -919,7 +792,7 @@ export default function GenealogyDetailPage() {
                                     Xem hồ sơ
                                   </Link>
                                 </Button>
-                                {canEditRow && (
+                                {canDeleteGenealogy && (
                                   <ConfirmActionButton
                                     label="Gỡ khỏi sổ"
                                     confirmLabel="Đồng ý gỡ"
@@ -957,15 +830,15 @@ export default function GenealogyDetailPage() {
       {/* CHUYÊN MỤC 2: QUAN HỆ CHA MẸ – CON & ANH CHỊ EM */}
       {tab === 'relationships' && (
         <div className="flex flex-col gap-5">
-          {(canEditSomeScope || canPropose) && (
+          {(canCreateRelationship || canPropose) && (
             <div className="flex flex-wrap items-center gap-2.5">
               <Button onClick={() => setOpenAddPc(true)}>
                 <Plus className="size-4" />
-                {canEditSomeScope
+                {canCreateRelationship
                   ? 'Ghi nhận quan hệ Cha mẹ – Con'
                   : 'Đề xuất bổ sung Cha mẹ – Con'}
               </Button>
-              {canEditSomeScope && (
+              {canCreateRelationship && (
                 <Button variant="outline" onClick={() => setOpenAddSibling(true)}>
                   <Plus className="size-4" />
                   Ghi nhận Anh chị em bổ sung
@@ -999,7 +872,7 @@ export default function GenealogyDetailPage() {
                       <TableHead className="px-4 text-sm">Người con</TableHead>
                       <TableHead className="px-4 text-sm">Loại quan hệ & Thứ tự</TableHead>
                       <TableHead className="px-4 text-sm">Trạng thái</TableHead>
-                      {canEditSomeScope && (
+                      {canDeleteRelationship && (
                         <TableHead className="px-4 text-right text-sm">Thao tác</TableHead>
                       )}
                     </TableRow>
@@ -1033,7 +906,7 @@ export default function GenealogyDetailPage() {
                             {getVerificationLabel(rel.status)}
                           </Badge>
                         </TableCell>
-                        {canEditSomeScope && (
+                        {canDeleteRelationship && (
                           <TableCell className="px-4 py-3 text-right">
                             <ConfirmActionButton
                               label="Xóa"
@@ -1066,7 +939,7 @@ export default function GenealogyDetailPage() {
                     <TableRow>
                       <TableHead className="px-4 text-sm">Anh / Chị / Em</TableHead>
                       <TableHead className="px-4 text-sm">Loại quan hệ</TableHead>
-                      {canEditSomeScope && (
+                      {canDeleteRelationship && (
                         <TableHead className="px-4 text-right text-sm">Thao tác</TableHead>
                       )}
                     </TableRow>
@@ -1080,7 +953,7 @@ export default function GenealogyDetailPage() {
                         <TableCell className="px-4 py-3 text-sm">
                           {getSiblingTypeLabel(s.siblingType)}
                         </TableCell>
-                        {canEditSomeScope && (
+                        {canDeleteRelationship && (
                           <TableCell className="px-4 py-3 text-right">
                             <ConfirmActionButton
                               label="Xóa"
@@ -1110,10 +983,10 @@ export default function GenealogyDetailPage() {
               Hỗ trợ đầy đủ trường hợp một người có nhiều đời vợ hoặc chồng và phân định rõ các con
               sinh ra từ từng cuộc hôn nhân.
             </p>
-            {(canEditSomeScope || canPropose) && (
+            {(canCreateRelationship || canPropose) && (
               <Button onClick={() => setOpenAddMarriage(true)}>
                 <Heart className="size-4" />
-                {canEditSomeScope ? 'Ghi nhận cuộc hôn nhân' : 'Đề xuất thông tin hôn nhân'}
+                {canCreateRelationship ? 'Ghi nhận cuộc hôn nhân' : 'Đề xuất thông tin hôn nhân'}
               </Button>
             )}
           </div>
@@ -1138,7 +1011,7 @@ export default function GenealogyDetailPage() {
                       <TableHead className="px-4 text-sm">Vợ – Chồng</TableHead>
                       <TableHead className="px-4 text-sm">Thứ tự & Tình trạng</TableHead>
                       <TableHead className="px-4 text-sm">Các con thuộc cuộc hôn nhân</TableHead>
-                      {canEditSomeScope && (
+                      {canDeleteRelationship && (
                         <TableHead className="px-4 text-right text-sm">Thao tác</TableHead>
                       )}
                     </TableRow>
@@ -1189,7 +1062,7 @@ export default function GenealogyDetailPage() {
                               </span>
                             )}
                           </TableCell>
-                          {canEditSomeScope && (
+                          {canDeleteRelationship && (
                             <TableCell className="px-4 py-3.5 text-right">
                               <ConfirmActionButton
                                 label="Xóa"
@@ -1212,21 +1085,15 @@ export default function GenealogyDetailPage() {
         </div>
       )}
 
-      {/* CHUYÊN MỤC 4: CHI PHÁI & TRƯỞNG CHI */}
+      {/* CHUYÊN MỤC 4: CHI PHÁI */}
       {tab === 'branches' && (
         <div className="flex flex-col gap-4">
-          {canEditSomeScope && (
+          {canUpdateGenealogy && (
             <div className="flex flex-wrap gap-2.5">
               <Button onClick={() => setOpenAddBranch(true)}>
                 <Plus className="size-4" />
                 Lập Chi / nhánh mới
               </Button>
-              {isAdmin && branches.length > 0 && (
-                <Button variant="outline" onClick={() => setOpenAssignBranchAdmin(true)}>
-                  <Shield className="size-4" />
-                  Phân công người quản lý chi
-                </Button>
-              )}
             </div>
           )}
 
@@ -1263,40 +1130,18 @@ export default function GenealogyDetailPage() {
                   </CardHeader>
 
                   <CardContent className="flex flex-col gap-3 pt-0 text-sm">
-                    {(b.accessGrants?.length ?? 0) > 0 ? (
-                      <div className="bg-muted/40 space-y-2 rounded-lg border p-3">
-                        <div className="text-foreground font-semibold">Người quản lý chi này:</div>
-                        {b.accessGrants!.map((ag) => (
-                          <div
-                            key={ag.id}
-                            className="flex flex-wrap items-center justify-between gap-2"
-                          >
-                            <span>{ag.user?.fullName || ag.user?.email || ag.userId}</span>
-                            {isAdmin && (
-                              <ConfirmActionButton
-                                label="Thu hồi"
-                                confirmLabel="Thu hồi quyền"
-                                className="h-8 px-2.5 text-xs"
-                                title="Thu hồi quyền quản lý chi?"
-                                description={`Thu hồi quyền quản lý "${b.name}" của ${ag.user?.fullName || ag.user?.email || 'tài khoản này'}.`}
-                                onConfirm={() =>
-                                  revokeBranchAdminMutation.mutate({
-                                    branchId: b.id,
-                                    userId: ag.userId,
-                                  })
-                                }
-                              />
-                            )}
-                          </div>
-                        ))}
+                    {b.headPerson ? (
+                      <div className="text-muted-foreground text-sm">
+                        Trưởng chi:{' '}
+                        <strong className="text-foreground">{b.headPerson.fullName}</strong>
                       </div>
                     ) : (
                       <p className="text-muted-foreground text-sm">
-                        Chưa phân công người quản lý riêng cho chi này.
+                        {b.description || 'Chi / nhánh thuộc sổ gia phả dòng họ.'}
                       </p>
                     )}
 
-                    {isAdmin && (
+                    {canDeleteGenealogy && (
                       <div className="flex justify-end pt-1">
                         <ConfirmActionButton
                           label="Xóa nhánh"
@@ -1316,126 +1161,10 @@ export default function GenealogyDetailPage() {
         </div>
       )}
 
-      {/* CHUYÊN MỤC 5: THÀNH VIÊN & PHÂN QUYỀN */}
-      {tab === 'permissions' && accessLevel !== 'VIEW' && (
+      {/* CHUYÊN MỤC 5: TỘC ƯỚC XƯNG HÔ & CÀI ĐẶT */}
+      {tab === 'settings' && canViewSettingsTab && (
         <div className="flex flex-col gap-5">
-          {isAdmin && (
-            <div className="flex flex-wrap gap-2.5">
-              <Button onClick={() => setOpenAddMember(true)}>
-                <Plus className="size-4" />
-                Thêm / Cập nhật thành viên dòng họ
-              </Button>
-              <Button variant="outline" onClick={() => setOpenGrantAccess(true)}>
-                <Shield className="size-4" />
-                Cấp quyền xem liên họ (Bên ngoại / Thông gia)
-              </Button>
-            </div>
-          )}
-
-          <Card className="overflow-hidden">
-            <CardHeader>
-              <CardTitle className="text-base">
-                Thành viên trong sổ gia phả ({membersData?.length ?? 0})
-              </CardTitle>
-              <CardDescription className="text-sm">
-                Mỗi tài khoản chỉ được thao tác đúng trong phạm vi vai trò mà Ban quản trị dòng họ
-                cấp phép.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="p-0">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="px-4 text-sm">Họ tên / Tài khoản</TableHead>
-                    <TableHead className="px-4 text-sm">Thư điện tử</TableHead>
-                    <TableHead className="px-4 text-sm">Vai trò trong dòng họ</TableHead>
-                    {isAdmin && <TableHead className="px-4 text-right text-sm">Thao tác</TableHead>}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {(membersData ?? []).map((m) => (
-                    <TableRow key={m.id}>
-                      <TableCell className="px-4 py-3 text-base font-semibold">
-                        {m.user.fullName || m.user.username || m.user.email}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground px-4 py-3 text-sm">
-                        {m.user.email}
-                      </TableCell>
-                      <TableCell className="px-4 py-3">
-                        <Badge variant="secondary">{getMemberRoleLabel(m.role)}</Badge>
-                      </TableCell>
-                      {isAdmin && (
-                        <TableCell className="px-4 py-3 text-right">
-                          <ConfirmActionButton
-                            label="Gỡ thành viên"
-                            confirmLabel="Đồng ý gỡ"
-                            icon={<Trash2 className="size-3.5" />}
-                            title="Gỡ quyền thành viên khỏi sổ gia phả?"
-                            onConfirm={() => removeMemberMutation.mutate(m.userId)}
-                            description={`Tài khoản "${m.user.fullName || m.user.email}" sẽ không còn trong danh sách thành viên của sổ phả này.`}
-                          />
-                        </TableCell>
-                      )}
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-
-          {isAdmin && (grantsData?.length ?? 0) > 0 && (
-            <Card className="overflow-hidden">
-              <CardHeader>
-                <CardTitle className="text-base">
-                  Quyền xem liên họ đã cấp cho con cháu bên ngoại / thông gia
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-0">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="px-4 text-sm">Người được cấp</TableHead>
-                      <TableHead className="px-4 text-sm">Ghi chú mối liên hệ</TableHead>
-                      <TableHead className="px-4 text-sm">Mức quyền</TableHead>
-                      <TableHead className="px-4 text-right text-sm">Thao tác</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {(grantsData ?? []).map((gr) => (
-                      <TableRow key={gr.id}>
-                        <TableCell className="px-4 py-3 text-base font-semibold">
-                          {gr.user.fullName || gr.user.email}
-                        </TableCell>
-                        <TableCell className="text-muted-foreground px-4 py-3 text-sm whitespace-normal">
-                          {gr.relationNote || gr.user.email}
-                        </TableCell>
-                        <TableCell className="px-4 py-3">
-                          <Badge variant="outline">{getAccessLevelLabel(gr.accessLevel)}</Badge>
-                        </TableCell>
-                        <TableCell className="px-4 py-3 text-right">
-                          <ConfirmActionButton
-                            label="Thu hồi quyền"
-                            confirmLabel="Đồng ý thu hồi"
-                            title="Thu hồi quyền xem liên họ?"
-                            icon={<Trash2 className="size-3.5" />}
-                            onConfirm={() => revokeAccessMutation.mutate(gr.userId)}
-                            description={`Thu hồi quyền truy cập của "${gr.user.fullName || gr.user.email}" đối với sổ gia phả này.`}
-                          />
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          )}
-        </div>
-      )}
-
-      {/* CHUYÊN MỤC 6: TỘC ƯỚC XƯNG HÔ & CÀI ĐẶT */}
-      {tab === 'settings' && accessLevel !== 'VIEW' && (
-        <div className="flex flex-col gap-5">
-          {isAdmin && (
+          {canUpdateGenealogy && (
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
@@ -1508,7 +1237,7 @@ export default function GenealogyDetailPage() {
                   là U, cô là O...).
                 </CardDescription>
               </div>
-              {isAdmin && (
+              {canManageKinshipRules && (
                 <Button variant="outline" onClick={() => setOpenCustomRule(true)}>
                   <Plus className="size-4" />
                   Thêm cách gọi riêng
@@ -1571,21 +1300,15 @@ export default function GenealogyDetailPage() {
               </select>
             </FormField>
 
-            <FormField
-              htmlFor="add-gp-branch"
-              label="Thuộc Chi / nhánh"
-              required={!isGenealogyEditor}
-            >
+            <FormField htmlFor="add-gp-branch" label="Thuộc Chi / nhánh">
               <select
                 id="add-gp-branch"
                 value={gpBranchId}
                 className={SELECT_CLASS_NAME}
                 onChange={(e) => setGpBranchId(e.target.value)}
               >
-                <option value="">
-                  {isGenealogyEditor ? 'Chưa phân vào chi cụ thể' : '-- Chọn chi được giao --'}
-                </option>
-                {editableBranchesList.map((b) => (
+                <option value="">Chưa phân vào chi cụ thể</option>
+                {branches.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name}
                   </option>
@@ -1629,17 +1352,15 @@ export default function GenealogyDetailPage() {
               Thuộc huyết thống bên nội của dòng họ (Bỏ chọn nếu là Dâu / Rể)
             </label>
 
-            {isGenealogyEditor && (
-              <label className="flex cursor-pointer items-center gap-2.5 text-sm">
-                <input
-                  type="checkbox"
-                  checked={gpIsPrimaryRoot}
-                  className="accent-primary size-4"
-                  onChange={(e) => setGpIsPrimaryRoot(e.target.checked)}
-                />
-                Đặt làm Cụ Thủy Tổ gốc mặc định trên phả đồ
-              </label>
-            )}
+            <label className="flex cursor-pointer items-center gap-2.5 text-sm">
+              <input
+                type="checkbox"
+                checked={gpIsPrimaryRoot}
+                className="accent-primary size-4"
+                onChange={(e) => setGpIsPrimaryRoot(e.target.checked)}
+              />
+              Đặt làm Cụ Thủy Tổ gốc mặc định trên phả đồ
+            </label>
           </div>
           <SheetFooter className="flex-row justify-end gap-2 border-t px-5 py-3.5">
             <Button type="button" variant="outline" onClick={() => setOpenAddPerson(false)}>
@@ -1648,11 +1369,7 @@ export default function GenealogyDetailPage() {
             <Button
               type="button"
               onClick={() => upsertGpMutation.mutate()}
-              disabled={
-                !selectedPersonId ||
-                (!isGenealogyEditor && !gpBranchId) ||
-                upsertGpMutation.isPending
-              }
+              disabled={!selectedPersonId || upsertGpMutation.isPending}
             >
               {upsertGpMutation.isPending ? 'Đang lưu...' : 'Lưu vào sổ gia phả'}
             </Button>
@@ -1665,7 +1382,7 @@ export default function GenealogyDetailPage() {
         <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
           <SheetHeader className="border-b px-5 py-4 pr-10">
             <SheetTitle className="text-base font-semibold">
-              {canEditSomeScope
+              {canCreateRelationship
                 ? 'Ghi nhận quan hệ Cha mẹ – Con'
                 : 'Đề xuất bổ sung quan hệ Cha mẹ – Con'}
             </SheetTitle>
@@ -1766,7 +1483,7 @@ export default function GenealogyDetailPage() {
             <Button type="button" variant="outline" onClick={() => setOpenAddPc(false)}>
               Hủy bỏ
             </Button>
-            {canEditSomeScope ? (
+            {canCreateRelationship ? (
               <Button
                 type="button"
                 onClick={() => createPcMutation.mutate()}
@@ -1865,7 +1582,9 @@ export default function GenealogyDetailPage() {
         <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
           <SheetHeader className="border-b px-5 py-4 pr-10">
             <SheetTitle className="text-base font-semibold">
-              {canEditSomeScope ? 'Ghi nhận cuộc hôn nhân' : 'Đề xuất bổ sung thông tin hôn nhân'}
+              {canCreateRelationship
+                ? 'Ghi nhận cuộc hôn nhân'
+                : 'Đề xuất bổ sung thông tin hôn nhân'}
             </SheetTitle>
             <SheetDescription className="text-xs sm:text-sm">
               Ghi rõ thứ tự đời vợ / chồng (1, 2, 3...) nếu một người có nhiều cuộc hôn nhân.
@@ -1952,7 +1671,7 @@ export default function GenealogyDetailPage() {
             <Button type="button" variant="outline" onClick={() => setOpenAddMarriage(false)}>
               Hủy bỏ
             </Button>
-            {canEditSomeScope ? (
+            {canCreateRelationship ? (
               <Button
                 type="button"
                 onClick={() => createMarriageMutation.mutate()}
@@ -1979,9 +1698,7 @@ export default function GenealogyDetailPage() {
           <SheetHeader className="border-b px-5 py-4 pr-10">
             <SheetTitle className="text-base font-semibold">Lập Chi / nhánh mới</SheetTitle>
             <SheetDescription className="text-xs sm:text-sm">
-              {isAdmin
-                ? 'Tạo Chi Trưởng, Chi Thứ hoặc phân nhánh con trực thuộc.'
-                : 'Tạo phân nhánh con trực thuộc chi bạn được giao quản lý.'}
+              Tạo Chi Trưởng, Chi Thứ hoặc phân nhánh con trực thuộc trong sổ gia phả.
             </SheetDescription>
           </SheetHeader>
           <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-5 py-4">
@@ -2001,20 +1718,15 @@ export default function GenealogyDetailPage() {
                 onChange={(e) => setBranchCode(e.target.value)}
               />
             </FormField>
-            <FormField
-              htmlFor="b-parent"
-              required={!isAdmin}
-              label="Trực thuộc Chi cha (nếu là phân nhánh nhỏ)"
-            >
+            <FormField htmlFor="b-parent" label="Trực thuộc Chi cha (nếu là phân nhánh nhỏ)">
               <select
                 id="b-parent"
                 value={parentBranchId}
                 className={SELECT_CLASS_NAME}
                 onChange={(e) => setParentBranchId(e.target.value)}
               >
-                {isAdmin && <option value="">Chi lớn cấp gốc của dòng họ</option>}
-                {!isAdmin && <option value="">-- Chọn chi cha được giao --</option>}
-                {editableBranchesList.map((b) => (
+                <option value="">Chi lớn cấp gốc của dòng họ</option>
+                {branches.map((b) => (
                   <option key={b.id} value={b.id}>
                     Trực thuộc: {b.name}
                   </option>
@@ -2029,9 +1741,7 @@ export default function GenealogyDetailPage() {
             <Button
               type="button"
               onClick={() => addBranchMutation.mutate()}
-              disabled={
-                !branchName.trim() || (!isAdmin && !parentBranchId) || addBranchMutation.isPending
-              }
+              disabled={!branchName.trim() || addBranchMutation.isPending}
             >
               Lưu Chi / nhánh
             </Button>
@@ -2039,173 +1749,7 @@ export default function GenealogyDetailPage() {
         </SheetContent>
       </Sheet>
 
-      {/* 6. Phân công người quản lý chi */}
-      <Sheet open={openAssignBranchAdmin} onOpenChange={setOpenAssignBranchAdmin}>
-        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
-          <SheetHeader className="border-b px-5 py-4 pr-10">
-            <SheetTitle className="text-base font-semibold">Phân công người quản lý chi</SheetTitle>
-            <SheetDescription className="text-xs sm:text-sm">
-              Người được giao chỉ được cập nhật dữ liệu trong phạm vi chi này (không thể tự ý sửa
-              chi khác).
-            </SheetDescription>
-          </SheetHeader>
-          <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-5 py-4">
-            <FormField required htmlFor="ba-branch" label="Chọn Chi / nhánh">
-              <select
-                id="ba-branch"
-                className={SELECT_CLASS_NAME}
-                value={branchAdminTargetBranchId}
-                onChange={(e) => setBranchAdminTargetBranchId(e.target.value)}
-              >
-                <option value="">-- Chọn chi / nhánh --</option>
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-            <FormField required htmlFor="ba-email" label="Thư điện tử (Email) người được giao">
-              <Input
-                type="email"
-                id="ba-email"
-                value={branchAdminEmail}
-                placeholder="nhap-email@vidu.vn"
-                onChange={(e) => setBranchAdminEmail(e.target.value)}
-              />
-            </FormField>
-          </div>
-          <SheetFooter className="flex-row justify-end gap-2 border-t px-5 py-3.5">
-            <Button type="button" variant="outline" onClick={() => setOpenAssignBranchAdmin(false)}>
-              Hủy bỏ
-            </Button>
-            <Button
-              type="button"
-              onClick={() => assignBranchAdminMutation.mutate()}
-              disabled={
-                !branchAdminTargetBranchId ||
-                !branchAdminEmail.trim() ||
-                assignBranchAdminMutation.isPending
-              }
-            >
-              Giao quyền quản lý chi
-            </Button>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
-
-      {/* 7. Thêm / cập nhật thành viên dòng họ */}
-      <Sheet open={openAddMember} onOpenChange={setOpenAddMember}>
-        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
-          <SheetHeader className="border-b px-5 py-4 pr-10">
-            <SheetTitle className="text-base font-semibold">
-              Cấp vai trò thành viên dòng họ
-            </SheetTitle>
-            <SheetDescription className="text-xs sm:text-sm">
-              Nhập thư điện tử tài khoản và chọn vai trò phù hợp trong sổ gia phả.
-            </SheetDescription>
-          </SheetHeader>
-          <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-5 py-4">
-            <FormField required htmlFor="mem-email" label="Thư điện tử (Email) tài khoản">
-              <Input
-                type="email"
-                id="mem-email"
-                value={memberEmail}
-                placeholder="nhap-email@vidu.vn"
-                onChange={(e) => setMemberEmail(e.target.value)}
-              />
-            </FormField>
-            <FormField required htmlFor="mem-role" label="Vai trò trong dòng họ">
-              <select
-                id="mem-role"
-                value={memberRole}
-                className={SELECT_CLASS_NAME}
-                onChange={(e) => setMemberRole(e.target.value as GenealogyMemberRole)}
-              >
-                <option value="GENEALOGY_ADMIN">
-                  Trưởng ban gia phả (Toàn quyền quản lý sổ phả này)
-                </option>
-                <option value="BRANCH_ADMIN">Trưởng chi / Quản lý chi được phân công</option>
-                <option value="MEMBER">Thành viên dòng họ (Xem sổ phả & gửi đề xuất)</option>
-                <option value="GUEST">Khách xem công khai (Chỉ xem thông tin công khai)</option>
-              </select>
-            </FormField>
-          </div>
-          <SheetFooter className="flex-row justify-end gap-2 border-t px-5 py-3.5">
-            <Button type="button" variant="outline" onClick={() => setOpenAddMember(false)}>
-              Hủy bỏ
-            </Button>
-            <Button
-              type="button"
-              onClick={() => upsertMemberMutation.mutate()}
-              disabled={!memberEmail.trim() || upsertMemberMutation.isPending}
-            >
-              Lưu vai trò thành viên
-            </Button>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
-
-      {/* 8. Cấp quyền xem liên họ */}
-      <Sheet open={openGrantAccess} onOpenChange={setOpenGrantAccess}>
-        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
-          <SheetHeader className="border-b px-5 py-4 pr-10">
-            <SheetTitle className="text-base font-semibold">
-              Cấp quyền xem liên họ (Con cháu bên ngoại / Thông gia)
-            </SheetTitle>
-            <SheetDescription className="text-xs sm:text-sm">
-              Giúp con cháu bên ngoại điều hướng sang xem phả đồ dòng họ ngoại theo đúng phạm vi cho
-              phép.
-            </SheetDescription>
-          </SheetHeader>
-          <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-5 py-4">
-            <FormField required htmlFor="gr-email" label="Thư điện tử người được cấp quyền">
-              <Input
-                type="email"
-                id="gr-email"
-                value={grantEmail}
-                placeholder="nhap-email@vidu.vn"
-                onChange={(e) => setGrantEmail(e.target.value)}
-              />
-            </FormField>
-            <FormField required htmlFor="gr-level" label="Mức quyền cho phép">
-              <select
-                id="gr-level"
-                value={grantLevel}
-                className={SELECT_CLASS_NAME}
-                onChange={(e) => setGrantLevel(e.target.value as CrossGenealogyAccessLevel)}
-              >
-                <option value="VIEW">Chỉ xem sổ phả được phép</option>
-                <option value="PROPOSE">Xem & được gửi đề xuất bổ sung</option>
-                <option value="EDITOR">Được phép cập nhật trực tiếp</option>
-                <option value="ADMIN">Toàn quyền quản trị liên kết</option>
-              </select>
-            </FormField>
-            <FormField htmlFor="gr-note" label="Ghi chú mối liên hệ họ hàng">
-              <Input
-                id="gr-note"
-                value={grantNote}
-                onChange={(e) => setGrantNote(e.target.value)}
-                placeholder="Ví dụ: Cháu ngoại cụ bà Trần Thị Lan"
-              />
-            </FormField>
-          </div>
-          <SheetFooter className="flex-row justify-end gap-2 border-t px-5 py-3.5">
-            <Button type="button" variant="outline" onClick={() => setOpenGrantAccess(false)}>
-              Hủy bỏ
-            </Button>
-            <Button
-              type="button"
-              onClick={() => grantAccessMutation.mutate()}
-              disabled={!grantEmail.trim() || grantAccessMutation.isPending}
-            >
-              Cấp quyền liên họ
-            </Button>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
-
-      {/* 9. Thêm quy tắc xưng hô riêng */}
+      {/* 6. Thêm quy tắc xưng hô riêng */}
       <Sheet open={openCustomRule} onOpenChange={setOpenCustomRule}>
         <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
           <SheetHeader className="border-b px-5 py-4 pr-10">

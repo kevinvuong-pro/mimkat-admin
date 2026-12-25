@@ -16,7 +16,7 @@ import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 
 import { PageHeader } from '@/components/ui/page-header';
-import { canViewAccessControl } from '@/lib/auth/permissions';
+import { hasPermission, canViewAccessControl } from '@/lib/auth/permissions';
 import { listPersons, listApprovals, listGenealogies } from '@/services/giapha';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
@@ -24,68 +24,104 @@ import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/com
 export default function HomePage() {
   const currentUser = useCurrentUserStore((state) => state.currentUser);
 
+  const permissions = currentUser?.permissions ?? [];
+  const canReadGenealogies = hasPermission(permissions, 'genealogies', 'read');
+  const canReadPersons = hasPermission(permissions, 'persons', 'read');
+  const canReadKinship = hasPermission(permissions, 'kinship', 'read');
+  const canReadApprovals = hasPermission(permissions, 'approvals', 'read');
+  const canReadContent = hasPermission(permissions, 'content', 'read');
+  const canAccessControl = canViewAccessControl(permissions);
+
   const { data: persons } = useQuery({
+    enabled: canReadPersons,
     queryKey: ['persons', 'dashboard'],
     queryFn: () => listPersons({ limit: 5 }),
   });
   const { data: genealogies } = useQuery({
+    enabled: canReadGenealogies,
     queryKey: ['genealogies', 'dashboard'],
     queryFn: () => listGenealogies({ limit: 5 }),
   });
   const { data: pendingApprovals } = useQuery({
+    enabled: canReadApprovals,
     queryKey: ['approvals', 'dashboard-pending'],
     queryFn: () => listApprovals({ limit: 5, status: 'PENDING' }),
   });
-
-  const permissions = currentUser?.permissions ?? [];
-  const canAccessControl = canViewAccessControl(permissions);
 
   const displayName =
     currentUser?.fullName || currentUser?.username || currentUser?.email || 'Thành viên dòng họ';
 
   const quickActions = [
-    {
-      icon: BookOpen,
-      href: '/genealogies',
-      title: 'Sổ gia phả các dòng họ',
-      description: 'Mở sổ gia phả, xem phả đồ bên nội, quản lý các chi phái và thành viên.',
-    },
-    {
-      icon: Users,
-      href: '/persons',
-      title: 'Danh mục hồ sơ cá nhân',
-      description: 'Tra cứu tiểu sử, năm sinh – năm mất Âm/Dương lịch, quê quán và mộ phần.',
-    },
-    {
-      icon: Scale,
-      href: '/kinship',
-      title: 'Tra cứu vai vế & Xưng hô',
-      description: 'Xác định nhanh quan hệ họ hàng, vai trên – vai dưới và cách gọi hai chiều.',
-    },
-    {
-      icon: Network,
-      href: '/cross-genealogy',
-      title: 'Kết nối gia phả Nội – Ngoại',
-      description: 'Điều hướng sang gia phả bên ngoại theo đúng người mẹ và quyền được cấp.',
-    },
-    {
-      href: '/approvals',
-      icon: ClipboardCheck,
-      title: 'Đề xuất & Phê duyệt thay đổi',
-      description: 'Gửi thông tin bổ sung vào sổ phả hoặc duyệt đề xuất từ con cháu trong họ.',
-    },
-    {
-      href: '/events',
-      icon: CalendarDays,
-      title: 'Lịch Giỗ Tổ & Việc họ',
-      description: 'Theo dõi ngày giỗ Âm lịch hằng năm, lễ tế Tổ, họp họ và báo danh tham dự.',
-    },
-    {
-      href: '/archive',
-      icon: FolderOpen,
-      title: 'Tư liệu & Gia phả cổ',
-      description: 'Lưu giữ sắc phong, bản chụp phả cũ, hình ảnh từ đường và tư liệu dòng tộc.',
-    },
+    ...(canReadGenealogies
+      ? [
+          {
+            icon: BookOpen,
+            href: '/genealogies',
+            title: 'Sổ gia phả các dòng họ',
+            description: 'Mở sổ gia phả, xem phả đồ bên nội, quản lý các chi phái và tộc nhân.',
+          },
+        ]
+      : []),
+    ...(canReadPersons
+      ? [
+          {
+            icon: Users,
+            href: '/persons',
+            title: 'Danh mục hồ sơ cá nhân',
+            description: 'Tra cứu tiểu sử, năm sinh – năm mất Âm/Dương lịch, quê quán và mộ phần.',
+          },
+        ]
+      : []),
+    ...(canReadKinship
+      ? [
+          {
+            icon: Scale,
+            href: '/kinship',
+            title: 'Tra cứu vai vế & Xưng hô',
+            description:
+              'Xác định nhanh quan hệ họ hàng, vai trên – vai dưới và cách gọi hai chiều.',
+          },
+        ]
+      : []),
+    ...(canReadGenealogies
+      ? [
+          {
+            icon: Network,
+            href: '/cross-genealogy',
+            title: 'Kết nối gia phả Nội – Ngoại',
+            description: 'Điều hướng sang gia phả bên ngoại theo đúng người mẹ và quyền được cấp.',
+          },
+        ]
+      : []),
+    ...(canReadApprovals
+      ? [
+          {
+            href: '/approvals',
+            icon: ClipboardCheck,
+            title: 'Đề xuất & Phê duyệt thay đổi',
+            description:
+              'Gửi thông tin bổ sung vào sổ phả hoặc duyệt đề xuất từ con cháu trong họ.',
+          },
+        ]
+      : []),
+    ...(canReadContent
+      ? [
+          {
+            href: '/events',
+            icon: CalendarDays,
+            title: 'Lịch Giỗ Tổ & Việc họ',
+            description:
+              'Theo dõi ngày giỗ Âm lịch hằng năm, lễ tế Tổ, họp họ và báo danh tham dự.',
+          },
+          {
+            href: '/archive',
+            icon: FolderOpen,
+            title: 'Tư liệu & Gia phả cổ',
+            description:
+              'Lưu giữ sắc phong, bản chụp phả cũ, hình ảnh từ đường và tư liệu dòng tộc.',
+          },
+        ]
+      : []),
     ...(canAccessControl
       ? [
           {

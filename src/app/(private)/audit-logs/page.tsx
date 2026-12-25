@@ -63,7 +63,7 @@ export default function AuditLogsPage() {
                 setPage(1);
               }}
             >
-              <option value="">Tất cả sổ gia phả bạn quản trị</option>
+              <option value="">Tất cả sổ gia phả</option>
               {(genealogiesData?.items ?? []).map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.name}
@@ -89,7 +89,6 @@ export default function AuditLogsPage() {
               <option value="ParentChildRelationship">Quan hệ Cha mẹ – Con</option>
               <option value="Marriage">Quan hệ hôn nhân</option>
               <option value="Branch">Chi / nhánh dòng họ</option>
-              <option value="GenealogyMember">Thành viên & Phân quyền</option>
               <option value="PersonIdentityLink">Đối chiếu hồ sơ cùng một người</option>
             </select>
           </FormField>

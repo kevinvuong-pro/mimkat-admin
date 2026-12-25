@@ -19,8 +19,6 @@ import type {
   TimelineEventItem,
   ApprovalActionType,
   ApprovalRequestItem,
-  GenealogyMemberItem,
-  GenealogyMemberRole,
   GenealogyPersonItem,
   GenealogyVisibility,
   KinshipCustomRuleItem,
@@ -28,8 +26,6 @@ import type {
   KinshipResolutionResult,
   MaternalGenealogyTarget,
   TraditionalTreeResponse,
-  GenealogyAccessGrantItem,
-  CrossGenealogyAccessLevel,
   RelationshipGraphResponse,
   GenealogyRelationshipsResponse,
 } from '@/types/giapha';
@@ -65,7 +61,7 @@ export const updateGenealogy = (
   },
 ) => executeRequest<GenealogyItem>(() => apiClient.patch(`/genealogies/${id}`, data));
 
-// --- Branches & Branch Access ---
+// --- Branches ---
 export const listBranches = (genealogyId: string) =>
   executeRequest<BranchItem[]>(() => apiClient.get(`/genealogies/${genealogyId}/branches`));
 
@@ -101,21 +97,7 @@ export const updateBranch = (
 export const deleteBranch = (genealogyId: string, branchId: string) =>
   executeRequest(() => apiClient.delete(`/genealogies/${genealogyId}/branches/${branchId}`));
 
-export const grantBranchAccess = (
-  genealogyId: string,
-  branchId: string,
-  data: { email?: string; userId?: string; accessLevel: CrossGenealogyAccessLevel },
-) =>
-  executeRequest(() =>
-    apiClient.post(`/genealogies/${genealogyId}/branches/${branchId}/access`, data),
-  );
-
-export const revokeBranchAccess = (genealogyId: string, branchId: string, userId: string) =>
-  executeRequest(() =>
-    apiClient.delete(`/genealogies/${genealogyId}/branches/${branchId}/access/${userId}`),
-  );
-
-// --- Genealogy Persons (Scoped Overlay) ---
+// --- Genealogy Persons ---
 export const listGenealogyPersons = (
   genealogyId: string,
   params?: {
@@ -151,43 +133,6 @@ export const upsertGenealogyPerson = (
 
 export const removeGenealogyPerson = (genealogyId: string, personId: string) =>
   executeRequest(() => apiClient.delete(`/genealogies/${genealogyId}/persons/${personId}`));
-
-// --- Genealogy Members & Cross-Genealogy Access Grants ---
-export const listGenealogyMembers = (genealogyId: string) =>
-  executeRequest<GenealogyMemberItem[]>(() => apiClient.get(`/genealogies/${genealogyId}/members`));
-
-export const upsertGenealogyMember = (
-  genealogyId: string,
-  data: { email?: string; userId?: string; role: GenealogyMemberRole },
-) =>
-  executeRequest<GenealogyMemberItem>(() =>
-    apiClient.post(`/genealogies/${genealogyId}/members`, data),
-  );
-
-export const removeGenealogyMember = (genealogyId: string, userId: string) =>
-  executeRequest(() => apiClient.delete(`/genealogies/${genealogyId}/members/${userId}`));
-
-export const listGenealogyAccessGrants = (genealogyId: string) =>
-  executeRequest<GenealogyAccessGrantItem[]>(() =>
-    apiClient.get(`/genealogies/${genealogyId}/access-grants`),
-  );
-
-export const grantGenealogyAccess = (
-  genealogyId: string,
-  data: {
-    email?: string;
-    userId?: string;
-    expiresAt?: string;
-    relationNote?: string;
-    accessLevel: CrossGenealogyAccessLevel;
-  },
-) =>
-  executeRequest<GenealogyAccessGrantItem>(() =>
-    apiClient.post(`/genealogies/${genealogyId}/access-grants`, data),
-  );
-
-export const revokeGenealogyAccess = (genealogyId: string, userId: string) =>
-  executeRequest(() => apiClient.delete(`/genealogies/${genealogyId}/access-grants/${userId}`));
 
 // --- Persons & Identity Links ---
 export const listPersons = (params?: { page?: number; limit?: number; search?: string }) =>

@@ -55,6 +55,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { hasPermission } from '@/lib/auth/permissions';
 import { PageHeader } from '@/components/ui/page-header';
 import { ErrorState } from '@/components/ui/state-display';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
@@ -83,6 +84,11 @@ export default function PersonDetailPage() {
   const [targetMergeId, setTargetMergeId] = useState('');
   const [historicalNotes, setHistoricalNotes] = useState('');
 
+  const permissions = currentUser?.permissions ?? [];
+  const canCreatePerson = hasPermission(permissions, 'persons', 'create');
+  const canUpdatePerson = hasPermission(permissions, 'persons', 'update');
+  const canDeletePerson = hasPermission(permissions, 'persons', 'delete');
+
   const personId = params.id;
 
   const {
@@ -98,7 +104,7 @@ export default function PersonDetailPage() {
   });
 
   const { data: candidatesData } = useQuery({
-    enabled: Boolean(person),
+    enabled: Boolean(person && canCreatePerson),
     queryKey: ['persons', 'identity-candidates'],
     queryFn: () => listPersons({ limit: 80 }),
   });
@@ -244,13 +250,13 @@ export default function PersonDetailPage() {
                 Danh mục hồ sơ
               </Link>
             </Button>
-            {person.canEdit && (
+            {canUpdatePerson && (
               <Button variant="outline" onClick={startEdit}>
                 <Edit3 className="size-4" />
                 Chỉnh sửa tiểu sử
               </Button>
             )}
-            {person.canEdit && currentUser?.id && !isLinkedSelf && (
+            {canUpdatePerson && currentUser?.id && !isLinkedSelf && (
               <Button
                 variant="outline"
                 disabled={linkSelfMutation.isPending}
@@ -317,7 +323,7 @@ export default function PersonDetailPage() {
                 {isLinkedSelf && <Badge>Hồ sơ của chính tôi</Badge>}
               </CardDescription>
             </div>
-            {person.canEdit && (
+            {canDeletePerson && (
               <ConfirmActionButton
                 label="Lưu trữ ẩn"
                 confirmLabel="Đồng ý ẩn hồ sơ"
@@ -580,58 +586,63 @@ export default function PersonDetailPage() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">
-              Đối chiếu xác nhận hai hồ sơ là cùng một người
-            </CardTitle>
-            <CardDescription className="text-xs sm:text-sm">
-              Hệ thống tuyệt đối không tự động gộp hồ sơ chỉ vì trùng họ tên hay năm sinh. Yêu cầu
-              đối chiếu sẽ được Ban quản trị kiểm tra và lưu vào lịch sử.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-3">
-            <FormField htmlFor="merge-target" label="Chọn hồ sơ cần đối chiếu với người này">
-              <select
-                id="merge-target"
-                value={targetMergeId}
-                className={SELECT_CLASS_NAME}
-                onChange={(e) => setTargetMergeId(e.target.value)}
-              >
-                <option value="">-- Chọn hồ sơ cá nhân đối chiếu --</option>
-                {(candidatesData?.items ?? [])
-                  .filter((c) => c.id !== person.id)
-                  .map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.fullName} {c.birthYear ? `(Sinh ${c.birthYear})` : ''}
-                    </option>
-                  ))}
-              </select>
-            </FormField>
+        {canCreatePerson && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">
+                Đối chiếu xác nhận hai hồ sơ là cùng một người
+              </CardTitle>
+              <CardDescription className="text-xs sm:text-sm">
+                Hệ thống tuyệt đối không tự động gộp hồ sơ chỉ vì trùng họ tên hay năm sinh. Yêu cầu
+                đối chiếu sẽ được Ban quản trị kiểm tra và lưu vào lịch sử.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3">
+              <FormField htmlFor="merge-target" label="Chọn hồ sơ cần đối chiếu với người này">
+                <select
+                  id="merge-target"
+                  value={targetMergeId}
+                  className={SELECT_CLASS_NAME}
+                  onChange={(e) => setTargetMergeId(e.target.value)}
+                >
+                  <option value="">-- Chọn hồ sơ cá nhân đối chiếu --</option>
+                  {(candidatesData?.items ?? [])
+                    .filter((c) => c.id !== person.id)
+                    .map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.fullName} {c.birthYear ? `(Sinh ${c.birthYear})` : ''}
+                      </option>
+                    ))}
+                </select>
+              </FormField>
 
-            <FormField htmlFor="merge-reason" label="Căn cứ chứng minh hai hồ sơ là cùng một người">
-              <Input
-                id="merge-reason"
-                value={mergeReason}
-                onChange={(e) => setMergeReason(e.target.value)}
-                placeholder="Ví dụ: Cùng là cụ bà Trần Thị Lan ghi trong sổ họ Nguyễn và họ Trần"
-              />
-            </FormField>
-
-            <div>
-              <Button
-                variant="secondary"
-                onClick={() => proposeMergeMutation.mutate()}
-                disabled={!targetMergeId || proposeMergeMutation.isPending}
+              <FormField
+                htmlFor="merge-reason"
+                label="Căn cứ chứng minh hai hồ sơ là cùng một người"
               >
-                <Link2 className="size-4" />
-                {proposeMergeMutation.isPending
-                  ? 'Đang gửi yêu cầu...'
-                  : 'Gửi yêu cầu xác minh cùng một người'}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+                <Input
+                  id="merge-reason"
+                  value={mergeReason}
+                  onChange={(e) => setMergeReason(e.target.value)}
+                  placeholder="Ví dụ: Cùng là cụ bà Trần Thị Lan ghi trong sổ họ Nguyễn và họ Trần"
+                />
+              </FormField>
+
+              <div>
+                <Button
+                  variant="secondary"
+                  onClick={() => proposeMergeMutation.mutate()}
+                  disabled={!targetMergeId || proposeMergeMutation.isPending}
+                >
+                  <Link2 className="size-4" />
+                  {proposeMergeMutation.isPending
+                    ? 'Đang gửi yêu cầu...'
+                    : 'Gửi yêu cầu xác minh cùng một người'}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
       </div>
 
       {/* Ngăn kéo chỉnh sửa tiểu sử */}

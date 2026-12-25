@@ -31,12 +31,14 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { hasPermission } from '@/lib/auth/permissions';
 import { Card, CardContent } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
 import { SearchInput } from '@/components/ui/search-input';
 import { listPersons, createPerson } from '@/services/giapha';
 import { EmptyState, ErrorState } from '@/components/ui/state-display';
 import type { Gender, CalendarType, LivingStatus } from '@/types/giapha';
+import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 import { FormField, PaginationBar, SELECT_CLASS_NAME } from '@/components/giapha/giapha-shared';
 
 const PAGE_SIZE = 15;
@@ -107,6 +109,9 @@ export default function PersonsPage() {
     },
   });
 
+  const permissions = useCurrentUserStore((s) => s.currentUser?.permissions) ?? [];
+  const canCreatePerson = hasPermission(permissions, 'persons', 'create');
+
   const items = data?.items ?? [];
   const meta = data?.meta;
 
@@ -115,13 +120,15 @@ export default function PersonsPage() {
       <PageHeader
         title="Danh mục hồ sơ cá nhân"
         icon={<Users className="size-5" />}
-        actions={
-          <Button onClick={() => setShowCreate(true)}>
-            <Plus className="size-4" />
-            Lập hồ sơ cá nhân mới
-          </Button>
-        }
         description="Lưu trữ thông tin tiểu sử của từng người trong dòng tộc (tách biệt với tài khoản đăng nhập). Chỉ bắt buộc Họ và tên; năm sinh, năm mất hoặc quê quán có thể bổ sung dần khi tra cứu được phả cũ."
+        actions={
+          canCreatePerson ? (
+            <Button onClick={() => setShowCreate(true)}>
+              <Plus className="size-4" />
+              Lập hồ sơ cá nhân mới
+            </Button>
+          ) : undefined
+        }
       />
 
       <Card className="py-4">
@@ -189,7 +196,7 @@ export default function PersonsPage() {
                 : 'Nhấn nút “Lập hồ sơ cá nhân mới” để thêm thông tin thành viên đầu tiên.'
             }
             action={
-              !search ? (
+              !search && canCreatePerson ? (
                 <Button size="sm" onClick={() => setShowCreate(true)}>
                   <Plus className="size-4" />
                   Lập hồ sơ cá nhân mới

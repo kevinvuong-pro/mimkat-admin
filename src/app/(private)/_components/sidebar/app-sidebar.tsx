@@ -90,19 +90,33 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   ];
 
   const giaphaItems = [
-    { icon: BookOpen, title: 'Gia phả', url: '/genealogies' },
-    { icon: Users, url: '/persons', title: 'Hồ sơ cá nhân' },
-    { icon: Scale, url: '/kinship', title: 'Tra cứu vai vế' },
-    { icon: Network, url: '/cross-genealogy', title: 'Gia phả liên quan' },
-    { url: '/approvals', title: 'Phê duyệt', icon: ClipboardCheck },
-    { icon: History, url: '/audit-logs', title: 'Lịch sử thay đổi' },
+    ...(hasPermission(permissions, 'genealogies', 'read')
+      ? [
+          { icon: BookOpen, title: 'Gia phả', url: '/genealogies' },
+          { icon: Network, url: '/cross-genealogy', title: 'Gia phả liên quan' },
+        ]
+      : []),
+    ...(hasPermission(permissions, 'persons', 'read')
+      ? [{ icon: Users, url: '/persons', title: 'Hồ sơ cá nhân' }]
+      : []),
+    ...(hasPermission(permissions, 'kinship', 'read')
+      ? [{ icon: Scale, url: '/kinship', title: 'Tra cứu vai vế' }]
+      : []),
+    ...(hasPermission(permissions, 'approvals', 'read')
+      ? [{ url: '/approvals', title: 'Phê duyệt', icon: ClipboardCheck }]
+      : []),
+    ...(hasPermission(permissions, 'audit', 'read')
+      ? [{ icon: History, url: '/audit-logs', title: 'Lịch sử thay đổi' }]
+      : []),
   ];
 
-  const archiveAndEventItems = [
-    { url: '/archive', icon: FolderOpen, title: 'Tài liệu & Lưu trữ' },
-    { icon: Clock, url: '/timeline', title: 'Mốc lịch sử' },
-    { icon: Calendar, url: '/events', title: 'Sự kiện & Giỗ tổ' },
-  ];
+  const archiveAndEventItems = hasPermission(permissions, 'content', 'read')
+    ? [
+        { url: '/archive', icon: FolderOpen, title: 'Tài liệu & Lưu trữ' },
+        { icon: Clock, url: '/timeline', title: 'Mốc lịch sử' },
+        { icon: Calendar, url: '/events', title: 'Sự kiện & Giỗ tổ' },
+      ]
+    : [];
 
   const adminItems = [
     ...(canAccessControl
@@ -150,16 +164,24 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               items: workspaceItems,
               label: t.shell.workspace,
             },
-            {
-              id: 2,
-              items: giaphaItems,
-              label: 'Quản lý gia phả',
-            },
-            {
-              id: 3,
-              label: 'Tư liệu & Sự kiện',
-              items: archiveAndEventItems,
-            },
+            ...(giaphaItems.length > 0
+              ? [
+                  {
+                    id: 2,
+                    items: giaphaItems,
+                    label: 'Quản lý gia phả',
+                  },
+                ]
+              : []),
+            ...(archiveAndEventItems.length > 0
+              ? [
+                  {
+                    id: 3,
+                    label: 'Tư liệu & Sự kiện',
+                    items: archiveAndEventItems,
+                  },
+                ]
+              : []),
             ...(adminItems.length > 0
               ? [
                   {

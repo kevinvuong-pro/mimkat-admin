@@ -8,7 +8,6 @@ import { Plus, Images, FileText, FolderOpen, ExternalLink } from 'lucide-react';
 import {
   listAlbums,
   createAlbum,
-  getGenealogy,
   listMediaItems,
   createMediaItem,
   listGenealogies,
@@ -37,9 +36,11 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import type { MediaVisibility } from '@/types/giapha';
+import { hasPermission } from '@/lib/auth/permissions';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState } from '@/components/ui/state-display';
 import { FormField, SELECT_CLASS_NAME } from '@/components/giapha/giapha-shared';
+import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 import { getMediaVisibilityLabel, toFriendlyVietnameseError } from '@/lib/giapha/vn-labels';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
@@ -50,6 +51,7 @@ export default function ArchivePage() {
   const [title, setTitle] = useState('');
   const [docKey, setDocKey] = useState('');
   const [docDesc, setDocDesc] = useState('');
+
   // Document form
   const [docTitle, setDocTitle] = useState('');
   const [docAlbumId, setDocAlbumId] = useState('');
@@ -65,18 +67,10 @@ export default function ArchivePage() {
     queryFn: () => listGenealogies({ limit: 50 }),
   });
 
+  const permissions = useCurrentUserStore((s) => s.currentUser?.permissions) ?? [];
+  const canEdit = hasPermission(permissions, 'content', 'manage');
+
   const activeId = genealogyId || genealogies?.items[0]?.id || '';
-
-  const { data: activeGenealogy } = useQuery({
-    enabled: Boolean(activeId),
-    queryKey: ['genealogy', activeId],
-    queryFn: () => getGenealogy(activeId),
-  });
-
-  const canEdit =
-    activeGenealogy?.accessLevel === 'ADMIN' ||
-    activeGenealogy?.accessLevel === 'EDITOR' ||
-    (activeGenealogy?.editableBranchIds?.length ?? 0) > 0;
 
   const {
     error,
