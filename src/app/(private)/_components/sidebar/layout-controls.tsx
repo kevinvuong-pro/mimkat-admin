@@ -38,7 +38,7 @@ import { ThemeMode, ThemePreset, THEME_PRESET_OPTIONS } from '@/lib/preferences/
 export function LayoutControls() {
   const isMobile = useIsMobile();
 
-  const { t, locale, setLocale, resetLocale } = useI18n();
+  const { t } = useI18n();
 
   const font = usePreferencesStore((s) => s.font);
   const setFont = usePreferencesStore((s) => s.setFont);
@@ -112,7 +112,6 @@ export function LayoutControls() {
     onContentLayoutChange(PREFERENCE_DEFAULTS.content_layout);
     onSidebarStyleChange(PREFERENCE_DEFAULTS.sidebar_variant);
     onSidebarCollapseModeChange(PREFERENCE_DEFAULTS.sidebar_collapsible);
-    resetLocale();
   };
 
   return (
@@ -274,28 +273,6 @@ export function LayoutControls() {
                 </div>
               </>
             )}
-
-            <div className="space-y-1">
-              <Label className="text-xs font-medium">{t.home.language}</Label>
-              <ToggleGroup
-                size="sm"
-                type="single"
-                value={locale}
-                variant="outline"
-                onValueChange={(value) => {
-                  if (!value) return;
-
-                  setLocale(value as 'en' | 'vi');
-                }}
-              >
-                <ToggleGroupItem value="en" aria-label={t.home.english}>
-                  {t.home.english}
-                </ToggleGroupItem>
-                <ToggleGroupItem value="vi" aria-label={t.home.vietnamese}>
-                  {t.home.vietnamese}
-                </ToggleGroupItem>
-              </ToggleGroup>
-            </div>
 
             <Button
               size="sm"

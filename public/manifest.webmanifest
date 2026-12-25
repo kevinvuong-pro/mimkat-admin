@@ -2,11 +2,11 @@
   "id": "/",
   "scope": "/",
   "start_url": "/",
-  "name": "Gia Pha Admin",
+  "name": "Gia Phả Việt",
   "display": "standalone",
-  "theme_color": "#2563eb",
-  "short_name": "Gia Pha Admin",
-  "background_color": "#ffffff",
+  "theme_color": "#8b261d",
+  "short_name": "Gia Phả Việt",
+  "background_color": "#faf6ee",
   "icons": [
     {
       "sizes": "192x192",
@@ -42,5 +42,5 @@
   "launch_handler": {
     "client_mode": ["focus-existing", "auto"]
   },
-  "description": "Gia Pha administration dashboard"
+  "description": "Nền tảng quản lý sổ gia phả dòng họ và tra cứu vai vế Việt Nam"
 }

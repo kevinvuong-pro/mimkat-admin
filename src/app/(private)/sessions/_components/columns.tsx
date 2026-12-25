@@ -24,11 +24,11 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import type { Messages } from '@/types/i18n';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { logoutDevice } from '@/services/sessions';
 import { useI18n } from '@/providers/i18n-provider';
-import type { Locale, Messages } from '@/types/i18n';
 import { formatDate } from '@/lib/formatting/formatters';
 import { clearTokens } from '@/lib/auth/auth-token-storage';
 import { revokeCurrentPushToken } from '@/lib/notifications/push-sync';
@@ -125,7 +125,7 @@ export function SessionActions({ session }: { session: Session }) {
   );
 }
 
-export function getSessionsColumns(t: Messages, locale: Locale): ColumnDef<Session>[] {
+export function getSessionsColumns(t: Messages): ColumnDef<Session>[] {
   return [
     {
       enableHiding: false,
@@ -173,7 +173,7 @@ export function getSessionsColumns(t: Messages, locale: Locale): ColumnDef<Sessi
       meta: { title: t.sessions.created },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t.sessions.created} />,
       cell: ({ row }) => (
-        <span className="text-muted-foreground">{formatDate(row.original.createdAt, locale)}</span>
+        <span className="text-muted-foreground">{formatDate(row.original.createdAt)}</span>
       ),
     },
     {

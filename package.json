@@ -47,10 +47,10 @@
   },
   "scripts": {
     "test": "vitest run",
-    "build": "next build",
     "start": "next start",
     "dev": "next dev -p 3001",
     "format": "prettier --write .",
+    "build": "next build --webpack",
     "lint": "eslint \"src/**/*.{js,jsx,ts,tsx}\"",
     "lint:fix": "eslint \"src/**/*.{js,jsx,ts,tsx}\" --fix",
     "generate:presets": "tsx src/scripts/generate-theme-presets.ts",

@@ -1,41 +1,22 @@
-import type { Locale } from '@/types/i18n';
+const VI_INTL_LOCALE = 'vi-VN';
 
-const localeMap: Record<Locale, string> = { en: 'en-US', vi: 'vi-VN' };
-
-export function getIntlLocale(locale: Locale): string {
-  return localeMap[locale] ?? 'en-US';
+export function getIntlLocale(): string {
+  return VI_INTL_LOCALE;
 }
 
-const dateFormatters: Partial<Record<Locale, Intl.DateTimeFormat>> = {};
-const numberFormatters: Partial<Record<Locale, Intl.NumberFormat>> = {};
+const viDateFormatter = new Intl.DateTimeFormat(VI_INTL_LOCALE, {
+  timeStyle: 'short',
+  dateStyle: 'medium',
+});
 
-function getDateFormatter(locale: Locale): Intl.DateTimeFormat {
-  let formatter = dateFormatters[locale];
-  if (!formatter) {
-    formatter = new Intl.DateTimeFormat(localeMap[locale], {
-      timeStyle: 'short',
-      dateStyle: 'medium',
-    });
-    dateFormatters[locale] = formatter;
-  }
-  return formatter;
-}
+const viNumberFormatter = new Intl.NumberFormat(VI_INTL_LOCALE);
 
-function getNumberFormatter(locale: Locale): Intl.NumberFormat {
-  let formatter = numberFormatters[locale];
-  if (!formatter) {
-    formatter = new Intl.NumberFormat(localeMap[locale]);
-    numberFormatters[locale] = formatter;
-  }
-  return formatter;
-}
-
-export function formatDate(value: Date | number | string, locale: Locale): string {
+export function formatDate(value: Date | number | string): string {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
-  return getDateFormatter(locale).format(date);
+  return viDateFormatter.format(date);
 }
 
-export function formatNumber(value: number, locale: Locale): string {
-  return getNumberFormatter(locale).format(value);
+export function formatNumber(value: number): string {
+  return viNumberFormatter.format(value);
 }

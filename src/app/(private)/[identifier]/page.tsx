@@ -6,7 +6,6 @@ import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Edit, Camera, Loader2, KeyRound, UserRound, ShieldCheck } from 'lucide-react';
 
-import type { Locale } from '@/types/i18n';
 import { Badge } from '@/components/ui/badge';
 import { User, ErrorResponse } from '@/types';
 import { Button } from '@/components/ui/button';
@@ -33,18 +32,18 @@ function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-function formatMemberSince(date: string | undefined, locale: Locale) {
+function formatMemberSince(date: string | undefined) {
   if (!date) return '—';
   const parsed = new Date(date);
   if (Number.isNaN(parsed.getTime())) return '—';
 
-  return new Intl.DateTimeFormat(getIntlLocale(locale), { dateStyle: 'medium' }).format(parsed);
+  return new Intl.DateTimeFormat(getIntlLocale(), { dateStyle: 'medium' }).format(parsed);
 }
 
 export default function ProfilePage() {
   const router = useRouter();
 
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
 
   const queryClient = useQueryClient();
 
@@ -258,7 +257,7 @@ export default function ProfilePage() {
                 <InfoRow label={t.profile.username} value={displayUser.username || '—'} />
                 <InfoRow
                   label={t.profile.memberSince}
-                  value={formatMemberSince(displayUser.createdAt, locale)}
+                  value={formatMemberSince(displayUser.createdAt)}
                 />
               </div>
             )}
@@ -295,7 +294,7 @@ export default function ProfilePage() {
                   />
                   <InfoRow
                     label={t.profile.memberSince}
-                    value={formatMemberSince(currentUser.createdAt, locale)}
+                    value={formatMemberSince(currentUser.createdAt)}
                   />
                   <InfoRow
                     label={t.profile.signInMethod}

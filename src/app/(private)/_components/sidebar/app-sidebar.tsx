@@ -9,7 +9,6 @@ import {
   Network,
   BookOpen,
   Calendar,
-  Newspaper,
   FolderOpen,
   ShieldCheck,
   MessageCircle,
@@ -94,16 +93,15 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     { icon: BookOpen, title: 'Gia phả', url: '/genealogies' },
     { icon: Users, url: '/persons', title: 'Hồ sơ cá nhân' },
     { icon: Scale, url: '/kinship', title: 'Tra cứu vai vế' },
-    { icon: Network, title: 'Liên gia phả', url: '/cross-genealogy' },
+    { icon: Network, url: '/cross-genealogy', title: 'Gia phả liên quan' },
     { url: '/approvals', title: 'Phê duyệt', icon: ClipboardCheck },
-    { icon: History, url: '/audit-logs', title: 'Nhật ký thay đổi' },
+    { icon: History, url: '/audit-logs', title: 'Lịch sử thay đổi' },
   ];
 
-  const communityItems = [
-    { icon: Clock, url: '/timeline', title: 'Dòng thời gian' },
+  const archiveAndEventItems = [
+    { url: '/archive', icon: FolderOpen, title: 'Tài liệu & Lưu trữ' },
+    { icon: Clock, url: '/timeline', title: 'Mốc lịch sử' },
     { icon: Calendar, url: '/events', title: 'Sự kiện & Giỗ tổ' },
-    { icon: Newspaper, url: '/community', title: 'Tin tức dòng họ' },
-    { url: '/archive', icon: FolderOpen, title: 'Lưu trữ & Album' },
   ];
 
   const adminItems = [
@@ -159,8 +157,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             },
             {
               id: 3,
-              items: communityItems,
-              label: 'Cộng đồng & Lịch sử',
+              label: 'Tư liệu & Sự kiện',
+              items: archiveAndEventItems,
             },
             ...(adminItems.length > 0
               ? [

@@ -54,7 +54,7 @@ export const handleApiError = (error: unknown): ApiError => {
     success: false,
     error: 'Internal Server Error',
     timestamp: new Date().toISOString(),
-    message: 'An unexpected error occurred. Please try again later.',
+    message: 'Đã xảy ra lỗi kết nối hoặc hệ thống. Vui lòng thử lại sau.',
     statusCode: axios.isAxiosError(error) ? (error.response?.status ?? 500) : 500,
     path: axios.isAxiosError(error) ? error.config?.url || error.request?.path || '' : '',
   });

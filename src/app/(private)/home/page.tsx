@@ -1,67 +1,98 @@
 'use client';
 
+import {
+  Scale,
+  Users,
+  Network,
+  BookOpen,
+  ArrowRight,
+  FolderOpen,
+  ShieldCheck,
+  CalendarDays,
+  ClipboardCheck,
+  LayoutDashboard,
+} from 'lucide-react';
 import Link from 'next/link';
-import { Bell, ArrowRight, ShieldCheck, MessageCircle, LayoutDashboard } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 
-import { useI18n } from '@/providers/i18n-provider';
 import { PageHeader } from '@/components/ui/page-header';
-import { EmptyState } from '@/components/ui/state-display';
-import { UnreadBadge } from '@/components/ui/unread-badge';
-import { hasPermission, canViewAccessControl } from '@/lib/auth/permissions';
-import { useChatUnreadStore } from '@/stores/chat-unread/chat-unread-provider';
+import { canViewAccessControl } from '@/lib/auth/permissions';
+import { listPersons, listApprovals, listGenealogies } from '@/services/giapha';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
 export default function HomePage() {
-  const { t } = useI18n();
-
   const currentUser = useCurrentUserStore((state) => state.currentUser);
 
-  const notificationUnreadCount = useChatUnreadStore((state) => state.notificationUnreadCount);
-  const unreadConversationCount = useChatUnreadStore((state) => state.unreadConversationCount);
+  const { data: persons } = useQuery({
+    queryKey: ['persons', 'dashboard'],
+    queryFn: () => listPersons({ limit: 5 }),
+  });
+  const { data: genealogies } = useQuery({
+    queryKey: ['genealogies', 'dashboard'],
+    queryFn: () => listGenealogies({ limit: 5 }),
+  });
+  const { data: pendingApprovals } = useQuery({
+    queryKey: ['approvals', 'dashboard-pending'],
+    queryFn: () => listApprovals({ limit: 5, status: 'PENDING' }),
+  });
 
   const permissions = currentUser?.permissions ?? [];
-  const canReadChat = hasPermission(permissions, 'chat', 'read');
   const canAccessControl = canViewAccessControl(permissions);
-  const canReadNotifications = hasPermission(permissions, 'notifications', 'read');
 
   const displayName =
-    currentUser?.fullName ||
-    currentUser?.username ||
-    currentUser?.email ||
-    t.accessControl.roleUser;
+    currentUser?.fullName || currentUser?.username || currentUser?.email || 'Thành viên dòng họ';
 
   const quickActions = [
-    ...(canReadChat
-      ? [
-          {
-            href: '/messages',
-            icon: MessageCircle,
-            title: t.sidebar.messages,
-            badge: unreadConversationCount,
-            description: t.home.messagesDesc,
-          },
-        ]
-      : []),
-    ...(canReadNotifications
-      ? [
-          {
-            icon: Bell,
-            href: '/notifications',
-            badge: notificationUnreadCount,
-            title: t.sidebar.notifications,
-            description: t.home.notificationsDesc,
-          },
-        ]
-      : []),
+    {
+      icon: BookOpen,
+      href: '/genealogies',
+      title: 'Sổ gia phả các dòng họ',
+      description: 'Mở sổ gia phả, xem phả đồ bên nội, quản lý các chi phái và thành viên.',
+    },
+    {
+      icon: Users,
+      href: '/persons',
+      title: 'Danh mục hồ sơ cá nhân',
+      description: 'Tra cứu tiểu sử, năm sinh – năm mất Âm/Dương lịch, quê quán và mộ phần.',
+    },
+    {
+      icon: Scale,
+      href: '/kinship',
+      title: 'Tra cứu vai vế & Xưng hô',
+      description: 'Xác định nhanh quan hệ họ hàng, vai trên – vai dưới và cách gọi hai chiều.',
+    },
+    {
+      icon: Network,
+      href: '/cross-genealogy',
+      title: 'Kết nối gia phả Nội – Ngoại',
+      description: 'Điều hướng sang gia phả bên ngoại theo đúng người mẹ và quyền được cấp.',
+    },
+    {
+      href: '/approvals',
+      icon: ClipboardCheck,
+      title: 'Đề xuất & Phê duyệt thay đổi',
+      description: 'Gửi thông tin bổ sung vào sổ phả hoặc duyệt đề xuất từ con cháu trong họ.',
+    },
+    {
+      href: '/events',
+      icon: CalendarDays,
+      title: 'Lịch Giỗ Tổ & Việc họ',
+      description: 'Theo dõi ngày giỗ Âm lịch hằng năm, lễ tế Tổ, họp họ và báo danh tham dự.',
+    },
+    {
+      href: '/archive',
+      icon: FolderOpen,
+      title: 'Tư liệu & Gia phả cổ',
+      description: 'Lưu giữ sắc phong, bản chụp phả cũ, hình ảnh từ đường và tư liệu dòng tộc.',
+    },
     ...(canAccessControl
       ? [
           {
-            badge: 0,
             icon: ShieldCheck,
             href: '/access-control',
-            title: t.sidebar.accessControl,
-            description: t.home.accessControlDesc,
+            title: 'Quản trị hệ thống',
+            description: 'Quản lý tài khoản đăng nhập và phân quyền quản trị toàn hệ thống.',
           },
         ]
       : []),
@@ -70,57 +101,76 @@ export default function HomePage() {
   return (
     <div className="@container/main flex min-w-0 flex-col gap-6">
       <PageHeader
-        description={t.home.dashboardSubtitle}
+        title={`Kính chào, ${displayName}`}
         icon={<LayoutDashboard className="size-5" />}
-        title={`${t.home.welcomeBack}, ${displayName}`}
+        description="Hệ thống gìn giữ phả hệ, kết nối huyết thống Nội – Ngoại và tra cứu vai vế truyền thống Việt Nam."
       />
 
-      {quickActions.length > 0 ? (
-        <Card className="gap-0 overflow-hidden py-0">
-          <CardHeader className="border-b px-5 py-4">
-            <CardTitle className="text-base">{t.home.quickActions}</CardTitle>
-            <CardDescription>{t.home.quickActionsDescription}</CardDescription>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Card className="border-t-primary border-t-4">
+          <CardHeader className="pb-2">
+            <CardDescription className="text-xs sm:text-sm">
+              Sổ gia phả được quyền xem
+            </CardDescription>
+            <CardTitle className="text-2xl font-semibold">{genealogies?.meta.total ?? 0}</CardTitle>
           </CardHeader>
-          <CardContent className="p-4 sm:p-5">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {quickActions.map((action) => {
-                const Icon = action.icon;
-                return (
-                  <Link
-                    prefetch={false}
-                    key={action.href}
-                    href={action.href}
-                    className="bg-background/60 hover:bg-accent/50 hover:border-primary/40 focus-visible:ring-ring group flex items-start gap-3.5 rounded-xl border p-4 transition-all hover:shadow-xs focus-visible:ring-2 focus-visible:outline-none"
-                  >
-                    <div className="bg-primary/10 text-primary ring-primary/15 group-hover:bg-primary/15 flex size-10 shrink-0 items-center justify-center rounded-lg ring-1 transition-colors">
-                      <Icon className="size-4.5" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="truncate text-sm font-semibold tracking-tight">
-                          {action.title}
-                        </span>
-                        <UnreadBadge count={action.badge} />
-                      </div>
-                      <p className="text-muted-foreground mt-1 line-clamp-2 text-xs leading-relaxed">
-                        {action.description}
-                      </p>
-                    </div>
-                    <ArrowRight className="text-muted-foreground/50 group-hover:text-primary mt-1 size-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
-                  </Link>
-                );
-              })}
-            </div>
-          </CardContent>
         </Card>
-      ) : (
-        <Card className="py-0">
-          <EmptyState
-            title={t.home.dashboardSubtitle}
-            icon={<LayoutDashboard className="size-5" />}
-          />
+        <Card className="border-t-primary/75 border-t-4">
+          <CardHeader className="pb-2">
+            <CardDescription className="text-xs sm:text-sm">
+              Hồ sơ cá nhân đã ghi nhận
+            </CardDescription>
+            <CardTitle className="text-2xl font-semibold">{persons?.meta.total ?? 0}</CardTitle>
+          </CardHeader>
         </Card>
-      )}
+        <Card className="border-t-primary/55 border-t-4">
+          <CardHeader className="pb-2">
+            <CardDescription className="text-xs sm:text-sm">
+              Đề xuất đang chờ Ban quản trị duyệt
+            </CardDescription>
+            <CardTitle className="text-2xl font-semibold">
+              {pendingApprovals?.meta.total ?? 0}
+            </CardTitle>
+          </CardHeader>
+        </Card>
+      </div>
+
+      <Card className="gap-0 overflow-hidden py-0">
+        <CardHeader className="bg-muted/35 border-b px-5 py-4">
+          <CardTitle className="text-base">Mục lục công việc thường dùng</CardTitle>
+          <CardDescription className="text-xs sm:text-sm">
+            Chọn mục bên dưới để mở nhanh sổ gia phả, tra cứu họ hàng hoặc xem lịch giỗ.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="p-4 sm:p-5">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {quickActions.map((action) => {
+              const Icon = action.icon;
+              return (
+                <Link
+                  prefetch={false}
+                  key={action.href}
+                  href={action.href}
+                  className="bg-background hover:bg-accent/60 hover:border-primary/40 focus-visible:ring-ring group flex items-start gap-3.5 rounded-xl border p-4 transition-all hover:shadow-xs focus-visible:ring-2 focus-visible:outline-none"
+                >
+                  <div className="bg-primary/10 text-primary ring-primary/15 group-hover:bg-primary/15 flex size-10 shrink-0 items-center justify-center rounded-lg ring-1 transition-colors">
+                    <Icon className="size-4.5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <span className="text-foreground block truncate text-sm font-semibold tracking-tight">
+                      {action.title}
+                    </span>
+                    <p className="text-muted-foreground mt-1 line-clamp-2 text-xs leading-relaxed">
+                      {action.description}
+                    </p>
+                  </div>
+                  <ArrowRight className="text-muted-foreground/60 group-hover:text-primary mt-1 size-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
+                </Link>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

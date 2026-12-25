@@ -87,7 +87,7 @@ export function ChatWorkspace({
   canSendMessages,
   initialConversationId,
 }: ChatWorkspaceProps) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
 
   const router = useRouter();
 
@@ -1243,7 +1243,7 @@ export function ChatWorkspace({
                       </span>
                       {latest?.createdAt && (
                         <time className="text-muted-foreground shrink-0 text-[11px] tabular-nums">
-                          {formatConversationTime(latest.createdAt, locale)}
+                          {formatConversationTime(latest.createdAt)}
                         </time>
                       )}
                     </div>
@@ -1526,7 +1526,7 @@ export function ChatWorkspace({
                           {showDateDivider && (
                             <div className="my-4 flex items-center justify-center">
                               <span className="bg-muted text-muted-foreground rounded-full px-2.5 py-0.5 text-[11px] font-medium">
-                                {formatMessageDateLabel(message.createdAt, locale, {
+                                {formatMessageDateLabel(message.createdAt, {
                                   today: t.shell.today,
                                   yesterday: t.shell.yesterday,
                                 })}
@@ -1574,13 +1574,10 @@ export function ChatWorkspace({
                               </p>
                               {!isSameAsNext && (
                                 <time className="mt-1 block text-right text-[10px] tabular-nums opacity-65">
-                                  {new Date(message.createdAt).toLocaleTimeString(
-                                    getIntlLocale(locale),
-                                    {
-                                      hour: '2-digit',
-                                      minute: '2-digit',
-                                    },
-                                  )}
+                                  {new Date(message.createdAt).toLocaleTimeString(getIntlLocale(), {
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  })}
                                 </time>
                               )}
                             </div>

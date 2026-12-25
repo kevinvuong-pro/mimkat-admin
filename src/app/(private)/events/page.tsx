@@ -2,16 +2,39 @@
 
 import { toast } from 'sonner';
 import { useState } from 'react';
-import { Plus, Users, Calendar } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Plus, Check, Users, MapPin, XCircle, Calendar, HelpCircle } from 'lucide-react';
 
+import {
+  rsvpEvent,
+  listEvents,
+  createEvent,
+  getGenealogy,
+  listGenealogies,
+} from '@/services/giapha';
+import {
+  Sheet,
+  SheetTitle,
+  SheetFooter,
+  SheetHeader,
+  SheetContent,
+  SheetDescription,
+} from '@/components/ui/sheet';
+import {
+  EVENT_TYPE_LABELS,
+  getEventTypeLabel,
+  formatTraditionalDate,
+  toFriendlyVietnameseError,
+} from '@/lib/giapha/vn-labels';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import type { CalendarType } from '@/types/giapha';
+import { Textarea } from '@/components/ui/textarea';
 import { PageHeader } from '@/components/ui/page-header';
-import { EmptyState } from '@/components/ui/state-display';
-import { rsvpEvent, listEvents, createEvent, listGenealogies } from '@/services/giapha';
+import { EmptyState, ErrorState } from '@/components/ui/state-display';
+import { FormField, SELECT_CLASS_NAME } from '@/components/giapha/giapha-shared';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
 export default function EventsPage() {
@@ -21,7 +44,11 @@ export default function EventsPage() {
   const [eventDay, setEventDay] = useState('');
   const [location, setLocation] = useState('');
   const [eventMonth, setEventMonth] = useState('');
+  const [description, setDescription] = useState('');
   const [genealogyId, setGenealogyId] = useState('');
+  const [openCreate, setOpenCreate] = useState(false);
+  const [isRecurring, setIsRecurring] = useState(true);
+  const [eventType, setEventType] = useState('ANCESTOR_WORSHIP');
   const [calendar, setCalendar] = useState<CalendarType>('LUNAR');
 
   const { data: genealogies } = useQuery({
@@ -31,151 +58,371 @@ export default function EventsPage() {
 
   const activeId = genealogyId || genealogies?.items[0]?.id || '';
 
-  const { isLoading, data: items = [] } = useQuery({
+  const { data: activeGenealogy } = useQuery({
+    enabled: Boolean(activeId),
+    queryKey: ['genealogy', activeId],
+    queryFn: () => getGenealogy(activeId),
+  });
+
+  const canEdit =
+    activeGenealogy?.accessLevel === 'ADMIN' ||
+    activeGenealogy?.accessLevel === 'EDITOR' ||
+    (activeGenealogy?.editableBranchIds?.length ?? 0) > 0;
+  const canRsvp =
+    activeGenealogy?.accessLevel === 'PROPOSE' ||
+    activeGenealogy?.accessLevel === 'EDITOR' ||
+    activeGenealogy?.accessLevel === 'ADMIN';
+
+  const {
+    error,
+    isError,
+    refetch,
+    isLoading,
+    data: items = [],
+  } = useQuery({
     enabled: Boolean(activeId),
     queryKey: ['events', activeId],
     queryFn: () => listEvents(activeId),
   });
 
   const createMutation = useMutation({
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: unknown) =>
+      toast.error(toFriendlyVietnameseError(err, 'Không thể lập lịch Giỗ / Sự kiện mới.')),
     mutationFn: () =>
       createEvent({
         calendar,
-        isRecurring: true,
+        isRecurring,
+        type: eventType,
         title: title.trim(),
         genealogyId: activeId,
-        type: 'ANCESTOR_WORSHIP',
         location: location.trim() || undefined,
+        description: description.trim() || undefined,
         eventDay: eventDay ? Number(eventDay) : undefined,
         eventMonth: eventMonth ? Number(eventMonth) : undefined,
       }),
     onSuccess: () => {
-      toast.success('Đã tạo sự kiện');
+      toast.success('Đã ghi lịch Giỗ / Sự kiện dòng họ');
+      setOpenCreate(false);
       setTitle('');
       setLocation('');
       setEventDay('');
       setEventMonth('');
+      setDescription('');
       void queryClient.invalidateQueries({ queryKey: ['events', activeId] });
     },
   });
 
   const rsvpMutation = useMutation({
+    onError: (err: unknown) =>
+      toast.error(toFriendlyVietnameseError(err, 'Không thể gửi báo danh tham dự.')),
     mutationFn: ({ id, status }: { id: string; status: 'GOING' | 'MAYBE' | 'DECLINED' }) =>
       rsvpEvent(id, status),
     onSuccess: () => {
-      toast.success('Đã cập nhật tham gia');
+      toast.success('Đã ghi nhận phản hồi tham dự của bạn');
       void queryClient.invalidateQueries({ queryKey: ['events', activeId] });
     },
   });
 
+  const clanList = genealogies?.items ?? [];
+  const selectableEventTypes = Object.entries(EVENT_TYPE_LABELS);
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Sự kiện & Giỗ tổ"
+        title="Lịch Giỗ Tổ & Sự kiện dòng họ"
         icon={<Calendar className="size-5" />}
-        description="Quản lý ngày giỗ, giỗ tổ, họp họ, lễ mừng thọ theo Dương lịch hoặc Âm lịch và xác nhận tham gia."
+        description="Tra cứu các ngày Giỗ Tổ, ngày kỵ (ngày giỗ cá nhân), lễ tảo mộ Thanh minh, mừng thọ và họp họ hằng năm theo Âm lịch hoặc Dương lịch."
+        actions={
+          canEdit ? (
+            <Button onClick={() => setOpenCreate(true)}>
+              <Plus className="size-4" />
+              Lập lịch Giỗ / Việc họ
+            </Button>
+          ) : undefined
+        }
       />
 
-      <div className="flex flex-wrap gap-2">
-        <select
-          value={activeId}
-          onChange={(e) => setGenealogyId(e.target.value)}
-          className="border-input bg-background h-9 rounded-md border px-3 text-sm"
-        >
-          {(genealogies?.items ?? []).map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.name}
-            </option>
-          ))}
-        </select>
-        <Input
-          value={title}
-          className="max-w-xs"
-          placeholder="Tên sự kiện (vd: Giỗ tổ)"
-          onChange={(e) => setTitle(e.target.value)}
-        />
-        <Input
-          value={location}
-          placeholder="Địa điểm"
-          className="max-w-[160px]"
-          onChange={(e) => setLocation(e.target.value)}
-        />
-        <select
-          value={calendar}
-          onChange={(e) => setCalendar(e.target.value as CalendarType)}
-          className="border-input bg-background h-9 rounded-md border px-3 text-sm"
-        >
-          <option value="LUNAR">Âm lịch</option>
-          <option value="SOLAR">Dương lịch</option>
-        </select>
-        <Input
-          type="number"
-          value={eventDay}
-          placeholder="Ngày"
-          className="max-w-[80px]"
-          onChange={(e) => setEventDay(e.target.value)}
-        />
-        <Input
-          type="number"
-          value={eventMonth}
-          placeholder="Tháng"
-          className="max-w-[80px]"
-          onChange={(e) => setEventMonth(e.target.value)}
-        />
-        <Button
-          onClick={() => createMutation.mutate()}
-          disabled={!activeId || !title.trim() || createMutation.isPending}
-        >
-          <Plus className="mr-1 size-4" /> Tạo
-        </Button>
-      </div>
+      {clanList.length > 0 && (
+        <Card className="py-4">
+          <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+              <Label htmlFor="events-genealogy" className="shrink-0 text-sm font-medium">
+                Sổ gia phả đang xem:
+              </Label>
+              <select
+                value={activeId}
+                id="events-genealogy"
+                onChange={(e) => setGenealogyId(e.target.value)}
+                className={`${SELECT_CLASS_NAME} sm:w-72 md:w-80`}
+              >
+                {clanList.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <p className="text-muted-foreground text-xs sm:text-sm">
+              Tổng cộng <strong className="text-foreground">{items.length}</strong> sự kiện & ngày
+              giỗ
+            </p>
+          </CardContent>
+        </Card>
+      )}
 
-      {isLoading ? (
-        <div className="text-muted-foreground text-sm">Đang tải...</div>
+      {clanList.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={<Calendar className="size-5" />}
+            title="Chưa có sổ gia phả nào được hiển thị"
+            description="Hãy lập sổ gia phả hoặc liên hệ Ban quản trị dòng họ để xem lịch giỗ chạp."
+          />
+        </Card>
+      ) : isLoading ? (
+        <Card>
+          <CardContent className="text-muted-foreground py-10 text-center text-sm">
+            Đang mở lịch Giỗ Tổ & Sự kiện dòng họ...
+          </CardContent>
+        </Card>
+      ) : isError ? (
+        <ErrorState
+          retryLabel="Thử tải lại"
+          onRetry={() => void refetch()}
+          title="Không thể tải lịch sự kiện dòng họ"
+          description={toFriendlyVietnameseError(error, 'Vui lòng kiểm tra kết nối và thử lại.')}
+        />
       ) : items.length === 0 ? (
         <Card>
-          <EmptyState title="Chưa có sự kiện nào" icon={<Calendar className="size-5" />} />
+          <EmptyState
+            icon={<Calendar className="size-5" />}
+            title="Chưa ghi nhận lịch Giỗ Tổ hoặc sự kiện nào"
+            description={
+              canEdit
+                ? 'Nhấn nút “Lập lịch Giỗ / Việc họ” để lưu lại các ngày giỗ Âm lịch hằng năm của dòng tộc.'
+                : 'Ban quản trị dòng họ hiện chưa đăng lịch sự kiện mới.'
+            }
+          />
         </Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {items.map((ev) => (
-            <Card key={ev.id}>
-              <CardHeader className="pb-2">
-                <div className="flex items-start justify-between gap-2">
-                  <CardTitle className="text-base">{ev.title}</CardTitle>
-                  <Badge variant="outline">
-                    {ev.eventDay && ev.eventMonth
-                      ? `${ev.eventDay}/${ev.eventMonth} (${ev.calendar})`
-                      : ev.type}
+            <Card
+              key={ev.id}
+              className="border-t-primary flex flex-col justify-between border-t-4 transition-shadow hover:shadow-xs"
+            >
+              <CardHeader className="space-y-1.5 pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Badge className="px-2 py-0.5 text-xs">
+                    {formatTraditionalDate({
+                      day: ev.eventDay,
+                      year: ev.eventYear,
+                      month: ev.eventMonth,
+                      calendar: ev.calendar,
+                    })}
                   </Badge>
+                  <div className="flex flex-wrap gap-1.5">
+                    <Badge className="text-xs" variant="secondary">
+                      {getEventTypeLabel(ev.type)}
+                    </Badge>
+                    {ev.isRecurring && (
+                      <Badge variant="outline" className="text-xs">
+                        Hằng năm
+                      </Badge>
+                    )}
+                  </div>
                 </div>
-                <CardDescription>{ev.location || 'Chưa rõ địa điểm'}</CardDescription>
+
+                <CardTitle className="text-base leading-snug font-semibold">{ev.title}</CardTitle>
+
+                <CardDescription className="flex items-center gap-1.5 text-xs">
+                  <MapPin className="text-primary size-3.5 shrink-0" />
+                  <span>{ev.location || 'Tổ chức tại Từ đường / Nhà thờ họ'}</span>
+                </CardDescription>
+
+                {ev.description && (
+                  <p className="text-foreground/85 pt-0.5 text-sm leading-relaxed whitespace-pre-line">
+                    {ev.description}
+                  </p>
+                )}
               </CardHeader>
-              <CardContent className="flex items-center justify-between gap-2">
-                <span className="text-muted-foreground flex items-center gap-1 text-xs">
-                  <Users className="size-3.5" /> {ev._count?.participants ?? 0} phản hồi
-                </span>
-                <div className="flex gap-1.5">
-                  <Button
-                    size="sm"
-                    onClick={() => rsvpMutation.mutate({ id: ev.id, status: 'GOING' })}
-                  >
-                    Tham gia
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => rsvpMutation.mutate({ id: ev.id, status: 'MAYBE' })}
-                  >
-                    Có thể
-                  </Button>
+
+              <CardContent className="flex flex-col gap-2.5 pt-0">
+                <div className="bg-muted/40 flex items-center justify-between rounded-lg border px-3 py-2 text-xs">
+                  <span className="inline-flex items-center gap-1.5 font-medium">
+                    <Users className="text-primary size-3.5" />
+                    Con cháu đã báo danh tham dự:
+                  </span>
+                  <strong>{ev._count?.participants ?? 0} người</strong>
                 </div>
+
+                {canRsvp && (
+                  <div className="flex flex-wrap gap-1.5">
+                    <Button
+                      size="sm"
+                      className="flex-1"
+                      disabled={rsvpMutation.isPending}
+                      onClick={() => rsvpMutation.mutate({ id: ev.id, status: 'GOING' })}
+                    >
+                      <Check className="size-3.5" />
+                      Báo tham dự
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="flex-1"
+                      disabled={rsvpMutation.isPending}
+                      onClick={() => rsvpMutation.mutate({ id: ev.id, status: 'MAYBE' })}
+                    >
+                      <HelpCircle className="size-3.5" />
+                      Chưa chắc chắn
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={rsvpMutation.isPending}
+                      onClick={() => rsvpMutation.mutate({ id: ev.id, status: 'DECLINED' })}
+                    >
+                      <XCircle className="size-3.5" />
+                      Báo vắng
+                    </Button>
+                  </div>
+                )}
               </CardContent>
             </Card>
           ))}
         </div>
       )}
+
+      {/* Ngăn kéo Lập lịch Giỗ / Sự kiện mới */}
+      <Sheet open={openCreate} onOpenChange={setOpenCreate}>
+        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
+          <SheetHeader className="border-b px-5 py-4 pr-10">
+            <SheetTitle className="text-base font-semibold">
+              Lập lịch Giỗ Tổ / Sự kiện dòng họ
+            </SheetTitle>
+            <SheetDescription className="text-xs sm:text-sm">
+              Hỗ trợ ghi lịch theo ngày Âm lịch truyền thống để nhắc nhở con cháu sum họp đúng ngày.
+            </SheetDescription>
+          </SheetHeader>
+
+          <form
+            className="flex min-h-0 flex-1 flex-col"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!activeId || !title.trim()) return;
+              createMutation.mutate();
+            }}
+          >
+            <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-5 py-4">
+              <FormField required htmlFor="ev-title" label="Tên lễ giỗ / sự kiện">
+                <Input
+                  required
+                  id="ev-title"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="Ví dụ: Đại lễ Giỗ Tổ Họ Nguyễn hằng năm"
+                />
+              </FormField>
+
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                <FormField htmlFor="ev-type" label="Loại việc họ">
+                  <select
+                    id="ev-type"
+                    value={eventType}
+                    className={SELECT_CLASS_NAME}
+                    onChange={(e) => setEventType(e.target.value)}
+                  >
+                    {selectableEventTypes.map(([k, label]) => (
+                      <option key={k} value={k}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </FormField>
+
+                <FormField htmlFor="ev-cal" label="Tính theo lịch">
+                  <select
+                    id="ev-cal"
+                    value={calendar}
+                    className={SELECT_CLASS_NAME}
+                    onChange={(e) => setCalendar(e.target.value as CalendarType)}
+                  >
+                    <option value="LUNAR">Âm lịch</option>
+                    <option value="SOLAR">Dương lịch</option>
+                  </select>
+                </FormField>
+              </div>
+
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                <FormField htmlFor="ev-day" label="Ngày (1 – 30)">
+                  <Input
+                    min={1}
+                    max={31}
+                    id="ev-day"
+                    type="number"
+                    value={eventDay}
+                    placeholder="Ví dụ: 15"
+                    onChange={(e) => setEventDay(e.target.value)}
+                  />
+                </FormField>
+
+                <FormField htmlFor="ev-month" label="Tháng (1 – 12)">
+                  <Input
+                    min={1}
+                    max={12}
+                    id="ev-month"
+                    type="number"
+                    value={eventMonth}
+                    placeholder="Ví dụ: 3"
+                    onChange={(e) => setEventMonth(e.target.value)}
+                  />
+                </FormField>
+              </div>
+
+              <FormField htmlFor="ev-loc" label="Địa điểm tổ chức">
+                <Input
+                  id="ev-loc"
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  placeholder="Ví dụ: Từ đường Đại tôn tại Làng Đông Ngạc"
+                />
+              </FormField>
+
+              <label className="flex cursor-pointer items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={isRecurring}
+                  className="accent-primary size-4 rounded"
+                  onChange={(e) => setIsRecurring(e.target.checked)}
+                />
+                Sự kiện / Ngày giỗ lặp lại định kỳ hằng năm
+              </label>
+
+              <FormField htmlFor="ev-desc" label="Thông báo / Dặn dò con cháu (tùy chọn)">
+                <Textarea
+                  rows={2}
+                  id="ev-desc"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Ghi giờ tập trung dâng hương, phân công lễ vật..."
+                />
+              </FormField>
+            </div>
+
+            <SheetFooter className="flex-row justify-end gap-2 border-t px-5 py-3.5">
+              <Button type="button" variant="outline" onClick={() => setOpenCreate(false)}>
+                Hủy bỏ
+              </Button>
+              <Button
+                type="submit"
+                disabled={!activeId || !title.trim() || createMutation.isPending}
+              >
+                {createMutation.isPending ? 'Đang lưu lịch...' : 'Lưu lịch việc họ'}
+              </Button>
+            </SheetFooter>
+          </form>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

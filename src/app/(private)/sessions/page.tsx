@@ -42,7 +42,7 @@ export default function SessionsPage() {
 
   const queryClient = useQueryClient();
 
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
 
   const [logoutAllOpen, setLogoutAllOpen] = useState(false);
   const [pagination, setPagination] = useState<PaginationState>({
@@ -81,7 +81,7 @@ export default function SessionsPage() {
     }
   }, [sessionsData?.meta.totalPages, pagination.pageIndex]);
 
-  const columns = useMemo(() => getSessionsColumns(t, locale), [t, locale]);
+  const columns = useMemo(() => getSessionsColumns(t), [t]);
 
   const sessions = sessionsData?.items ?? EMPTY_SESSIONS;
 
@@ -221,7 +221,7 @@ export default function SessionsPage() {
                             <SessionLocationMap session={session} />
                           </div>
                           <span className="shrink-0 tabular-nums">
-                            {formatDate(session.createdAt, locale)}
+                            {formatDate(session.createdAt)}
                           </span>
                         </div>
                       </div>

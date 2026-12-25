@@ -82,7 +82,7 @@ const getNotificationPermissionServerSnapshot = (): NotificationPermission => 'd
 export function NotificationCenter() {
   const router = useRouter();
 
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
 
   const queryClient = useQueryClient();
 
@@ -425,7 +425,7 @@ export function NotificationCenter() {
                             {notification.title}
                           </span>
                           <time className="text-muted-foreground shrink-0 text-xs tabular-nums">
-                            {formatDate(notification.createdAt, locale)}
+                            {formatDate(notification.createdAt)}
                           </time>
                         </div>
                         {notification.body && (

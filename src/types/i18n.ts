@@ -1,14 +1,7 @@
-import en from '@/i18n/locales/en.json';
+import type vi from '@/i18n/locales/vi.json';
 
-type Locale = 'en' | 'vi';
+export type Messages = typeof vi;
 
-type Messages = typeof en;
-
-interface I18nContextType {
+export interface I18nContextType {
   t: Messages;
-  locale: Locale;
-  resetLocale: () => void;
-  setLocale: (locale: Locale) => void;
 }
-
-export type { Locale, Messages, I18nContextType };
