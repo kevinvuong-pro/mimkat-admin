@@ -6,6 +6,7 @@ export interface FamilyFlowNodeData extends Record<string, unknown> {
   depth: number;
   hasChildren: boolean;
   isCollapsed: boolean;
+  isHighlighted?: boolean;
   node: TraditionalTreeNode;
   onToggleCollapse: (personId: string) => void;
   onSelectPerson: (node: TraditionalTreeNode) => void;
@@ -13,11 +14,13 @@ export interface FamilyFlowNodeData extends Record<string, unknown> {
 
 export type FamilyFlowNode = Node<FamilyFlowNodeData, 'familyPerson'>;
 
-const NODE_WIDTH = 276;
-const NODE_BASE_HEIGHT = 132;
-const SPOUSE_ROW_HEIGHT = 34;
-const HORIZONTAL_GAP = 40;
-const VERTICAL_GAP = 92;
+const NODE_WIDTH = 284;
+const VERTICAL_GAP = 104;
+const HORIZONTAL_GAP = 48;
+const NODE_BASE_HEIGHT = 136;
+const SPOUSE_ROW_HEIGHT = 36;
+
+const MARRIAGE_EDGE_COLORS = ['#2563eb', '#0d9488', '#7c3aed', '#d97706'];
 
 function estimateNodeHeight(node: TraditionalTreeNode): number {
   return NODE_BASE_HEIGHT + node.spouses.length * SPOUSE_ROW_HEIGHT;
@@ -25,6 +28,7 @@ function estimateNodeHeight(node: TraditionalTreeNode): number {
 
 interface LayoutOptions {
   collapsedIds: Set<string>;
+  highlightedIds?: Set<string>;
   onToggleCollapse: (personId: string) => void;
   onSelectPerson: (node: TraditionalTreeNode) => void;
 }
@@ -90,6 +94,8 @@ export function buildPatrilinealFlowGraph(
     depth: number,
     leftX: number,
     parentId?: string,
+    parentSpouseOrderByMarriageId?: Map<string, number>,
+    parentHasMultipleMarriages?: boolean,
   ) => {
     const subtreeWidth = computeSubtreeWidth(node);
     const x = leftX + (subtreeWidth - NODE_WIDTH) / 2;
@@ -106,22 +112,32 @@ export function buildPatrilinealFlowGraph(
         onSelectPerson: options.onSelectPerson,
         onToggleCollapse: options.onToggleCollapse,
         isCollapsed: options.collapsedIds.has(node.personId),
+        isHighlighted: options.highlightedIds?.has(node.personId) ?? false,
       },
     });
 
     if (parentId) {
+      const marriageOrderIdx =
+        node.parentMarriageId && parentSpouseOrderByMarriageId
+          ? (parentSpouseOrderByMarriageId.get(node.parentMarriageId) ?? 0)
+          : 0;
+      const strokeColor = node.isLeafInTraditionalView
+        ? '#94a3b8'
+        : parentHasMultipleMarriages
+          ? MARRIAGE_EDGE_COLORS[marriageOrderIdx % MARRIAGE_EDGE_COLORS.length]
+          : '#2563eb';
+
       edges.push({
         animated: false,
         source: parentId,
         type: 'smoothstep',
         target: node.personId,
         id: `${parentId}->${node.personId}`,
-        labelStyle: { fontSize: 10, fill: '#64748b' },
-        labelBgStyle: { fill: '#ffffff', fillOpacity: 0.9 },
-        label: node.motherName ? `Mẹ: ${node.motherName}` : undefined,
+        labelBgStyle: { fill: '#ffffff', fillOpacity: 0.94 },
+        labelStyle: { fontSize: 10, fill: '#334155', fontWeight: 500 },
         style: {
           strokeWidth: 2,
-          stroke: node.isLeafInTraditionalView ? '#94a3b8' : '#3b82f6',
+          stroke: strokeColor,
           strokeDasharray: node.isLeafInTraditionalView ? '5 4' : undefined,
         },
       });
@@ -130,6 +146,12 @@ export function buildPatrilinealFlowGraph(
     const children = getVisibleChildren(node);
     if (children.length === 0) return;
 
+    const spouseOrderMap = new Map<string, number>();
+    node.spouses.forEach((sp, idx) => {
+      spouseOrderMap.set(sp.marriageId, sp.marriageOrder ? sp.marriageOrder - 1 : idx);
+    });
+    const hasMulti = node.spouses.length > 1;
+
     const totalChildrenWidth =
       children.reduce((sum, c) => sum + computeSubtreeWidth(c), 0) +
       Math.max(0, children.length - 1) * HORIZONTAL_GAP;
@@ -137,7 +159,7 @@ export function buildPatrilinealFlowGraph(
     let cursorX = leftX + (subtreeWidth - totalChildrenWidth) / 2;
     for (const child of children) {
       const cw = computeSubtreeWidth(child);
-      placeNode(child, depth + 1, cursorX, node.personId);
+      placeNode(child, depth + 1, cursorX, node.personId, spouseOrderMap, hasMulti);
       cursorX += cw + HORIZONTAL_GAP;
     }
   };

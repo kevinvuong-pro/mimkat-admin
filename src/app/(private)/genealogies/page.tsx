@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Users, MapPin, GitFork, BookOpen, ArrowRight } from 'lucide-react';
+import { Plus, Users, MapPin, GitFork, BookOpen } from 'lucide-react';
 
 import {
   Sheet,
@@ -193,69 +193,57 @@ export default function GenealogiesPage() {
         </Card>
       ) : (
         <>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-2">
             {items.map((g) => (
-              <Card
+              <Link
                 key={g.id}
-                className="border-t-primary flex flex-col justify-between border-t-4 transition-shadow hover:shadow-md"
+                href={`/genealogies/${g.id}`}
+                className="focus-visible:ring-ring block h-full rounded-xl focus-visible:ring-2 focus-visible:outline-none"
               >
-                <CardHeader className="space-y-1.5 pb-3">
-                  <div className="flex items-start justify-between gap-2.5">
-                    <CardTitle className="text-base leading-snug font-semibold">{g.name}</CardTitle>
-                    <Badge variant="secondary" className="shrink-0 text-xs font-medium">
-                      {getGenealogyVisibilityLabel(g.visibility)}
-                    </Badge>
-                  </div>
+                <Card className="border-t-primary flex h-full flex-col justify-between border-t-4 transition-shadow hover:shadow-md">
+                  <CardHeader className="space-y-1.5 pb-3">
+                    <div className="flex items-start justify-between gap-2.5">
+                      <CardTitle className="text-base leading-snug font-semibold">
+                        {g.name}
+                      </CardTitle>
+                      <Badge variant="secondary" className="shrink-0 text-xs font-medium">
+                        {getGenealogyVisibilityLabel(g.visibility)}
+                      </Badge>
+                    </div>
 
-                  <CardDescription className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                    {g.surname && (
-                      <span className="text-foreground/85 font-medium">Dòng họ: {g.surname}</span>
+                    <CardDescription className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                      {g.surname && (
+                        <span className="text-foreground/85 font-medium">Dòng họ: {g.surname}</span>
+                      )}
+                    </CardDescription>
+
+                    {g.description && (
+                      <p className="text-muted-foreground line-clamp-2 text-xs leading-relaxed">
+                        {g.description}
+                      </p>
                     )}
-                    {g.originPlace && (
-                      <span className="inline-flex items-center gap-1">
-                        <MapPin className="size-3.5 shrink-0" />
-                        {g.originPlace}
-                      </span>
-                    )}
-                  </CardDescription>
+                  </CardHeader>
 
-                  {g.description && (
-                    <p className="text-muted-foreground line-clamp-2 text-xs leading-relaxed">
-                      {g.description}
-                    </p>
-                  )}
-                </CardHeader>
-
-                <CardContent className="flex flex-col gap-3.5 pt-0">
-                  <div className="bg-muted/45 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs">
-                    <div className="flex flex-wrap items-center gap-3">
+                  <CardContent className="flex flex-col gap-3.5 pt-0">
+                    <div className="bg-muted/45 flex flex-wrap items-center justify-evenly gap-2 rounded-lg border px-3 py-2 text-xs">
+                      {g.originPlace && (
+                        <span className="inline-flex items-center gap-1.5 font-medium">
+                          <MapPin className="text-primary size-3.5 shrink-0" />
+                          {g.originPlace}
+                        </span>
+                      )}{' '}
                       <span className="inline-flex items-center gap-1.5 font-medium">
-                        <Users className="text-primary size-3.5" />
-                        {g._count?.persons ?? 0} tộc nhân
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 font-medium">
-                        <GitFork className="text-primary size-3.5" />
+                        <GitFork className="text-primary size-3.5 shrink-0" />
                         {g._count?.branches ?? 0} chi / nhánh
                       </span>
+                      <span className="inline-flex items-center gap-1.5 font-medium">
+                        <Users className="text-primary size-3.5 shrink-0" />
+                        {g._count?.persons ?? 0} tộc nhân
+                      </span>
                     </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <Button asChild size="sm" variant="outline">
-                      <Link href={`/genealogies/${g.id}/tree`}>
-                        <GitFork className="size-3.5" />
-                        Xem cây gia phả
-                      </Link>
-                    </Button>
-                    <Button asChild size="sm">
-                      <Link href={`/genealogies/${g.id}`}>
-                        Mở sổ chi tiết
-                        <ArrowRight className="size-3.5" />
-                      </Link>
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
+                  </CardContent>
+                </Card>
+              </Link>
             ))}
           </div>
 

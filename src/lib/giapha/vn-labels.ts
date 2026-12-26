@@ -112,31 +112,6 @@ export const ENTITY_TYPE_LABELS: Record<string, string> = {
   GenealogyMembership: 'Thành viên & Yêu cầu gia nhập',
 };
 
-export const AUDIT_ACTION_LABELS: Record<string, string> = {
-  DELETE: 'Xóa',
-  CREATE: 'Tạo mới',
-  UPDATE: 'Cập nhật',
-  CANCEL: 'Hủy đề xuất',
-  UPSERT: 'Lưu / Cập nhật',
-  REJECT: 'Từ chối đề xuất',
-  LINK: 'Liên kết tài khoản',
-  GRANT: 'Cấp quyền truy cập',
-  APPROVE: 'Phê duyệt đề xuất',
-  PROPOSE: 'Gửi đề xuất chỉnh sửa',
-  REVOKE: 'Thu hồi quyền truy cập',
-  SOFT_DELETE: 'Đưa vào lưu trữ ẩn',
-  GRANT_ACCESS: 'Cấp quyền truy cập',
-  SEED_INIT: 'Khởi tạo dữ liệu hệ thống',
-  REVOKE_ACCESS: 'Thu hồi quyền truy cập',
-  ASSIGN_ROLES: 'Cập nhật vai trò người dùng',
-  REQUEST_JOIN: 'Gửi yêu cầu tham gia dòng họ',
-  REMOVE_MEMBERSHIP: 'Gỡ thành viên khỏi dòng họ',
-  APPROVE_MEMBERSHIP: 'Phê duyệt thành viên dòng họ',
-  RE_REQUEST_JOIN: 'Gửi lại yêu cầu tham gia dòng họ',
-  REJECT_MEMBERSHIP: 'Từ chối yêu cầu tham gia dòng họ',
-  UPDATE_MEMBERSHIP: 'Cập nhật vai trò thành viên dòng họ',
-};
-
 export const EVENT_TYPE_LABELS: Record<string, string> = {
   FUNERAL: 'Tang lễ',
   WEDDING: 'Hôn lễ / Đám cưới',
@@ -159,37 +134,13 @@ export const TIMELINE_CATEGORY_LABELS: Record<string, string> = {
   ANCESTRAL_HALL: 'Xây dựng / Trùng tu Từ đường',
 };
 
-export const GRAPH_EDGE_LABELS: Record<string, string> = {
-  CURRENT: 'Vợ chồng',
-  WIDOWED: 'Vợ chồng',
-  SIBLING: 'Anh chị em',
-  FULL: 'Anh chị em ruột',
-  OTHER: 'Quan hệ gia đình',
-  STEP_MOTHER: 'Mẹ kế – Con',
-  ADOPTIVE: 'Anh chị em nuôi',
-  UNKNOWN: 'Quan hệ gia đình',
-  PARENT_CHILD: 'Cha mẹ – Con',
-  ENDED: 'Hôn nhân đã kết thúc',
-  STEP_FATHER: 'Cha dượng – Con',
-  ADOPTIVE_MOTHER: 'Mẹ nuôi – Con',
-  UNKNOWN_PARENT: 'Cha / Mẹ – Con',
-  ADOPTIVE_FATHER: 'Cha nuôi – Con',
-  MARRIAGE: 'Hôn nhân (Vợ – Chồng)',
-  BIOLOGICAL_MOTHER: 'Mẹ ruột – Con',
-  BIOLOGICAL_FATHER: 'Cha ruột – Con',
-  MATERNAL_HALF: 'Anh chị em cùng mẹ khác cha',
-  PATERNAL_HALF: 'Anh chị em cùng cha khác mẹ',
-};
-
 export const LINEAGE_SIDE_LABELS: Record<string, string> = {
   SELF: 'Chính bản thân',
   PATERNAL: 'Họ hàng bên Nội',
-  MATERNAL: 'Họ hàng bên Ngoại',
   UNKNOWN: 'Chưa xác định nhánh',
   COLLATERAL: 'Họ hàng theo nhánh',
   SIBLING: 'Anh chị em trong gia đình',
   AFFINAL: 'Quan hệ thông gia / Hôn nhân',
-  MIXED: 'Quan hệ liên nhánh Nội – Ngoại',
   DIRECT: 'Quan hệ trực hệ (Ông bà – Cha mẹ – Con cháu)',
 };
 
@@ -198,12 +149,6 @@ export const SENIORITY_LABELS: Record<string, string> = {
   EQUAL: 'Ngang hàng / Cùng vai',
   HIGHER: 'Vai trên (Bậc bề trên)',
   UNKNOWN: 'Chưa đủ thông tin phân vai',
-};
-
-export const IDENTITY_LINK_STATUS_LABELS: Record<string, string> = {
-  PENDING: 'Đang chờ Ban quản trị xác minh',
-  CONFIRMED: 'Đã xác nhận là cùng một người',
-  REJECTED: 'Đã từ chối (Không phải cùng một người)',
 };
 
 const DATA_FIELD_LABELS: Record<string, string> = {
@@ -346,23 +291,6 @@ export function getEntityTypeLabel(value?: null | string): string {
   return ENTITY_TYPE_LABELS[value] ?? value;
 }
 
-export function getAuditActionLabel(value?: null | string): string {
-  if (!value) return 'Thao tác hệ thống';
-  if (AUDIT_ACTION_LABELS[value]) return AUDIT_ACTION_LABELS[value];
-  if (APPROVAL_ACTION_LABELS[value]) return APPROVAL_ACTION_LABELS[value];
-  if (value.startsWith('APPROVED:')) {
-    const sub = value.slice('APPROVED:'.length);
-    const subLabel = APPROVAL_ACTION_LABELS[sub] ?? AUDIT_ACTION_LABELS[sub] ?? sub;
-    return `Đã phê duyệt: ${subLabel}`;
-  }
-  if (value.startsWith('REJECTED:')) {
-    const sub = value.slice('REJECTED:'.length);
-    const subLabel = APPROVAL_ACTION_LABELS[sub] ?? AUDIT_ACTION_LABELS[sub] ?? sub;
-    return `Đã từ chối: ${subLabel}`;
-  }
-  return value;
-}
-
 export function getEventTypeLabel(value?: null | string): string {
   if (!value) return 'Sự kiện dòng họ';
   return EVENT_TYPE_LABELS[value] ?? value;
@@ -373,16 +301,6 @@ export function getTimelineCategoryLabel(value?: null | string): string {
   return TIMELINE_CATEGORY_LABELS[value] ?? value;
 }
 
-export function getGraphEdgeLabel(kind?: null | string, label?: null | string): string {
-  if (label && GRAPH_EDGE_LABELS[label]) {
-    return GRAPH_EDGE_LABELS[label];
-  }
-  if (kind && GRAPH_EDGE_LABELS[kind]) {
-    return GRAPH_EDGE_LABELS[kind];
-  }
-  return label || kind || 'Quan hệ gia đình';
-}
-
 export function getLineageSideLabel(value?: null | string): string {
   if (!value) return 'Chưa xác định';
   return LINEAGE_SIDE_LABELS[value] ?? value;
@@ -391,11 +309,6 @@ export function getLineageSideLabel(value?: null | string): string {
 export function getSeniorityLabel(value?: null | string): string {
   if (!value) return 'Chưa xác định';
   return SENIORITY_LABELS[value] ?? value;
-}
-
-export function getIdentityLinkStatusLabel(value?: null | string): string {
-  if (!value) return 'Đang chờ xác minh';
-  return IDENTITY_LINK_STATUS_LABELS[value] ?? value;
 }
 
 /**

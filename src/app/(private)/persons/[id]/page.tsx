@@ -1,16 +1,6 @@
 'use client';
 
-import {
-  User,
-  Edit3,
-  Heart,
-  Scale,
-  Trash2,
-  GitFork,
-  Network,
-  FileText,
-  ArrowLeft,
-} from 'lucide-react';
+import { User, Edit3, Heart, Scale, Trash2, GitFork, FileText, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { useState } from 'react';
@@ -192,12 +182,6 @@ export default function PersonDetailPage() {
         }
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline">
-              <Link href="/persons">
-                <ArrowLeft className="size-4" />
-                Danh mục hồ sơ
-              </Link>
-            </Button>
             {canUpdatePerson && (
               <Button variant="outline" onClick={startEdit}>
                 <Edit3 className="size-4" />
@@ -211,20 +195,6 @@ export default function PersonDetailPage() {
                 >
                   <Edit3 className="size-4" />
                   Đề xuất chỉnh sửa
-                </Link>
-              </Button>
-            )}
-            <Button asChild variant="outline">
-              <Link href={`/kinship?personAId=${person.id}`}>
-                <Scale className="size-4" />
-                Tra cứu vai vế
-              </Link>
-            </Button>
-            {firstGenealogyId && (
-              <Button asChild>
-                <Link href={`/genealogies/${firstGenealogyId}/graph?centerPersonId=${person.id}`}>
-                  <Network className="size-4" />
-                  Sơ đồ người thân
                 </Link>
               </Button>
             )}
@@ -464,44 +434,10 @@ export default function PersonDetailPage() {
                   </div>
                   {rel.birthOrder && (
                     <Badge className="text-xs" variant="secondary">
-                      Con thứ {rel.birthOrder}
+                      Con {rel.birthOrder}
                     </Badge>
                   )}
                 </Link>
-              ))
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Tư liệu đính kèm & Đối chiếu hồ sơ trùng */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Tư liệu & Hình ảnh gắn với cá nhân</CardTitle>
-            <CardDescription className="text-xs sm:text-sm">
-              Các tài liệu, di ảnh, bằng sắc liên quan tới cá nhân trong kho lưu trữ dòng họ.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            {(person.mediaItems ?? []).length === 0 ? (
-              <p className="text-muted-foreground text-xs">
-                Chưa có tư liệu đính kèm riêng cho cá nhân này.
-              </p>
-            ) : (
-              person.mediaItems!.map((m) => (
-                <div
-                  key={m.id}
-                  className="flex items-center justify-between gap-2 rounded-lg border p-2.5"
-                >
-                  <span className="flex items-center gap-2 font-medium">
-                    <FileText className="text-primary size-4 shrink-0" />
-                    {m.title || 'Tư liệu đính kèm'}
-                  </span>
-                  <Button size="sm" variant="outline" onClick={() => void openDocument(m.id)}>
-                    Mở xem tư liệu
-                  </Button>
-                </div>
               ))
             )}
           </CardContent>

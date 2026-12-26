@@ -6,7 +6,6 @@ import type {
   PersonItem,
   RegionCode,
   SiblingType,
-  AuditLogItem,
   CalendarType,
   LivingStatus,
   MarriageItem,
@@ -28,7 +27,6 @@ import type {
   GenealogyMembershipItem,
   KinshipResolutionResult,
   TraditionalTreeResponse,
-  RelationshipGraphResponse,
   GenealogyRelationshipsResponse,
 } from '@/types/giapha';
 import { apiClient } from '@/lib/api/api-client';
@@ -336,18 +334,6 @@ export const getTraditionalTree = (
     apiClient.get(`/tree/genealogy/${genealogyId}/traditional`, { params }),
   );
 
-export const getRelationshipGraph = (
-  personId: string,
-  params?: {
-    depth?: number;
-    genealogyId?: string;
-    relationKinds?: string;
-  },
-) =>
-  executeRequest<RelationshipGraphResponse>(() =>
-    apiClient.get(`/tree/graph/${personId}`, { params }),
-  );
-
 // --- Kinship ---
 export const resolveKinship = (data: {
   personAId: string;
@@ -413,14 +399,6 @@ export const rejectRequest = (id: string, note?: string) =>
 
 export const cancelApprovalRequest = (id: string) =>
   executeRequest(() => apiClient.post(`/approvals/${id}/cancel`));
-
-// --- Audit Logs ---
-export const listAuditLogs = (params?: {
-  page?: number;
-  limit?: number;
-  entityType?: string;
-  genealogyId?: string;
-}) => executeRequest<PaginatedResult<AuditLogItem>>(() => apiClient.get('/audit-logs', { params }));
 
 // --- Content: Timeline, Events, Archive & Documents ---
 export const listTimeline = (genealogyId: string, personId?: string) =>

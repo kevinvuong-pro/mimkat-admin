@@ -344,49 +344,6 @@ export interface ApprovalRequestItem {
   reviewer?: null | { id: string; email: string; fullName?: null | string };
 }
 
-export interface AuditLogItem {
-  id: string;
-  action: string;
-  entityId: string;
-  createdAt: string;
-  entityType: string;
-  afterData?: unknown;
-  beforeData?: unknown;
-  reason?: null | string;
-  source?: null | string;
-  genealogyId?: null | string;
-  actor?: null | { id: string; email: string; fullName?: null | string };
-  approver?: null | { id: string; email: string; fullName?: null | string };
-}
-
-export interface GraphNodeItem {
-  id: string;
-  gender: Gender;
-  fullName: string;
-  livingStatus: string;
-  avatarUrl?: null | string;
-  birthYear?: null | number;
-  deathYear?: null | number;
-  commonName?: null | string;
-  verificationStatus: string;
-}
-
-export interface GraphEdgeItem {
-  id: string;
-  kind: string;
-  label: string;
-  source: string;
-  status: string;
-  target: string;
-  genealogyId: string;
-}
-
-export interface RelationshipGraphResponse {
-  centerPersonId: string;
-  edges: GraphEdgeItem[];
-  nodes: GraphNodeItem[];
-}
-
 export interface TimelineEventItem {
   id: string;
   title: string;

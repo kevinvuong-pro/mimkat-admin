@@ -75,12 +75,12 @@ describe('Patrilineal React Flow Tree Layout', () => {
     expect(sonNode.position.y).toBe(daughterNode.position.y);
     expect(sonNode.position.y).toBeLessThan(grandsonNode.position.y);
 
-    // Sibling nodes do not overlap horizontally (NODE_WIDTH = 276)
-    expect(Math.abs(daughterNode.position.x - sonNode.position.x)).toBeGreaterThanOrEqual(276);
+    // Sibling nodes do not overlap horizontally (NODE_WIDTH = 284)
+    expect(Math.abs(daughterNode.position.x - sonNode.position.x)).toBeGreaterThanOrEqual(284);
 
-    // Edge to daughter is dashed and displays mother label
+    // Edge to daughter is dashed; single-marriage trees omit redundant mother edge label
     const daughterEdge = edges.find((e) => e.target === 'c-daughter')!;
-    expect(daughterEdge.label).toBe('Mẹ: Trần Thị Lan');
+    expect(daughterEdge.label).toBeUndefined();
     expect(daughterEdge.style?.strokeDasharray).toBe('5 4');
   });
 

@@ -68,6 +68,7 @@ function ApprovalsPageContent() {
   const [statusFilter, setStatusFilter] = useState('');
   const [gender, setGender] = useState<'' | Gender>('');
   const [filterGenealogyId, setFilterGenealogyId] = useState('');
+  const [reviewNoteById, setReviewNoteById] = useState<Record<string, string>>({});
 
   const { data: genealogiesData } = useQuery({
     queryKey: ['genealogies', 'approvals'],
@@ -97,7 +98,8 @@ function ApprovalsPageContent() {
   const rejectMutation = useMutation({
     onError: (err: unknown) =>
       toast.error(toFriendlyVietnameseError(err, 'Không thể từ chối đề xuất này.')),
-    mutationFn: (id: string) => rejectRequest(id, 'Ban quản trị từ chối đề xuất'),
+    mutationFn: (payload: { id: string; note?: string }) =>
+      rejectRequest(payload.id, payload.note?.trim() || 'Ban quản trị từ chối đề xuất'),
     onSuccess: () => {
       toast.success('Đã từ chối đề xuất');
       void queryClient.invalidateQueries({ queryKey: ['approvals'] });
@@ -106,7 +108,8 @@ function ApprovalsPageContent() {
   const approveMutation = useMutation({
     onError: (err: unknown) =>
       toast.error(toFriendlyVietnameseError(err, 'Không thể phê duyệt đề xuất này.')),
-    mutationFn: (id: string) => approveRequest(id, 'Đã kiểm tra tư liệu và phê duyệt'),
+    mutationFn: (payload: { id: string; note?: string }) =>
+      approveRequest(payload.id, payload.note?.trim() || 'Đã kiểm tra tư liệu và phê duyệt'),
     onSuccess: () => {
       toast.success('Đã phê duyệt và cập nhật thông tin vào sổ gia phả');
       void queryClient.invalidateQueries({ queryKey: ['approvals'] });
@@ -386,10 +389,26 @@ function ApprovalsPageContent() {
                       <div className="flex flex-wrap items-center gap-2 pt-0.5">
                         {canReview && (
                           <>
+                            <Input
+                              value={reviewNoteById[req.id] ?? ''}
+                              className="h-8 w-full text-xs sm:w-56"
+                              placeholder="Ghi chú xét duyệt (tùy chọn)"
+                              onChange={(e) =>
+                                setReviewNoteById((prev) => ({
+                                  ...prev,
+                                  [req.id]: e.target.value,
+                                }))
+                              }
+                            />
                             <Button
                               size="sm"
                               disabled={approveMutation.isPending}
-                              onClick={() => approveMutation.mutate(req.id)}
+                              onClick={() =>
+                                approveMutation.mutate({
+                                  id: req.id,
+                                  note: reviewNoteById[req.id],
+                                })
+                              }
                             >
                               <Check className="size-3.5" />
                               Phê duyệt & Cập nhật sổ
@@ -400,8 +419,13 @@ function ApprovalsPageContent() {
                               confirmLabel="Đồng ý từ chối"
                               icon={<X className="size-3.5" />}
                               title="Từ chối đề xuất thay đổi này?"
-                              onConfirm={() => rejectMutation.mutate(req.id)}
                               description="Đề xuất sẽ được chuyển sang trạng thái Đã từ chối và thông tin trong sổ gia phả được giữ nguyên."
+                              onConfirm={() =>
+                                rejectMutation.mutate({
+                                  id: req.id,
+                                  note: reviewNoteById[req.id],
+                                })
+                              }
                             />
                           </>
                         )}

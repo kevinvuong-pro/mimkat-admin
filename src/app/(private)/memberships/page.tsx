@@ -56,6 +56,7 @@ export default function MembershipsPage() {
   >({});
   const [noteByGenealogy, setNoteByGenealogy] = useState<Record<string, string>>({});
   const [activeTab, setActiveTab] = useState<'my' | 'manage' | 'discover'>('discover');
+  const [reviewNoteByMember, setReviewNoteByMember] = useState<Record<string, string>>({});
 
   const myMembershipsQuery = useQuery({
     queryKey: ['memberships', 'my'],
@@ -102,6 +103,18 @@ export default function MembershipsPage() {
       queryClient.invalidateQueries({ queryKey: ['genealogies'] });
     },
   });
+  const rejectMutation = useMutation({
+    onError: (err) =>
+      toast.error(toFriendlyVietnameseError(err, 'Không thể từ chối yêu cầu tham gia.')),
+    mutationFn: (payload: { id: string; reviewNote?: string }) =>
+      rejectMembership(payload.id, {
+        reviewNote: payload.reviewNote?.trim() || 'Chưa đủ thông tin xác minh',
+      }),
+    onSuccess: () => {
+      toast.success('Đã từ chối yêu cầu tham gia.');
+      queryClient.invalidateQueries({ queryKey: ['memberships'] });
+    },
+  });
   const removeMutation = useMutation({
     onError: (err) =>
       toast.error(toFriendlyVietnameseError(err, 'Không thể gỡ thành viên khỏi dòng họ.')),
@@ -135,17 +148,14 @@ export default function MembershipsPage() {
       queryClient.invalidateQueries({ queryKey: ['memberships'] });
     },
   });
-  const rejectMutation = useMutation({
-    onError: (err) =>
-      toast.error(toFriendlyVietnameseError(err, 'Không thể từ chối yêu cầu tham gia.')),
-    mutationFn: (id: string) => rejectMembership(id, { reviewNote: 'Chưa đủ thông tin xác minh' }),
-    onSuccess: () => {
-      toast.success('Đã từ chối yêu cầu tham gia.');
-      queryClient.invalidateQueries({ queryKey: ['memberships'] });
-    },
-  });
 
   const activeManageGenealogyId = selectedGenealogyId || manageableGenealogies[0]?.id || '';
+  const activeManageRole = (
+    manageableGenealogies.find((g) => g.id === activeManageGenealogyId) as
+      | undefined
+      | { myMembership?: { role?: MembershipRole } }
+  )?.myMembership?.role;
+  const isGenealogyAdmin = activeManageRole === 'GENEALOGY_ADMIN';
 
   const manageMembersQuery = useQuery({
     queryKey: ['memberships', 'genealogy', activeManageGenealogyId],
@@ -160,9 +170,9 @@ export default function MembershipsPage() {
   });
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-4 md:p-6">
+    <div className="flex flex-col gap-5">
       <PageHeader
-        title="Thành viên & Gia nhập dòng họ"
+        title="Gia nhập dòng họ"
         description="Gửi yêu cầu tham gia dòng họ/chi họ để xem cây gia phả, hoặc xét duyệt thành viên trong phạm vi quản lý."
       />
 
@@ -424,6 +434,17 @@ export default function MembershipsPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       {m.status === 'PENDING' && (
                         <>
+                          <Input
+                            className="h-8 w-52 text-xs"
+                            value={reviewNoteByMember[m.id] ?? ''}
+                            placeholder="Ghi chú duyệt/từ chối (tùy chọn)"
+                            onChange={(e) =>
+                              setReviewNoteByMember((prev) => ({
+                                ...prev,
+                                [m.id]: e.target.value,
+                              }))
+                            }
+                          />
                           <Button
                             size="sm"
                             disabled={approveMutation.isPending}
@@ -436,14 +457,19 @@ export default function MembershipsPage() {
                             size="sm"
                             variant="destructive"
                             disabled={rejectMutation.isPending}
-                            onClick={() => rejectMutation.mutate(m.id)}
+                            onClick={() =>
+                              rejectMutation.mutate({
+                                id: m.id,
+                                reviewNote: reviewNoteByMember[m.id],
+                              })
+                            }
                           >
                             <X className="size-4" />
                             Từ chối
                           </Button>
                         </>
                       )}
-                      {m.status === 'APPROVED' && (
+                      {m.status === 'APPROVED' && isGenealogyAdmin && (
                         <>
                           <select
                             aria-label="Chọn chi họ"

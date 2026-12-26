@@ -3,16 +3,14 @@
 import {
   Plus,
   User,
+  Edit3,
   Heart,
-  Scale,
   Users,
   Trash2,
   GitFork,
-  Network,
   BookOpen,
   Settings,
   RotateCcw,
-  ClipboardCheck,
 } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -31,6 +29,7 @@ import {
   createBranch,
   deleteBranch,
   getGenealogy,
+  updateBranch,
   createSibling,
   deleteSibling,
   createMarriage,
@@ -97,8 +96,6 @@ type DetailTab = 'persons' | 'branches' | 'settings' | 'marriages' | 'relationsh
 const KINSHIP_RULE_KEY_LABELS: Record<string, string> = {
   MOTHER: 'Mẹ ruột',
   FATHER: 'Cha ruột',
-  MATERNAL_AUNT: 'Dì ruột (bên ngoại)',
-  MATERNAL_UNCLE: 'Cậu ruột (bên ngoại)',
   PATERNAL_AUNT_SISTER: 'Cô ruột (bên nội)',
   PATERNAL_UNCLE_OLDER: 'Bác trai (anh của cha)',
   PATERNAL_UNCLE_YOUNGER: 'Chú ruột (em trai của cha)',
@@ -131,6 +128,8 @@ export default function GenealogyDetailPage() {
 
   // Branch state
   const [branchName, setBranchName] = useState('');
+  const [branchDesc, setBranchDesc] = useState('');
+  const [editingBranchId, setEditingBranchId] = useState<null | string>(null);
   const [callTarget, setCallTarget] = useState('');
   const [gpBranchId, setGpBranchId] = useState('');
 
@@ -421,21 +420,38 @@ export default function GenealogyDetailPage() {
     },
   });
 
+  const resetBranchForm = () => {
+    setEditingBranchId(null);
+    setBranchName('');
+    setBranchCode('');
+    setBranchDesc('');
+    setParentBranchId('');
+  };
+
   const addBranchMutation = useMutation({
     onError: (err: unknown) =>
-      toast.error(toFriendlyVietnameseError(err, 'Không thể lập chi / nhánh mới.')),
-    mutationFn: () =>
-      createBranch(genealogyId, {
+      toast.error(
+        toFriendlyVietnameseError(
+          err,
+          editingBranchId ? 'Không thể cập nhật chi / nhánh.' : 'Không thể lập chi / nhánh mới.',
+        ),
+      ),
+    mutationFn: () => {
+      const payload = {
         name: branchName.trim(),
         code: branchCode.trim() || undefined,
+        description: branchDesc.trim() || undefined,
         parentBranchId: parentBranchId || undefined,
-      }),
+      };
+      if (editingBranchId) {
+        return updateBranch(genealogyId, editingBranchId, payload);
+      }
+      return createBranch(genealogyId, payload);
+    },
     onSuccess: () => {
-      toast.success('Đã lập chi / nhánh mới');
+      toast.success(editingBranchId ? 'Đã cập nhật chi / nhánh' : 'Đã lập chi / nhánh mới');
       setOpenAddBranch(false);
-      setBranchName('');
-      setBranchCode('');
-      setParentBranchId('');
+      resetBranchForm();
       invalidateAll();
     },
   });
@@ -541,67 +557,15 @@ export default function GenealogyDetailPage() {
         }
         actions={
           <div className="flex flex-wrap gap-2">
-            {canPropose && !canCreateRelationship && (
-              <Button asChild variant="outline">
-                <Link href="/approvals">
-                  <ClipboardCheck className="size-4" />
-                  Đề xuất của tôi
-                </Link>
-              </Button>
-            )}
-            <Button asChild variant="outline">
-              <Link href={`/kinship?genealogyId=${g.id}`}>
-                <Scale className="size-4" />
-                Tra cứu vai vế
-              </Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href={`/genealogies/${g.id}/graph`}>
-                <Network className="size-4" />
-                Sơ đồ quan hệ
-              </Link>
-            </Button>
             <Button asChild>
               <Link href={`/genealogies/${g.id}/tree`}>
                 <GitFork className="size-4" />
-                Xem phả đồ bên nội
+                Xem cây gia phả
               </Link>
             </Button>
           </div>
         }
       />
-
-      {/* Bảng tóm tắt thông tin sổ phả */}
-      <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="border-t-primary border-t-4">
-          <CardHeader className="pb-3">
-            <CardDescription className="text-sm">Tộc nhân trong sổ</CardDescription>
-            <CardTitle className="text-2xl font-semibold">{g._count?.persons ?? 0} người</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card className="border-t-primary/75 border-t-4">
-          <CardHeader className="pb-3">
-            <CardDescription className="text-sm">Chi / Nhánh dòng họ</CardDescription>
-            <CardTitle className="text-2xl font-semibold">{branches.length} chi</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card className="border-t-primary/55 border-t-4">
-          <CardHeader className="pb-3">
-            <CardDescription className="text-sm">Cuộc hôn nhân đã ghi</CardDescription>
-            <CardTitle className="text-2xl font-semibold">{g._count?.marriages ?? 0}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card className="border-t-primary/40 border-t-4">
-          <CardHeader className="pb-3">
-            <CardDescription className="text-sm">Phạm vi hiển thị sổ phả</CardDescription>
-            <CardTitle className="pt-0.5 text-base">
-              <Badge variant="secondary" className="px-2.5 py-0.5 text-xs font-semibold">
-                {getGenealogyVisibilityLabel(g.visibility)}
-              </Badge>
-            </CardTitle>
-          </CardHeader>
-        </Card>
-      </div>
 
       {/* Thanh chọn chuyên mục lớn, dễ bấm cho người cao tuổi */}
       <div className="bg-card border-border/80 flex flex-wrap gap-2 rounded-xl border p-2">
@@ -774,7 +738,7 @@ export default function GenealogyDetailPage() {
                                 {gp.branch && <Badge variant="outline">{gp.branch.name}</Badge>}
                                 {gp.birthOrderInFamily ? (
                                   <span className="text-muted-foreground text-sm">
-                                    • Con thứ {gp.birthOrderInFamily}
+                                    • Con {gp.birthOrderInFamily}
                                   </span>
                                 ) : null}
                               </div>
@@ -894,7 +858,7 @@ export default function GenealogyDetailPage() {
                           <span className="font-medium">
                             {getParentChildLabel(rel.relationType)}
                           </span>
-                          {rel.birthOrder ? ` • Con thứ ${rel.birthOrder}` : ''}
+                          {rel.birthOrder ? ` • Con ${rel.birthOrder}` : ''}
                           {rel.source ? (
                             <span className="text-muted-foreground block text-xs">
                               Nguồn: {rel.source}
@@ -1025,11 +989,10 @@ export default function GenealogyDetailPage() {
                         <TableRow key={m.id}>
                           <TableCell className="px-4 py-3.5 whitespace-normal">
                             <div className="flex flex-wrap items-center gap-1.5 text-base font-semibold">
-                              <Heart className="text-primary size-4 shrink-0" />
                               <Link className="hover:underline" href={`/persons/${m.personAId}`}>
                                 {m.personA.fullName}
                               </Link>
-                              <span className="text-muted-foreground">&</span>
+                              <Heart className="text-primary size-4 shrink-0" />
                               <Link className="hover:underline" href={`/persons/${m.personBId}`}>
                                 {m.personB.fullName}
                               </Link>
@@ -1088,9 +1051,14 @@ export default function GenealogyDetailPage() {
       {/* CHUYÊN MỤC 4: CHI PHÁI */}
       {tab === 'branches' && (
         <div className="flex flex-col gap-4">
-          {canUpdateGenealogy && (
+          {canDeleteGenealogy && (
             <div className="flex flex-wrap gap-2.5">
-              <Button onClick={() => setOpenAddBranch(true)}>
+              <Button
+                onClick={() => {
+                  resetBranchForm();
+                  setOpenAddBranch(true);
+                }}
+              >
                 <Plus className="size-4" />
                 Lập Chi / nhánh mới
               </Button>
@@ -1142,7 +1110,22 @@ export default function GenealogyDetailPage() {
                     )}
 
                     {canDeleteGenealogy && (
-                      <div className="flex justify-end pt-1">
+                      <div className="flex flex-wrap justify-end gap-2 pt-1">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setEditingBranchId(b.id);
+                            setBranchName(b.name);
+                            setBranchCode(b.code ?? '');
+                            setBranchDesc(b.description ?? '');
+                            setParentBranchId(b.parentBranchId ?? '');
+                            setOpenAddBranch(true);
+                          }}
+                        >
+                          <Edit3 className="size-3.5" />
+                          Sửa
+                        </Button>
                         <ConfirmActionButton
                           label="Xóa nhánh"
                           confirmLabel="Đồng ý xóa nhánh"
@@ -1692,13 +1675,23 @@ export default function GenealogyDetailPage() {
         </SheetContent>
       </Sheet>
 
-      {/* 5. Lập Chi / nhánh mới */}
-      <Sheet open={openAddBranch} onOpenChange={setOpenAddBranch}>
+      {/* 5. Lập / Chỉnh sửa Chi / nhánh */}
+      <Sheet
+        open={openAddBranch}
+        onOpenChange={(open) => {
+          setOpenAddBranch(open);
+          if (!open) resetBranchForm();
+        }}
+      >
         <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
           <SheetHeader className="border-b px-5 py-4 pr-10">
-            <SheetTitle className="text-base font-semibold">Lập Chi / nhánh mới</SheetTitle>
+            <SheetTitle className="text-base font-semibold">
+              {editingBranchId ? 'Chỉnh sửa Chi / nhánh' : 'Lập Chi / nhánh mới'}
+            </SheetTitle>
             <SheetDescription className="text-xs sm:text-sm">
-              Tạo Chi Trưởng, Chi Thứ hoặc phân nhánh con trực thuộc trong sổ gia phả.
+              {editingBranchId
+                ? 'Cập nhật tên gọi, mã ký hiệu, mô tả hoặc chi cha trực thuộc.'
+                : 'Tạo Chi 1, Chi 2, Chi 3 hoặc phân nhánh con trực thuộc trong sổ gia phả.'}
             </SheetDescription>
           </SheetHeader>
           <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-5 py-4">
@@ -1706,7 +1699,7 @@ export default function GenealogyDetailPage() {
               <Input
                 id="b-name"
                 value={branchName}
-                placeholder="Ví dụ: Chi Trưởng (Chi Giáp)"
+                placeholder="Ví dụ: Chi 1"
                 onChange={(e) => setBranchName(e.target.value)}
               />
             </FormField>
@@ -1718,6 +1711,14 @@ export default function GenealogyDetailPage() {
                 onChange={(e) => setBranchCode(e.target.value)}
               />
             </FormField>
+            <FormField htmlFor="b-desc" label="Mô tả (tùy chọn)">
+              <Input
+                id="b-desc"
+                value={branchDesc}
+                placeholder="Ghi chú ngắn về chi / nhánh..."
+                onChange={(e) => setBranchDesc(e.target.value)}
+              />
+            </FormField>
             <FormField htmlFor="b-parent" label="Trực thuộc Chi cha (nếu là phân nhánh nhỏ)">
               <select
                 id="b-parent"
@@ -1726,16 +1727,25 @@ export default function GenealogyDetailPage() {
                 onChange={(e) => setParentBranchId(e.target.value)}
               >
                 <option value="">Chi lớn cấp gốc của dòng họ</option>
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    Trực thuộc: {b.name}
-                  </option>
-                ))}
+                {branches
+                  .filter((b) => b.id !== editingBranchId)
+                  .map((b) => (
+                    <option key={b.id} value={b.id}>
+                      Trực thuộc: {b.name}
+                    </option>
+                  ))}
               </select>
             </FormField>
           </div>
           <SheetFooter className="flex-row justify-end gap-2 border-t px-5 py-3.5">
-            <Button type="button" variant="outline" onClick={() => setOpenAddBranch(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setOpenAddBranch(false);
+                resetBranchForm();
+              }}
+            >
               Hủy bỏ
             </Button>
             <Button
@@ -1743,7 +1753,7 @@ export default function GenealogyDetailPage() {
               onClick={() => addBranchMutation.mutate()}
               disabled={!branchName.trim() || addBranchMutation.isPending}
             >
-              Lưu Chi / nhánh
+              {editingBranchId ? 'Lưu thay đổi' : 'Lưu Chi / nhánh'}
             </Button>
           </SheetFooter>
         </SheetContent>

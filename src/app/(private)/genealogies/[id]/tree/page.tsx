@@ -4,8 +4,8 @@ import {
   User,
   Heart,
   Scale,
+  Search,
   GitFork,
-  Network,
   ArrowLeft,
   RotateCcw,
   ChevronDown,
@@ -17,7 +17,6 @@ import '@xyflow/react/dist/style.css';
 import {
   Handle,
   MiniMap,
-  Controls,
   Position,
   ReactFlow,
   Background,
@@ -30,12 +29,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState, useCallback } from 'react';
 
 import {
-  Sheet,
-  SheetTitle,
-  SheetHeader,
-  SheetContent,
-  SheetDescription,
-} from '@/components/ui/sheet';
+  Dialog,
+  DialogTitle,
+  DialogHeader,
+  DialogContent,
+  DialogDescription,
+} from '@/components/ui/dialog';
 import {
   formatPersonLifespan,
   getVerificationLabel,
@@ -48,6 +47,7 @@ import {
   buildPatrilinealFlowGraph,
 } from '@/lib/giapha/reactflow-layout';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
@@ -57,16 +57,18 @@ import { FormField, SELECT_CLASS_NAME } from '@/components/giapha/giapha-shared'
 import { getGenealogy, getTraditionalTree, listGenealogyPersons } from '@/services/giapha';
 
 function FamilyPersonNodeCard({ data }: NodeProps<FamilyFlowNode>) {
-  const { node, hasChildren, isCollapsed, onSelectPerson, onToggleCollapse } = data;
+  const { node, hasChildren, isCollapsed, isHighlighted, onSelectPerson, onToggleCollapse } = data;
   const lifespan = formatPersonLifespan(node);
   const isDaughterLeaf = node.isLeafInTraditionalView;
 
   return (
     <div
-      className={`bg-card text-card-foreground w-[276px] rounded-xl border p-3 shadow-sm transition-shadow hover:shadow-md ${
-        isDaughterLeaf
-          ? 'border-muted-foreground/40 bg-muted/40 border-dashed'
-          : 'border-l-primary border-primary/35 border-l-4'
+      className={`bg-card text-card-foreground w-[284px] rounded-xl border p-3 shadow-sm transition-shadow hover:shadow-md ${
+        isHighlighted
+          ? 'border-amber-500 ring-2 ring-amber-400/60'
+          : isDaughterLeaf
+            ? 'border-muted-foreground/40 bg-muted/40 border-dashed'
+            : 'border-l-primary border-primary/35 border-l-4'
       }`}
     >
       <Handle type="target" position={Position.Top} className="!bg-primary/60 !size-2" />
@@ -116,24 +118,6 @@ function FamilyPersonNodeCard({ data }: NodeProps<FamilyFlowNode>) {
           )}
         </div>
 
-        <div className="flex flex-wrap gap-1">
-          {node.branchName && (
-            <Badge variant="outline" className="h-5 px-1.5 text-[10px]">
-              {node.branchName}
-            </Badge>
-          )}
-          {node.birthOrderInFamily && (
-            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
-              Con thứ {node.birthOrderInFamily}
-            </Badge>
-          )}
-          {isDaughterLeaf && (
-            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
-              Con gái (nút lá)
-            </Badge>
-          )}
-        </div>
-
         {node.spouses.length > 0 && (
           <div className="border-border/70 space-y-1 border-t pt-1.5">
             {node.spouses.map((sp) => (
@@ -143,10 +127,7 @@ function FamilyPersonNodeCard({ data }: NodeProps<FamilyFlowNode>) {
               >
                 <span className="flex min-w-0 items-center gap-1 truncate">
                   <Heart className="size-3 shrink-0 text-rose-500" />
-                  <span className="truncate font-medium">
-                    {sp.marriageOrder ? `#${sp.marriageOrder} ` : ''}
-                    {sp.fullName}
-                  </span>
+                  <span className="truncate font-medium">{sp.fullName}</span>
                 </span>
                 <span className="text-muted-foreground shrink-0 text-[10px]">
                   {sp.childrenIds.length > 0
@@ -156,18 +137,6 @@ function FamilyPersonNodeCard({ data }: NodeProps<FamilyFlowNode>) {
               </div>
             ))}
           </div>
-        )}
-
-        {isDaughterLeaf && node.recordedChildrenCount > 0 && (
-          <p className="text-muted-foreground text-[11px]">
-            Ghi nhận {node.recordedChildrenCount} người con trong cơ sở dữ liệu
-          </p>
-        )}
-
-        {isCollapsed && hasChildren && (
-          <p className="text-primary text-[11px] font-medium">
-            Đang thu gọn {node.children.length} người con trực tiếp — nhấn mũi tên để mở
-          </p>
         )}
       </div>
 
@@ -184,7 +153,7 @@ export default function TraditionalTreePage() {
   const { id: genealogyId } = useParams<{ id: string }>();
 
   const [branchId, setBranchId] = useState('');
-  const [maxDepth, setMaxDepth] = useState('8');
+  const [searchTerm, setSearchTerm] = useState('');
   const [rootPersonId, setRootPersonId] = useState('');
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
   const [selectedNode, setSelectedNode] = useState<null | TraditionalTreeNode>(null);
@@ -194,11 +163,10 @@ export default function TraditionalTreePage() {
     queryFn: () => getGenealogy(genealogyId),
   });
   const treeQuery = useQuery({
-    queryKey: ['tree', genealogyId, branchId, rootPersonId, maxDepth],
+    queryKey: ['tree', genealogyId, branchId, rootPersonId],
     queryFn: () =>
       getTraditionalTree(genealogyId, {
         branchId: branchId || undefined,
-        maxDepth: Number(maxDepth) || 8,
         rootPersonId: rootPersonId || undefined,
       }),
   });
@@ -221,16 +189,36 @@ export default function TraditionalTreePage() {
 
   const treeRoots = treeQuery.data?.roots;
 
+  const highlightedIds = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    if (!q || !treeRoots?.length) return new Set<string>();
+    const matches = new Set<string>();
+    const walk = (n: TraditionalTreeNode) => {
+      const spouseMatch = n.spouses.some((s) => s.fullName.toLowerCase().includes(q));
+      if (
+        n.fullName.toLowerCase().includes(q) ||
+        (n.commonName && n.commonName.toLowerCase().includes(q)) ||
+        spouseMatch
+      ) {
+        matches.add(n.personId);
+      }
+      for (const c of n.children) walk(c);
+    };
+    for (const r of treeRoots) walk(r);
+    return matches;
+  }, [searchTerm, treeRoots]);
+
   const flowGraph = useMemo(() => {
     if (!treeRoots?.length) {
       return { edges: [], nodes: [] };
     }
     return buildPatrilinealFlowGraph(treeRoots, {
       collapsedIds,
+      highlightedIds,
       onSelectPerson: setSelectedNode,
       onToggleCollapse: handleToggleCollapse,
     });
-  }, [treeRoots, collapsedIds, handleToggleCollapse]);
+  }, [treeRoots, collapsedIds, highlightedIds, handleToggleCollapse]);
 
   const handleExpandAll = () => setCollapsedIds(new Set());
   const handleCollapseDeep = () => {
@@ -253,18 +241,24 @@ export default function TraditionalTreePage() {
                 Quay lại sổ gia phả
               </Link>
             </Button>
-            <Button asChild size="sm" variant="outline">
-              <Link href={`/genealogies/${genealogyId}/graph`}>
-                <Network className="size-4" />
-                Sơ đồ quan hệ
-              </Link>
-            </Button>
           </div>
         }
       />
 
       <Card>
-        <CardContent className="grid gap-3 py-3 md:grid-cols-4">
+        <CardContent className="grid gap-3 md:grid-cols-4">
+          <FormField label="Tìm nhanh trên cây">
+            <div className="relative">
+              <Search className="text-muted-foreground absolute top-2.5 left-2.5 size-4" />
+              <Input
+                className="pl-8"
+                value={searchTerm}
+                placeholder="Nhập tên thành viên..."
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+          </FormField>
+
           <FormField label="Lọc theo chi họ">
             <select
               value={branchId}
@@ -286,26 +280,13 @@ export default function TraditionalTreePage() {
               className={SELECT_CLASS_NAME}
               onChange={(e) => setRootPersonId(e.target.value)}
             >
-              <option value="">Tự động (Thủy tổ / Đời cao nhất)</option>
+              <option value="">Tự động (Đời cao nhất)</option>
               {(personsQuery.data?.items ?? []).map((gp) => (
                 <option key={gp.personId} value={gp.personId}>
                   {gp.person.fullName}
                   {gp.generationIndex ? ` (Đời ${gp.generationIndex})` : ''}
                 </option>
               ))}
-            </select>
-          </FormField>
-
-          <FormField label="Độ sâu thế hệ">
-            <select
-              value={maxDepth}
-              className={SELECT_CLASS_NAME}
-              onChange={(e) => setMaxDepth(e.target.value)}
-            >
-              <option value="3">3 đời</option>
-              <option value="5">5 đời</option>
-              <option value="8">8 đời</option>
-              <option value="12">12 đời</option>
             </select>
           </FormField>
 
@@ -321,11 +302,11 @@ export default function TraditionalTreePage() {
             <Button
               size="sm"
               type="button"
-              variant="ghost"
+              variant="outline"
               onClick={() => {
                 setBranchId('');
+                setSearchTerm('');
                 setRootPersonId('');
-                setMaxDepth('8');
                 setCollapsedIds(new Set());
               }}
             >
@@ -366,10 +347,10 @@ export default function TraditionalTreePage() {
             fitViewOptions={{ maxZoom: 1, padding: 0.2 }}
           >
             <Background gap={18} size={1} variant={BackgroundVariant.Dots} />
-            <Controls showInteractive={false} />
             <MiniMap
               pannable
               zoomable
+              style={{ height: 90, width: 140 }}
               nodeColor={(n) =>
                 (n.data as FamilyFlowNode['data'])?.node?.isLeafInTraditionalView
                   ? '#cbd5e1'
@@ -379,14 +360,6 @@ export default function TraditionalTreePage() {
           </ReactFlow>
 
           <div className="bg-card/90 text-muted-foreground pointer-events-none absolute top-3 left-3 flex flex-wrap items-center gap-3 rounded-lg border px-3 py-1.5 text-xs backdrop-blur-sm">
-            <span className="flex items-center gap-1.5">
-              <span className="bg-primary inline-block size-2.5 rounded-sm" />
-              Nhánh chính (họ nội)
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="border-muted-foreground/60 inline-block size-2.5 rounded-sm border border-dashed" />
-              Con gái (nút lá)
-            </span>
             <span className="text-foreground font-medium">
               Tổng: {treeQuery.data?.totalPersons ?? 0} thành viên
             </span>
@@ -394,19 +367,19 @@ export default function TraditionalTreePage() {
         </div>
       )}
 
-      <Sheet open={Boolean(selectedNode)} onOpenChange={(open) => !open && setSelectedNode(null)}>
-        <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+      <Dialog open={Boolean(selectedNode)} onOpenChange={(open) => !open && setSelectedNode(null)}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-md">
           {selectedNode && (
             <>
-              <SheetHeader>
-                <SheetTitle>{selectedNode.fullName}</SheetTitle>
-                <SheetDescription>
+              <DialogHeader>
+                <DialogTitle>{selectedNode.fullName}</DialogTitle>
+                <DialogDescription>
                   {formatPersonLifespan(selectedNode)}
                   {selectedNode.generationIndex ? ` • Đời thứ ${selectedNode.generationIndex}` : ''}
-                </SheetDescription>
-              </SheetHeader>
+                </DialogDescription>
+              </DialogHeader>
 
-              <div className="mt-5 flex flex-col gap-4 px-4 pb-6">
+              <div className="mt-2 flex flex-col gap-4">
                 <div className="flex flex-wrap gap-1.5">
                   {selectedNode.branchName && (
                     <Badge variant="outline">
@@ -461,14 +434,6 @@ export default function TraditionalTreePage() {
                     </Link>
                   </Button>
                   <Button asChild variant="outline">
-                    <Link
-                      href={`/genealogies/${genealogyId}/graph?personId=${selectedNode.personId}`}
-                    >
-                      <Network className="size-4" />
-                      Mở sơ đồ quan hệ
-                    </Link>
-                  </Button>
-                  <Button asChild variant="outline">
                     <Link href={`/kinship?personAId=${selectedNode.personId}`}>
                       <Scale className="size-4" />
                       Tra cứu vai vế
@@ -478,8 +443,8 @@ export default function TraditionalTreePage() {
               </div>
             </>
           )}
-        </SheetContent>
-      </Sheet>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

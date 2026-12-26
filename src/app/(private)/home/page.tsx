@@ -4,7 +4,6 @@ import {
   Bell,
   Scale,
   Users,
-  History,
   BookOpen,
   ArrowRight,
   FolderOpen,
@@ -35,10 +34,12 @@ export default function HomePage() {
   const canReadContent = hasPermission(permissions, 'content', 'read');
   const canReadChat = hasPermission(permissions, 'chat', 'read');
   const canReadNotifications = hasPermission(permissions, 'notifications', 'read');
-  const canReadAudit = hasPermission(permissions, 'audit', 'read');
   const canReadUsers = hasPermission(permissions, 'users', 'read');
   const canReadRoles = hasPermission(permissions, 'roles', 'read');
   const canReadPermissions = hasPermission(permissions, 'permissions', 'read');
+  const canAccessMemberships =
+    hasPermission(permissions, 'memberships', 'request') ||
+    hasPermission(permissions, 'memberships', 'read');
   const canAccessControl = canViewAccessControl(permissions);
 
   const isPlatformAdminOnly =
@@ -114,13 +115,17 @@ export default function HomePage() {
           },
         ]
       : []),
-    {
-      icon: Users,
-      href: '/memberships',
-      title: 'Thành viên & Gia nhập dòng họ',
-      description:
-        'Gửi yêu cầu tham gia dòng họ/chi họ hoặc xét duyệt thành viên trong phạm vi quản lý.',
-    },
+    ...(canAccessMemberships
+      ? [
+          {
+            icon: Users,
+            href: '/memberships',
+            title: 'Gia nhập dòng họ',
+            description:
+              'Gửi yêu cầu tham gia dòng họ/chi họ hoặc xét duyệt thành viên trong phạm vi quản lý.',
+          },
+        ]
+      : []),
     ...(canReadApprovals
       ? [
           {
@@ -161,16 +166,6 @@ export default function HomePage() {
           },
         ]
       : []),
-    ...(canReadAudit
-      ? [
-          {
-            icon: History,
-            href: '/audit-logs',
-            title: 'Nhật ký lịch sử thay đổi',
-            description: 'Theo dõi lịch sử thao tác quản trị và thay đổi theo phạm vi phân quyền.',
-          },
-        ]
-      : []),
     ...(canReadChat
       ? [
           {
@@ -201,7 +196,7 @@ export default function HomePage() {
         description={
           isPlatformAdminOnly
             ? 'Bảng điều khiển dành cho Quản trị viên hệ thống: quản lý tài khoản, vai trò, danh mục quyền, tin nhắn và thông báo nền tảng.'
-            : 'Hệ thống gìn giữ phả hệ, kết nối huyết thống Nội – Ngoại và tra cứu vai vế truyền thống Việt Nam.'
+            : 'Hệ thống gìn giữ phả hệ dòng họ nội, quản lý chi họ và tra cứu vai vế truyền thống Việt Nam.'
         }
       />
 

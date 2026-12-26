@@ -5,7 +5,6 @@ import {
   EVENT_TYPE_LABELS,
   slugifyVietnamese,
   getEntityTypeLabel,
-  getAuditActionLabel,
   getParentChildLabel,
   formatPersonLifespan,
   formatTraditionalDate,
@@ -21,9 +20,6 @@ describe('vn-labels Vietnamese genealogy helpers', () => {
     expect(getGenealogyVisibilityLabel('PRIVATE')).toBe('Nội bộ dòng họ');
     expect(getParentChildLabel('BIOLOGICAL_MOTHER')).toBe('Mẹ ruột');
     expect(getEntityTypeLabel('ParentChildRelationship')).toBe('Quan hệ cha mẹ – con');
-    expect(getAuditActionLabel('GRANT')).toBe('Cấp quyền truy cập');
-    expect(getAuditActionLabel('APPROVED:CREATE')).toBe('Đã phê duyệt: Thêm mới thông tin');
-    expect(getAuditActionLabel('REJECTED:UPDATE')).toBe('Đã từ chối: Cập nhật thông tin');
   });
 
   it('auto-generates clean ASCII slugs from Vietnamese clan names', () => {

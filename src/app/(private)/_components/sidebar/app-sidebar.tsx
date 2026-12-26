@@ -5,7 +5,6 @@ import {
   Clock,
   Scale,
   Users,
-  History,
   BookOpen,
   Calendar,
   UserPlus,
@@ -95,7 +94,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       : []),
     ...(hasPermission(permissions, 'memberships', 'request') ||
     hasPermission(permissions, 'memberships', 'read')
-      ? [{ icon: UserPlus, url: '/memberships', title: 'Thành viên & Gia nhập' }]
+      ? [{ icon: UserPlus, url: '/memberships', title: 'Gia nhập dòng họ' }]
       : []),
     ...(hasPermission(permissions, 'persons', 'read')
       ? [{ icon: Users, url: '/persons', title: 'Hồ sơ cá nhân' }]
@@ -116,20 +115,15 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       ]
     : [];
 
-  const adminItems = [
-    ...(canAccessControl
-      ? [
-          {
-            icon: ShieldCheck,
-            url: '/access-control',
-            title: t.sidebar.accessControl,
-          },
-        ]
-      : []),
-    ...(hasPermission(permissions, 'audit', 'read')
-      ? [{ icon: History, url: '/audit-logs', title: 'Lịch sử thay đổi' }]
-      : []),
-  ];
+  const adminItems = canAccessControl
+    ? [
+        {
+          icon: ShieldCheck,
+          url: '/access-control',
+          title: t.sidebar.accessControl,
+        },
+      ]
+    : [];
 
   return (
     <Sidebar {...props} variant={sidebarVariant} collapsible={sidebarCollapsible}>
