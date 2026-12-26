@@ -221,7 +221,7 @@ const DATA_FIELD_LABELS: Record<string, string> = {
   verificationStatus: 'Trạng thái xác thực',
   birthDateText: 'Ngày sinh ghi theo phả cũ',
   isPatrilineal: 'Thuộc huyết thống bên nội',
-  originPlace: 'Nguyên quán / Đất phát tích',
+  originPlace: 'Nguyên quán',
   sourcePersonId: 'Hồ sơ đối chiếu thứ nhất',
   courtesyName: 'Tên tự / Tên hiệu / Tên thụy',
   isPrimaryAncestor: 'Thủy Tổ gốc của dòng họ',

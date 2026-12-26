@@ -141,6 +141,7 @@ export const listPersons = (params?: { page?: number; limit?: number; search?: s
 export const createPerson = (data: {
   notes?: string;
   gender?: Gender;
+  branchId?: string;
   fullName: string;
   hometown?: string;
   biography?: string;
@@ -150,6 +151,7 @@ export const createPerson = (data: {
   commonName?: string;
   occupation?: string;
   burialPlace?: string;
+  genealogyId?: string;
   courtesyName?: string;
   birthDateText?: string;
   deathDateText?: string;

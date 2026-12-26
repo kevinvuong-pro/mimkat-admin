@@ -334,11 +334,8 @@ export default function PersonDetailPage() {
                     <Button asChild size="sm" variant="outline">
                       <Link href={`/genealogies/${gp.genealogyId}/tree`}>
                         <GitFork className="size-3.5" />
-                        Xem phả đồ
+                        Xem cây gia phả
                       </Link>
-                    </Button>
-                    <Button asChild size="sm">
-                      <Link href={`/genealogies/${gp.genealogyId}`}>Mở sổ phả</Link>
                     </Button>
                   </div>
                 </div>

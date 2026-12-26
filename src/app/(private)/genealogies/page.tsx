@@ -311,7 +311,7 @@ export default function GenealogiesPage() {
 
                 <FormField
                   htmlFor="g-origin"
-                  label="Nguyên quán / Đất phát tích"
+                  label="Nguyên quán"
                   hint="Làng, xã, huyện, tỉnh quê gốc"
                 >
                   <Input

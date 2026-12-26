@@ -35,7 +35,7 @@ import { hasPermission } from '@/lib/auth/permissions';
 import { Card, CardContent } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
 import { SearchInput } from '@/components/ui/search-input';
-import { listPersons, createPerson } from '@/services/giapha';
+import { listBranches, listPersons, createPerson, listGenealogies } from '@/services/giapha';
 import { EmptyState, ErrorState } from '@/components/ui/state-display';
 import type { Gender, CalendarType, LivingStatus } from '@/types/giapha';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
@@ -59,9 +59,36 @@ export default function PersonsPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [courtesyName, setCourtesyName] = useState('');
   const [birthDateText, setBirthDateText] = useState('');
+  const [branchId, setBranchId] = useState('');
+  const [genealogyId, setGenealogyId] = useState('');
   const [gender, setGender] = useState<Gender>('UNKNOWN');
   const [birthCalendar, setBirthCalendar] = useState<CalendarType>('SOLAR');
   const [livingStatus, setLivingStatus] = useState<LivingStatus>('UNKNOWN');
+
+  const genealogiesQuery = useQuery({
+    queryKey: ['genealogies', 'person-create-options'],
+    queryFn: () => listGenealogies({ page: 1, limit: 50 }),
+  });
+
+  const manageableGenealogies = (genealogiesQuery.data?.items ?? []).filter((g) => {
+    const role = (g as { myMembership?: { role?: string } }).myMembership?.role;
+    return role === 'GENEALOGY_ADMIN' || role === 'BRANCH_ADMIN';
+  });
+
+  const effectiveGenealogyId = genealogyId || manageableGenealogies[0]?.id || '';
+  const activeMembership = (
+    manageableGenealogies.find((g) => g.id === effectiveGenealogyId) as
+      | undefined
+      | { myMembership?: { role?: string; branchId?: null | string } }
+  )?.myMembership;
+  const isBranchAdminOnly = activeMembership?.role === 'BRANCH_ADMIN';
+  const effectiveBranchId = isBranchAdminOnly ? (activeMembership?.branchId ?? '') : branchId;
+
+  const branchesQuery = useQuery({
+    enabled: Boolean(effectiveGenealogyId) && showCreate,
+    queryKey: ['branches', 'person-create-options', effectiveGenealogyId],
+    queryFn: () => listBranches(effectiveGenealogyId),
+  });
 
   const { data, error, isError, refetch, isLoading } = useQuery({
     queryKey: ['persons', page, search],
@@ -82,10 +109,12 @@ export default function PersonsPage() {
         livingStatus,
         birthCalendar,
         fullName: fullName.trim(),
+        branchId: effectiveBranchId || undefined,
         hometown: hometown.trim() || undefined,
         birthPlace: birthPlace.trim() || undefined,
         commonName: commonName.trim() || undefined,
         occupation: occupation.trim() || undefined,
+        genealogyId: effectiveGenealogyId || undefined,
         courtesyName: courtesyName.trim() || undefined,
         birthDateText: birthDateText.trim() || undefined,
         birthYear: birthYear ? Number(birthYear) : undefined,
@@ -103,9 +132,11 @@ export default function PersonsPage() {
       setHometown('');
       setBirthPlace('');
       setOccupation('');
+      setBranchId('');
       setGender('UNKNOWN');
       setLivingStatus('UNKNOWN');
       void queryClient.invalidateQueries({ queryKey: ['persons'] });
+      void queryClient.invalidateQueries({ queryKey: ['genealogy-persons'] });
     },
   });
 
@@ -146,7 +177,7 @@ export default function PersonsPage() {
                 Tìm kiếm hồ sơ cá nhân
               </label>
               <p className="text-muted-foreground text-xs">
-                Nhập họ tên, tên thường gọi hoặc tên hiệu rồi.
+                Nhập họ tên, tên thường gọi hoặc tên hiệu để tìm kiếm.
               </p>
             </div>
             <SearchInput
@@ -306,6 +337,48 @@ export default function PersonsPage() {
             }}
           >
             <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-5 py-4">
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                <FormField required htmlFor="p-genealogy" label="Thuộc sổ gia phả">
+                  <select
+                    required
+                    id="p-genealogy"
+                    value={effectiveGenealogyId}
+                    className={SELECT_CLASS_NAME}
+                    onChange={(e) => {
+                      setGenealogyId(e.target.value);
+                      setBranchId('');
+                    }}
+                  >
+                    {manageableGenealogies.length === 0 ? (
+                      <option value="">Không có sổ gia phả được phép quản lý</option>
+                    ) : (
+                      manageableGenealogies.map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.name}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </FormField>
+
+                <FormField htmlFor="p-branch" label="Chi / nhánh (tùy chọn)">
+                  <select
+                    id="p-branch"
+                    value={effectiveBranchId}
+                    disabled={isBranchAdminOnly}
+                    className={SELECT_CLASS_NAME}
+                    onChange={(e) => setBranchId(e.target.value)}
+                  >
+                    {!isBranchAdminOnly && <option value="">Chưa phân chi</option>}
+                    {(branchesQuery.data ?? []).map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
+                </FormField>
+              </div>
+
               <div className="grid gap-3.5 sm:grid-cols-3">
                 <FormField
                   required

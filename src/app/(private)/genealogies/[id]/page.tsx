@@ -1188,14 +1188,22 @@ export default function GenealogyDetailPage() {
                   <select
                     id="setting-ruleset"
                     className={SELECT_CLASS_NAME}
-                    defaultValue={g.defaultRuleSet?.id ?? ''}
-                    onChange={(e) =>
-                      updateSettingsMutation.mutate({
-                        defaultRuleSetId: e.target.value || undefined,
-                      })
+                    value={
+                      g.defaultRuleSet?.id ??
+                      (ruleSetsData?.ruleSets ?? []).find((rs) => rs.scope.startsWith('NATIONAL'))
+                        ?.id ??
+                      ''
                     }
+                    disabled={
+                      !(ruleSetsData?.ruleSets ?? []).some((rs) => rs.scope.startsWith('NATIONAL'))
+                    }
+                    onChange={(e) => {
+                      if (!e.target.value) return;
+                      updateSettingsMutation.mutate({
+                        defaultRuleSetId: e.target.value,
+                      });
+                    }}
                   >
-                    <option value="">Phổ thông Bắc Bộ (Mặc định)</option>
                     {(ruleSetsData?.ruleSets ?? [])
                       .filter((rs) => rs.scope.startsWith('NATIONAL'))
                       .map((rs) => (

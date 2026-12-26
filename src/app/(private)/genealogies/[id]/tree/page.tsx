@@ -1,18 +1,6 @@
 'use client';
 
-import {
-  User,
-  Heart,
-  Scale,
-  Search,
-  GitFork,
-  ArrowLeft,
-  RotateCcw,
-  ChevronDown,
-  ChevronRight,
-  ChevronsDownUp,
-  ChevronsUpDown,
-} from 'lucide-react';
+import { User, Heart, Scale, GitFork, ArrowLeft, ChevronDown, ChevronRight } from 'lucide-react';
 import '@xyflow/react/dist/style.css';
 import {
   Handle,
@@ -41,20 +29,13 @@ import {
   getMarriageStatusLabel,
   toFriendlyVietnameseError,
 } from '@/lib/giapha/vn-labels';
-import {
-  collectDeepNodeIds,
-  type FamilyFlowNode,
-  buildPatrilinealFlowGraph,
-} from '@/lib/giapha/reactflow-layout';
+import { type FamilyFlowNode, buildPatrilinealFlowGraph } from '@/lib/giapha/reactflow-layout';
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
 import type { TraditionalTreeNode } from '@/types/giapha';
 import { EmptyState, ErrorState } from '@/components/ui/state-display';
-import { FormField, SELECT_CLASS_NAME } from '@/components/giapha/giapha-shared';
-import { getGenealogy, getTraditionalTree, listGenealogyPersons } from '@/services/giapha';
+import { getGenealogy, getTraditionalTree } from '@/services/giapha';
 
 function FamilyPersonNodeCard({ data }: NodeProps<FamilyFlowNode>) {
   const { node, hasChildren, isCollapsed, isHighlighted, onSelectPerson, onToggleCollapse } = data;
@@ -152,9 +133,6 @@ const NODE_TYPES = {
 export default function TraditionalTreePage() {
   const { id: genealogyId } = useParams<{ id: string }>();
 
-  const [branchId, setBranchId] = useState('');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [rootPersonId, setRootPersonId] = useState('');
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
   const [selectedNode, setSelectedNode] = useState<null | TraditionalTreeNode>(null);
 
@@ -163,16 +141,8 @@ export default function TraditionalTreePage() {
     queryFn: () => getGenealogy(genealogyId),
   });
   const treeQuery = useQuery({
-    queryKey: ['tree', genealogyId, branchId, rootPersonId],
-    queryFn: () =>
-      getTraditionalTree(genealogyId, {
-        branchId: branchId || undefined,
-        rootPersonId: rootPersonId || undefined,
-      }),
-  });
-  const personsQuery = useQuery({
-    queryKey: ['genealogy-persons', genealogyId, 'tree-root-options'],
-    queryFn: () => listGenealogyPersons(genealogyId, { page: 1, limit: 100 }),
+    queryKey: ['tree', genealogyId],
+    queryFn: () => getTraditionalTree(genealogyId),
   });
 
   const handleToggleCollapse = useCallback((personId: string) => {
@@ -189,49 +159,23 @@ export default function TraditionalTreePage() {
 
   const treeRoots = treeQuery.data?.roots;
 
-  const highlightedIds = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
-    if (!q || !treeRoots?.length) return new Set<string>();
-    const matches = new Set<string>();
-    const walk = (n: TraditionalTreeNode) => {
-      const spouseMatch = n.spouses.some((s) => s.fullName.toLowerCase().includes(q));
-      if (
-        n.fullName.toLowerCase().includes(q) ||
-        (n.commonName && n.commonName.toLowerCase().includes(q)) ||
-        spouseMatch
-      ) {
-        matches.add(n.personId);
-      }
-      for (const c of n.children) walk(c);
-    };
-    for (const r of treeRoots) walk(r);
-    return matches;
-  }, [searchTerm, treeRoots]);
-
   const flowGraph = useMemo(() => {
     if (!treeRoots?.length) {
       return { edges: [], nodes: [] };
     }
     return buildPatrilinealFlowGraph(treeRoots, {
       collapsedIds,
-      highlightedIds,
       onSelectPerson: setSelectedNode,
       onToggleCollapse: handleToggleCollapse,
     });
-  }, [treeRoots, collapsedIds, highlightedIds, handleToggleCollapse]);
-
-  const handleExpandAll = () => setCollapsedIds(new Set());
-  const handleCollapseDeep = () => {
-    if (!treeQuery.data?.roots) return;
-    setCollapsedIds(collectDeepNodeIds(treeQuery.data.roots, 2));
-  };
+  }, [treeRoots, collapsedIds, handleToggleCollapse]);
 
   const genealogy = genealogyQuery.data;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div data-viewport-fit="true" className="flex min-h-0 flex-1 flex-col gap-4">
       <PageHeader
-        title={`Cây gia phả họ nội — ${genealogy?.name ?? 'Đang tải...'}`}
+        title={`${genealogy?.name ?? 'Đang tải...'}`}
         description="Hiển thị các thế hệ theo dòng cha (họ nội). Hỗ trợ phóng to, thu nhỏ, kéo di chuyển, thu gọn từng nhánh và xem chi tiết thành viên."
         actions={
           <div className="flex flex-wrap gap-2">
@@ -244,77 +188,6 @@ export default function TraditionalTreePage() {
           </div>
         }
       />
-
-      <Card>
-        <CardContent className="grid gap-3 md:grid-cols-4">
-          <FormField label="Tìm nhanh trên cây">
-            <div className="relative">
-              <Search className="text-muted-foreground absolute top-2.5 left-2.5 size-4" />
-              <Input
-                className="pl-8"
-                value={searchTerm}
-                placeholder="Nhập tên thành viên..."
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
-          </FormField>
-
-          <FormField label="Lọc theo chi họ">
-            <select
-              value={branchId}
-              className={SELECT_CLASS_NAME}
-              onChange={(e) => setBranchId(e.target.value)}
-            >
-              <option value="">Tất cả các chi họ</option>
-              {(genealogy?.branches ?? []).map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          </FormField>
-
-          <FormField label="Chọn người gốc">
-            <select
-              value={rootPersonId}
-              className={SELECT_CLASS_NAME}
-              onChange={(e) => setRootPersonId(e.target.value)}
-            >
-              <option value="">Tự động (Đời cao nhất)</option>
-              {(personsQuery.data?.items ?? []).map((gp) => (
-                <option key={gp.personId} value={gp.personId}>
-                  {gp.person.fullName}
-                  {gp.generationIndex ? ` (Đời ${gp.generationIndex})` : ''}
-                </option>
-              ))}
-            </select>
-          </FormField>
-
-          <div className="flex flex-wrap items-end gap-2">
-            <Button size="sm" type="button" variant="outline" onClick={handleExpandAll}>
-              <ChevronsUpDown className="size-4" />
-              Mở hết
-            </Button>
-            <Button size="sm" type="button" variant="outline" onClick={handleCollapseDeep}>
-              <ChevronsDownUp className="size-4" />
-              Thu gọn
-            </Button>
-            <Button
-              size="sm"
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setBranchId('');
-                setSearchTerm('');
-                setRootPersonId('');
-                setCollapsedIds(new Set());
-              }}
-            >
-              <RotateCcw className="size-4" />
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
 
       {treeQuery.isLoading ? (
         <div className="text-muted-foreground rounded-xl border p-8 text-center text-sm">
@@ -334,7 +207,7 @@ export default function TraditionalTreePage() {
           description="Hãy thêm thành viên và thiết lập quan hệ cha mẹ – con trong sổ gia phả để hiển thị cây."
         />
       ) : (
-        <div className="bg-background relative h-[68vh] min-h-[520px] w-full overflow-hidden rounded-xl border shadow-xs">
+        <div className="bg-background relative min-h-0 w-full flex-1 overflow-hidden rounded-xl border shadow-xs">
           <ReactFlow
             fitView
             maxZoom={1.8}
