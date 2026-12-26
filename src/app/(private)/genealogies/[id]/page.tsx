@@ -167,15 +167,6 @@ export default function GenealogyDetailPage() {
   const [marriageStatus, setMarriageStatus] = useState<MarriageStatus>('CURRENT');
 
   const permissions = useCurrentUserStore((s) => s.currentUser?.permissions) ?? [];
-  const {
-    canPropose,
-    canDeleteGenealogy,
-    canUpdateGenealogy,
-    canCreateRelationship,
-    canDeleteRelationship,
-    canManageKinshipRules,
-  } = computeGenealogyUiPermissions(permissions);
-
   const genealogyId = params.id;
   const {
     error,
@@ -188,6 +179,15 @@ export default function GenealogyDetailPage() {
     queryKey: ['genealogy', genealogyId],
     queryFn: () => getGenealogy(genealogyId),
   });
+
+  const {
+    canPropose,
+    canDeleteGenealogy,
+    canUpdateGenealogy,
+    canCreateRelationship,
+    canDeleteRelationship,
+    canManageKinshipRules,
+  } = computeGenealogyUiPermissions(permissions, g?.myMembership?.role);
 
   // Paginated & filtered persons table
   const { data: gpData, isLoading: loadingGpTable } = useQuery({

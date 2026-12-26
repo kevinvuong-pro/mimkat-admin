@@ -114,7 +114,7 @@ export default function AuditLogsPage() {
                   <option value="ParentChildRelationship">Quan hệ Cha mẹ – Con</option>
                   <option value="Marriage">Quan hệ hôn nhân</option>
                   <option value="Branch">Chi / nhánh dòng họ</option>
-                  <option value="PersonIdentityLink">Đối chiếu hồ sơ cùng một người</option>
+                  <option value="GenealogyMembership">Thành viên & Yêu cầu gia nhập</option>
                 </>
               )}
             </select>

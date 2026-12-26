@@ -90,7 +90,6 @@ export const APPROVAL_ACTION_LABELS: Record<string | ApprovalActionType, string>
   UPDATE: 'Cập nhật thông tin',
   MOVE_BRANCH: 'Chuyển chi / nhánh',
   CHANGE_GENERATION: 'Điều chỉnh số đời (thế hệ)',
-  LINK_IDENTITY: 'Đối chiếu & liên kết hồ sơ trùng',
 };
 
 export const ENTITY_TYPE_LABELS: Record<string, string> = {
@@ -107,11 +106,10 @@ export const ENTITY_TYPE_LABELS: Record<string, string> = {
   ApprovalRequest: 'Đề xuất chỉnh sửa',
   TimelineEvent: 'Mốc lịch sử dòng họ',
   GenealogyPerson: 'Tộc nhân trong sổ phả',
-  UserPerson: 'Liên kết tài khoản – hồ sơ',
   SiblingRelationship: 'Quan hệ anh chị em',
   GenealogyKinshipRule: 'Quy tắc xưng hô dòng họ',
   ParentChildRelationship: 'Quan hệ cha mẹ – con',
-  PersonIdentityLink: 'Liên kết hồ sơ cùng một người',
+  GenealogyMembership: 'Thành viên & Yêu cầu gia nhập',
 };
 
 export const AUDIT_ACTION_LABELS: Record<string, string> = {
@@ -130,9 +128,13 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   GRANT_ACCESS: 'Cấp quyền truy cập',
   SEED_INIT: 'Khởi tạo dữ liệu hệ thống',
   REVOKE_ACCESS: 'Thu hồi quyền truy cập',
-  LINK_IDENTITY: 'Xác nhận cùng một người',
   ASSIGN_ROLES: 'Cập nhật vai trò người dùng',
-  PROPOSE_LINK: 'Đề xuất đối chiếu hồ sơ trùng',
+  REQUEST_JOIN: 'Gửi yêu cầu tham gia dòng họ',
+  REMOVE_MEMBERSHIP: 'Gỡ thành viên khỏi dòng họ',
+  APPROVE_MEMBERSHIP: 'Phê duyệt thành viên dòng họ',
+  RE_REQUEST_JOIN: 'Gửi lại yêu cầu tham gia dòng họ',
+  REJECT_MEMBERSHIP: 'Từ chối yêu cầu tham gia dòng họ',
+  UPDATE_MEMBERSHIP: 'Cập nhật vai trò thành viên dòng họ',
 };
 
 export const EVENT_TYPE_LABELS: Record<string, string> = {

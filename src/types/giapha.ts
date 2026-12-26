@@ -29,7 +29,6 @@ export type ApprovalActionType =
   | 'DELETE'
   | 'UPDATE'
   | 'MOVE_BRANCH'
-  | 'LINK_IDENTITY'
   | 'CHANGE_GENERATION';
 export type RegionCode = 'vi-north' | 'vi-south' | 'vi-central';
 
@@ -43,14 +42,58 @@ export interface PaginatedResult<T> {
   };
 }
 
-export interface MaternalGenealogyTarget {
-  slug: string;
+export type MembershipStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type MembershipRole = 'MEMBER' | 'BRANCH_ADMIN' | 'GENEALOGY_ADMIN';
+
+export interface GenealogyMembershipItem {
+  id: string;
+  userId: string;
+  createdAt: string;
+  updatedAt: string;
   genealogyId: string;
-  connectorName: string;
-  genealogyName: string;
+  role: MembershipRole;
+  branchId: null | string;
+  status: MembershipStatus;
+  reviewedAt: null | string;
+  reviewNote: null | string;
+  requestNote: null | string;
+  reviewedById: null | string;
+  branch?: null | { id: string; name: string; code?: null | string };
+  reviewedBy?: null | { id: string; email: string; fullName: null | string };
+  user?: {
+    id: string;
+    email: string;
+    avatar: null | string;
+    fullName: null | string;
+    username: null | string;
+  };
+  genealogy?: {
+    id: string;
+    name: string;
+    slug: string;
+    surname: null | string;
+    originPlace: null | string;
+    visibility: GenealogyVisibility;
+  };
+}
+
+export interface DiscoverGenealogyItem {
+  id: string;
+  name: string;
+  slug: string;
   surname: null | string;
-  connectorPersonId: string;
+  description: null | string;
+  originPlace: null | string;
+  _count: { branches: number };
   visibility: GenealogyVisibility;
+  branches: Array<{ id: string; name: string; code: null | string }>;
+  myMembership: null | {
+    id: string;
+    role: MembershipRole;
+    branchId: null | string;
+    status: MembershipStatus;
+    reviewNote: null | string;
+  };
 }
 
 export interface PersonItem {
@@ -107,10 +150,17 @@ export interface GenealogyItem {
   originPlace?: null | string;
   visibility: GenealogyVisibility;
   defaultRuleSet?: null | { id: string; code: string; name: string; scope: string };
+  myMembership?: null | {
+    id: string;
+    role: MembershipRole;
+    branchId: null | string;
+    status: MembershipStatus;
+  };
   _count?: {
     persons?: number;
     branches?: number;
     marriages?: number;
+    memberships?: number;
     parentChildren?: number;
   };
 }
@@ -203,7 +253,6 @@ export interface TreeSpouseView {
   deathYear: null | number;
   commonName: null | string;
   marriageOrder: null | number;
-  maternalGenealogy: null | MaternalGenealogyTarget;
 }
 
 export interface TraditionalTreeNode {
@@ -228,7 +277,6 @@ export interface TraditionalTreeNode {
   unassignedChildrenCount: number;
   isLeafInTraditionalView: boolean;
   birthOrderInFamily: null | number;
-  maternalGenealogy: null | MaternalGenealogyTarget;
 }
 
 export interface TraditionalTreeResponse {
@@ -309,18 +357,6 @@ export interface AuditLogItem {
   genealogyId?: null | string;
   actor?: null | { id: string; email: string; fullName?: null | string };
   approver?: null | { id: string; email: string; fullName?: null | string };
-}
-
-export interface PersonIdentityLinkItem {
-  id: string;
-  createdAt: string;
-  reason?: null | string;
-  evidenceText?: null | string;
-  status: 'PENDING' | 'REJECTED' | 'CONFIRMED';
-  sourcePerson: { id: string; fullName: string; birthYear?: null | number };
-  targetPerson: { id: string; fullName: string; birthYear?: null | number };
-  approvedBy?: null | { id: string; email: string; fullName?: null | string };
-  proposedBy?: null | { id: string; email: string; fullName?: null | string };
 }
 
 export interface GraphNodeItem {

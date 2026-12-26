@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  Info,
   User,
   Heart,
   Scale,
@@ -11,494 +10,476 @@ import {
   RotateCcw,
   ChevronDown,
   ChevronRight,
-  ExternalLink,
+  ChevronsDownUp,
+  ChevronsUpDown,
 } from 'lucide-react';
+import '@xyflow/react/dist/style.css';
+import {
+  Handle,
+  MiniMap,
+  Controls,
+  Position,
+  ReactFlow,
+  Background,
+  type NodeProps,
+  BackgroundVariant,
+} from '@xyflow/react';
 import Link from 'next/link';
-import { toast } from 'sonner';
-import { useMemo, useState } from 'react';
+import { useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { useParams, useRouter } from 'next/navigation';
+import { useMemo, useState, useCallback } from 'react';
 
 import {
-  getGenealogy,
-  getTraditionalTree,
-  listGenealogyPersons,
-  checkMaternalNavigation,
-} from '@/services/giapha';
+  Sheet,
+  SheetTitle,
+  SheetHeader,
+  SheetContent,
+  SheetDescription,
+} from '@/components/ui/sheet';
 import {
   formatPersonLifespan,
   getVerificationLabel,
   getMarriageStatusLabel,
   toFriendlyVietnameseError,
 } from '@/lib/giapha/vn-labels';
+import {
+  collectDeepNodeIds,
+  type FamilyFlowNode,
+  buildPatrilinealFlowGraph,
+} from '@/lib/giapha/reactflow-layout';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
+import type { TraditionalTreeNode } from '@/types/giapha';
 import { EmptyState, ErrorState } from '@/components/ui/state-display';
 import { FormField, SELECT_CLASS_NAME } from '@/components/giapha/giapha-shared';
-import type { TraditionalTreeNode, MaternalGenealogyTarget } from '@/types/giapha';
-import { groupChildrenByMarriage, resolveMaternalNavigationHref } from '@/lib/giapha/tree-helpers';
+import { getGenealogy, getTraditionalTree, listGenealogyPersons } from '@/services/giapha';
 
-function MaternalNavigationButton({
-  target,
-  sourceGenealogyId,
-}: {
-  sourceGenealogyId: string;
-  target: MaternalGenealogyTarget;
-}) {
-  const router = useRouter();
-
-  const [loading, setLoading] = useState(false);
-
-  const handleOpen = async () => {
-    try {
-      setLoading(true);
-      const verified = await checkMaternalNavigation(sourceGenealogyId, target.connectorPersonId);
-      router.push(`/genealogies/${verified.genealogyId}/tree`);
-    } catch (err) {
-      toast.error(
-        toFriendlyVietnameseError(
-          err,
-          'Bạn chưa được cấp quyền mở gia phả dòng họ liên quan qua cá nhân này.',
-        ),
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  if (!resolveMaternalNavigationHref(target)) return null;
-
-  return (
-    <Button
-      size="sm"
-      type="button"
-      disabled={loading}
-      variant="secondary"
-      onClick={handleOpen}
-      title={`Mở ${target.genealogyName}`}
-      className="border-primary/35 bg-primary/10 text-primary hover:bg-primary/20 h-7 border px-2.5 text-xs font-medium"
-    >
-      <ExternalLink className="size-3" />
-      {loading ? 'Đang kiểm tra quyền...' : `Mở gia phả dòng họ (${target.genealogyName})`}
-    </Button>
-  );
-}
-
-function TreeNodeCard({
-  node,
-  depth = 0,
-  genealogyId,
-}: {
-  depth?: number;
-  genealogyId: string;
-  node: TraditionalTreeNode;
-}) {
-  const [expanded, setExpanded] = useState(depth < 3);
-
-  const marriageGroups = useMemo(() => groupChildrenByMarriage(node), [node]);
-
-  const hasChildren = node.children.length > 0;
+function FamilyPersonNodeCard({ data }: NodeProps<FamilyFlowNode>) {
+  const { node, hasChildren, isCollapsed, onSelectPerson, onToggleCollapse } = data;
   const lifespan = formatPersonLifespan(node);
+  const isDaughterLeaf = node.isLeafInTraditionalView;
 
   return (
-    <div className="flex flex-col gap-2.5">
+    <div
+      className={`bg-card text-card-foreground w-[276px] rounded-xl border p-3 shadow-sm transition-shadow hover:shadow-md ${
+        isDaughterLeaf
+          ? 'border-muted-foreground/40 bg-muted/40 border-dashed'
+          : 'border-l-primary border-primary/35 border-l-4'
+      }`}
+    >
+      <Handle type="target" position={Position.Top} className="!bg-primary/60 !size-2" />
+
       <div
-        className={`bg-card flex flex-col gap-2.5 rounded-xl border p-3.5 shadow-xs transition-colors ${
-          node.isLeafInTraditionalView
-            ? 'bg-muted/30 border-border border-dashed'
-            : 'border-l-primary border-primary/25 border-l-4'
-        }`}
+        tabIndex={0}
+        role="button"
+        className="cursor-pointer space-y-2"
+        onClick={() => onSelectPerson(node)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') onSelectPerson(node);
+        }}
       >
-        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-start gap-2.5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <div
               className={`flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ring-1 ${
-                node.isLeafInTraditionalView
+                isDaughterLeaf
                   ? 'bg-secondary text-secondary-foreground ring-border'
                   : 'bg-primary/12 text-primary ring-primary/25'
               }`}
             >
-              {node.fullName.trim().slice(0, 1).toUpperCase()}
+              {node.generationIndex ? `Đ${node.generationIndex}` : <User className="size-3.5" />}
             </div>
-
-            <div className="min-w-0 space-y-0.5">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {node.generationIndex !== null && (
-                  <Badge className="px-2 py-0.5 text-xs">Đời thứ {node.generationIndex}</Badge>
-                )}
-                <Link
-                  href={`/persons/${node.personId}`}
-                  className="text-foreground text-sm font-semibold hover:underline"
-                >
-                  {node.fullName}
-                </Link>
-                {node.commonName && (
-                  <span className="text-muted-foreground text-xs">
-                    (Thường gọi: {node.commonName})
-                  </span>
-                )}
-                {node.branchName && (
-                  <Badge variant="outline" className="text-xs">
-                    {node.branchName}
-                  </Badge>
-                )}
-                {node.isLeafInTraditionalView && (
-                  <Badge className="text-xs" variant="secondary">
-                    Con gái trong họ (Không mở nhánh ngoại trên phả đồ nội)
-                  </Badge>
-                )}
-                <Badge variant="outline" className="text-xs">
-                  {getVerificationLabel(node.verificationStatus)}
-                </Badge>
-              </div>
-
-              <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-                <span>{lifespan}</span>
-                {node.birthOrderInFamily ? <span>• Con thứ {node.birthOrderInFamily}</span> : null}
-                {node.branchRole ? <span>• {node.branchRole}</span> : null}
-                {node.motherName ? <span>• Mẹ: {node.motherName}</span> : null}
-                {node.isLeafInTraditionalView && node.recordedChildrenCount > 0 ? (
-                  <span className="text-foreground/80 font-medium">
-                    • Có {node.recordedChildrenCount} người con được lưu đầy đủ trong hồ sơ
-                  </span>
-                ) : null}
-              </div>
+            <div className="min-w-0">
+              <div className="truncate text-sm leading-tight font-semibold">{node.fullName}</div>
+              <div className="text-muted-foreground truncate text-[11px]">{lifespan}</div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {node.maternalGenealogy && (
-              <MaternalNavigationButton
-                sourceGenealogyId={genealogyId}
-                target={node.maternalGenealogy}
-              />
-            )}
-            <Button asChild size="sm" variant="outline">
-              <Link href={`/persons/${node.personId}`}>
-                <User className="size-3.5" />
-                Xem hồ sơ
-              </Link>
-            </Button>
-            <Button asChild size="sm" variant="outline">
-              <Link href={`/kinship?genealogyId=${genealogyId}&personAId=${node.personId}`}>
-                <Scale className="size-3.5" />
-                Tra cứu vai vế
-              </Link>
-            </Button>
-            {node.isLeafInTraditionalView && node.recordedChildrenCount > 0 && (
-              <Button asChild size="sm" variant="secondary">
-                <Link href={`/genealogies/${genealogyId}/graph?centerPersonId=${node.personId}`}>
-                  <Network className="size-3.5" />
-                  Xem {node.recordedChildrenCount} con
-                </Link>
-              </Button>
-            )}
-            {hasChildren && !node.isLeafInTraditionalView && (
-              <Button
-                size="sm"
-                type="button"
-                variant="secondary"
-                onClick={() => setExpanded((v) => !v)}
-              >
-                {expanded ? (
-                  <>
-                    <ChevronDown className="size-3.5" />
-                    Thu gọn ({node.children.length} con)
-                  </>
-                ) : (
-                  <>
-                    <ChevronRight className="size-3.5" />
-                    Mở xem {node.children.length} con cháu
-                  </>
-                )}
-              </Button>
-            )}
-          </div>
+          {hasChildren && (
+            <button
+              type="button"
+              title={isCollapsed ? 'Mở rộng nhánh con' : 'Thu gọn nhánh con'}
+              className="hover:bg-muted flex size-6 shrink-0 items-center justify-center rounded-md border text-xs"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleCollapse(node.personId);
+              }}
+            >
+              {isCollapsed ? (
+                <ChevronRight className="size-3.5" />
+              ) : (
+                <ChevronDown className="size-3.5" />
+              )}
+            </button>
+          )}
         </div>
 
-        {/* Danh sách vợ / chồng */}
+        <div className="flex flex-wrap gap-1">
+          {node.branchName && (
+            <Badge variant="outline" className="h-5 px-1.5 text-[10px]">
+              {node.branchName}
+            </Badge>
+          )}
+          {node.birthOrderInFamily && (
+            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
+              Con thứ {node.birthOrderInFamily}
+            </Badge>
+          )}
+          {isDaughterLeaf && (
+            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
+              Con gái (nút lá)
+            </Badge>
+          )}
+        </div>
+
         {node.spouses.length > 0 && (
-          <div className="border-border/70 bg-muted/35 flex flex-col gap-1.5 rounded-lg border p-2.5">
-            <div className="text-muted-foreground text-xs font-medium">
-              {node.isLeafInTraditionalView
-                ? 'Thông tin hôn nhân (Chồng):'
-                : node.spouses.length > 1
-                  ? `Các đời vợ / cuộc hôn nhân (${node.spouses.length}):`
-                  : 'Phối ngẫu (Vợ / Chồng):'}
-            </div>
-            <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap">
-              {node.spouses.map((s) => (
-                <div
-                  key={s.marriageId}
-                  className="bg-card flex flex-wrap items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs shadow-2xs"
-                >
-                  <Heart className="text-primary size-3.5 shrink-0" />
-                  <Link href={`/persons/${s.personId}`} className="font-semibold hover:underline">
-                    {s.fullName}
-                  </Link>
-                  {s.marriageOrder ? (
-                    <Badge className="text-xs" variant="secondary">
-                      {node.gender === 'MALE'
-                        ? `Vợ thứ ${s.marriageOrder}`
-                        : `Đời hôn nhân thứ ${s.marriageOrder}`}
-                    </Badge>
-                  ) : null}
-                  {s.marriageStatus && s.marriageStatus !== 'UNKNOWN' && (
-                    <span className="text-muted-foreground text-xs">
-                      ({getMarriageStatusLabel(s.marriageStatus)})
-                    </span>
-                  )}
-                  {!node.isLeafInTraditionalView && (
-                    <Badge variant="outline" className="text-xs">
-                      {s.childrenIds.length} người con
-                    </Badge>
-                  )}
-                  {s.maternalGenealogy && (
-                    <MaternalNavigationButton
-                      target={s.maternalGenealogy}
-                      sourceGenealogyId={genealogyId}
-                    />
-                  )}
-                </div>
-              ))}
-            </div>
+          <div className="border-border/70 space-y-1 border-t pt-1.5">
+            {node.spouses.map((sp) => (
+              <div
+                key={sp.marriageId}
+                className="bg-muted/60 flex items-center justify-between gap-1.5 rounded-md px-2 py-1 text-[11px]"
+              >
+                <span className="flex min-w-0 items-center gap-1 truncate">
+                  <Heart className="size-3 shrink-0 text-rose-500" />
+                  <span className="truncate font-medium">
+                    {sp.marriageOrder ? `#${sp.marriageOrder} ` : ''}
+                    {sp.fullName}
+                  </span>
+                </span>
+                <span className="text-muted-foreground shrink-0 text-[10px]">
+                  {sp.childrenIds.length > 0
+                    ? `${sp.childrenIds.length} con`
+                    : getMarriageStatusLabel(sp.marriageStatus)}
+                </span>
+              </div>
+            ))}
           </div>
+        )}
+
+        {isDaughterLeaf && node.recordedChildrenCount > 0 && (
+          <p className="text-muted-foreground text-[11px]">
+            Ghi nhận {node.recordedChildrenCount} người con trong cơ sở dữ liệu
+          </p>
+        )}
+
+        {isCollapsed && hasChildren && (
+          <p className="text-primary text-[11px] font-medium">
+            Đang thu gọn {node.children.length} người con trực tiếp — nhấn mũi tên để mở
+          </p>
         )}
       </div>
 
-      {/* Nhánh con cháu phân nhóm theo từng cuộc hôn nhân */}
-      {hasChildren && expanded && !node.isLeafInTraditionalView && (
-        <div className="border-primary/30 ml-4 flex flex-col gap-3 border-l-2 pl-4 sm:ml-6">
-          {marriageGroups.map((group) => (
-            <div key={group.key} className="flex flex-col gap-2">
-              {group.title && (
-                <div className="bg-accent/70 border-border flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold">
-                  <span>
-                    {group.title} ({group.children.length} người con)
-                  </span>
-                  {group.spouse?.maternalGenealogy && (
-                    <MaternalNavigationButton
-                      sourceGenealogyId={genealogyId}
-                      target={group.spouse.maternalGenealogy}
-                    />
-                  )}
-                </div>
-              )}
-              <div className="flex flex-col gap-2">
-                {group.children.map((child) => (
-                  <TreeNodeCard
-                    node={child}
-                    depth={depth + 1}
-                    key={child.personId}
-                    genealogyId={genealogyId}
-                  />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      <Handle type="source" position={Position.Bottom} className="!bg-primary/60 !size-2" />
     </div>
   );
 }
 
-export default function GenealogyTreePage() {
-  const params = useParams<{ id: string }>();
+const NODE_TYPES = {
+  familyPerson: FamilyPersonNodeCard,
+};
 
-  const [maxDepth, setMaxDepth] = useState(8);
+export default function TraditionalTreePage() {
+  const { id: genealogyId } = useParams<{ id: string }>();
+
   const [branchId, setBranchId] = useState('');
+  const [maxDepth, setMaxDepth] = useState('8');
   const [rootPersonId, setRootPersonId] = useState('');
+  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
+  const [selectedNode, setSelectedNode] = useState<null | TraditionalTreeNode>(null);
 
-  const genealogyId = params.id;
-
-  const { data: genealogy } = useQuery({
-    enabled: Boolean(genealogyId),
+  const genealogyQuery = useQuery({
     queryKey: ['genealogy', genealogyId],
     queryFn: () => getGenealogy(genealogyId),
   });
-
-  const { data: personsPage } = useQuery({
-    enabled: Boolean(genealogyId),
-    queryKey: ['genealogy-persons', genealogyId, 'tree-roots'],
-    queryFn: () => listGenealogyPersons(genealogyId, { limit: 100 }),
-  });
-
-  const { data, error, isError, refetch, isLoading } = useQuery({
-    enabled: Boolean(genealogyId),
-    queryKey: ['traditional-tree', genealogyId, branchId, rootPersonId, maxDepth],
+  const treeQuery = useQuery({
+    queryKey: ['tree', genealogyId, branchId, rootPersonId, maxDepth],
     queryFn: () =>
       getTraditionalTree(genealogyId, {
-        maxDepth,
         branchId: branchId || undefined,
+        maxDepth: Number(maxDepth) || 8,
         rootPersonId: rootPersonId || undefined,
       }),
   });
+  const personsQuery = useQuery({
+    queryKey: ['genealogy-persons', genealogyId, 'tree-root-options'],
+    queryFn: () => listGenealogyPersons(genealogyId, { page: 1, limit: 100 }),
+  });
 
-  const rootCandidates = (personsPage?.items ?? []).filter((gp) => gp.isPatrilineal);
+  const handleToggleCollapse = useCallback((personId: string) => {
+    setCollapsedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(personId)) {
+        next.delete(personId);
+      } else {
+        next.add(personId);
+      }
+      return next;
+    });
+  }, []);
+
+  const treeRoots = treeQuery.data?.roots;
+
+  const flowGraph = useMemo(() => {
+    if (!treeRoots?.length) {
+      return { edges: [], nodes: [] };
+    }
+    return buildPatrilinealFlowGraph(treeRoots, {
+      collapsedIds,
+      onSelectPerson: setSelectedNode,
+      onToggleCollapse: handleToggleCollapse,
+    });
+  }, [treeRoots, collapsedIds, handleToggleCollapse]);
+
+  const handleExpandAll = () => setCollapsedIds(new Set());
+  const handleCollapseDeep = () => {
+    if (!treeQuery.data?.roots) return;
+    setCollapsedIds(collectDeepNodeIds(treeQuery.data.roots, 2));
+  };
+
+  const genealogy = genealogyQuery.data;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <PageHeader
-        icon={<GitFork className="size-5" />}
-        title={genealogy ? `Phả đồ dòng họ — ${genealogy.name}` : 'Phả đồ gia phả truyền thống'}
-        description="Phả đồ truyền thống hiển thị theo dòng họ bên nội: con trai nối tiếp các đời sau và phân nhóm rõ con của từng bà vợ; con gái hiển thị cùng thông tin chồng. Nhấn “Mở gia phả dòng họ” tại mẹ, bà nội hoặc cụ bà để sang xem gia phả bên ngoại."
+        title={`Cây gia phả họ nội — ${genealogy?.name ?? 'Đang tải...'}`}
+        description="Hiển thị các thế hệ theo dòng cha (họ nội). Hỗ trợ phóng to, thu nhỏ, kéo di chuyển, thu gọn từng nhánh và xem chi tiết thành viên."
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline">
-              <Link href={`/genealogies/${genealogyId}/graph`}>
-                <Network className="size-4" />
-                Sơ đồ quan hệ mở rộng
-              </Link>
-            </Button>
-            <Button asChild variant="outline">
+            <Button asChild size="sm" variant="outline">
               <Link href={`/genealogies/${genealogyId}`}>
                 <ArrowLeft className="size-4" />
-                Về sổ gia phả
+                Quay lại sổ gia phả
+              </Link>
+            </Button>
+            <Button asChild size="sm" variant="outline">
+              <Link href={`/genealogies/${genealogyId}/graph`}>
+                <Network className="size-4" />
+                Sơ đồ quan hệ
               </Link>
             </Button>
           </div>
         }
       />
 
-      {/* Bộ chọn Cụ Tổ gốc, Chi phái và Số đời */}
-      <Card className="py-4">
-        <CardContent className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_170px_auto] lg:items-end">
-          <FormField htmlFor="tree-root" label="Cụ Tổ gốc hiển thị">
+      <Card>
+        <CardContent className="grid gap-3 py-3 md:grid-cols-4">
+          <FormField label="Lọc theo chi họ">
             <select
-              id="tree-root"
-              value={rootPersonId}
-              className={SELECT_CLASS_NAME}
-              onChange={(e) => setRootPersonId(e.target.value)}
-            >
-              <option value="">Thủy Tổ gốc mặc định của sổ phả</option>
-              {rootCandidates.map((gp) => (
-                <option key={gp.personId} value={gp.personId}>
-                  {gp.localName || gp.person.fullName}
-                  {gp.generationIndex !== null && gp.generationIndex !== undefined
-                    ? ` (Đời thứ ${gp.generationIndex})`
-                    : ''}
-                </option>
-              ))}
-            </select>
-          </FormField>
-
-          <FormField htmlFor="tree-branch" label="Lọc theo Chi / nhánh">
-            <select
-              id="tree-branch"
               value={branchId}
               className={SELECT_CLASS_NAME}
               onChange={(e) => setBranchId(e.target.value)}
             >
-              <option value="">Toàn bộ các chi / nhánh</option>
+              <option value="">Tất cả các chi họ</option>
               {(genealogy?.branches ?? []).map((b) => (
                 <option key={b.id} value={b.id}>
-                  {b.name} {b.code ? `(${b.code})` : ''}
+                  {b.name}
                 </option>
               ))}
             </select>
           </FormField>
 
-          <FormField htmlFor="tree-depth" label="Số đời hiển thị">
+          <FormField label="Chọn người gốc">
             <select
-              id="tree-depth"
-              value={maxDepth}
+              value={rootPersonId}
               className={SELECT_CLASS_NAME}
-              onChange={(e) => setMaxDepth(Number(e.target.value))}
+              onChange={(e) => setRootPersonId(e.target.value)}
             >
-              <option value={4}>Hiển thị 4 đời</option>
-              <option value={8}>Hiển thị 8 đời</option>
-              <option value={12}>Hiển thị 12 đời</option>
+              <option value="">Tự động (Thủy tổ / Đời cao nhất)</option>
+              {(personsQuery.data?.items ?? []).map((gp) => (
+                <option key={gp.personId} value={gp.personId}>
+                  {gp.person.fullName}
+                  {gp.generationIndex ? ` (Đời ${gp.generationIndex})` : ''}
+                </option>
+              ))}
             </select>
           </FormField>
 
-          <div className="flex items-end">
+          <FormField label="Độ sâu thế hệ">
+            <select
+              value={maxDepth}
+              className={SELECT_CLASS_NAME}
+              onChange={(e) => setMaxDepth(e.target.value)}
+            >
+              <option value="3">3 đời</option>
+              <option value="5">5 đời</option>
+              <option value="8">8 đời</option>
+              <option value="12">12 đời</option>
+            </select>
+          </FormField>
+
+          <div className="flex flex-wrap items-end gap-2">
+            <Button size="sm" type="button" variant="outline" onClick={handleExpandAll}>
+              <ChevronsUpDown className="size-4" />
+              Mở hết
+            </Button>
+            <Button size="sm" type="button" variant="outline" onClick={handleCollapseDeep}>
+              <ChevronsDownUp className="size-4" />
+              Thu gọn
+            </Button>
             <Button
+              size="sm"
               type="button"
-              variant="outline"
-              className="w-full"
-              disabled={!branchId && !rootPersonId && maxDepth === 8}
+              variant="ghost"
               onClick={() => {
                 setBranchId('');
                 setRootPersonId('');
-                setMaxDepth(8);
+                setMaxDepth('8');
+                setCollapsedIds(new Set());
               }}
             >
               <RotateCcw className="size-4" />
-              Đặt lại mặc định
             </Button>
           </div>
         </CardContent>
       </Card>
 
-      {/* Chú giải dễ hiểu */}
-      <div className="bg-card border-border/80 flex flex-wrap items-center gap-x-5 gap-y-1.5 rounded-xl border px-4 py-2.5 text-xs">
-        <span className="text-foreground inline-flex items-center gap-1.5 font-semibold">
-          <Info className="text-primary size-3.5" />
-          Chú giải phả đồ:
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="bg-primary inline-block h-3 w-1.5 rounded-sm" />
-          Viền đỏ liền: Tộc nhân nam bên nội (có thể mở xem các đời con cháu)
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="border-muted-foreground inline-block size-3 rounded-sm border border-dashed" />
-          Khung nét đứt: Con gái trong họ (con cháu ghi theo họ chồng, xem đầy đủ tại trang Hồ sơ)
-        </span>
-      </div>
-
-      {isLoading ? (
-        <Card>
-          <CardContent className="text-muted-foreground py-10 text-center text-sm">
-            Đang dựng phả đồ dòng họ...
-          </CardContent>
-        </Card>
-      ) : isError ? (
+      {treeQuery.isLoading ? (
+        <div className="text-muted-foreground rounded-xl border p-8 text-center text-sm">
+          Đang dựng cây gia phả họ nội...
+        </div>
+      ) : treeQuery.isError ? (
         <ErrorState
-          retryLabel="Thử tải lại"
-          onRetry={() => void refetch()}
-          title="Không thể tải phả đồ gia phả"
+          title="Không thể tải cây gia phả"
           description={toFriendlyVietnameseError(
-            error,
-            'Không thể tải dữ liệu cây gia phả hoặc bạn chưa có quyền truy cập.',
+            treeQuery.error,
+            'Không thể tải cây gia phả. Vui lòng thử lại.',
           )}
         />
-      ) : !data || data.roots.length === 0 ? (
-        <Card>
-          <EmptyState
-            icon={<GitFork className="size-5" />}
-            title="Chưa có dữ liệu tộc nhân trên phả đồ"
-            description="Hãy mở trang Sổ chi tiết gia phả để đưa các tộc nhân vào sổ và ghi nhận quan hệ Cha mẹ – Con."
-            action={
-              <Button asChild size="sm">
-                <Link href={`/genealogies/${genealogyId}`}>Mở sổ gia phả để cập nhật</Link>
-              </Button>
-            }
-          />
-        </Card>
+      ) : flowGraph.nodes.length === 0 ? (
+        <EmptyState
+          title="Chưa có dữ liệu thành viên trên cây gia phả"
+          description="Hãy thêm thành viên và thiết lập quan hệ cha mẹ – con trong sổ gia phả để hiển thị cây."
+        />
       ) : (
-        <Card>
-          <CardContent className="flex flex-col gap-4">
-            <div className="bg-muted/40 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3.5 py-2 text-xs">
-              <span>
-                Tổng số tộc nhân trong nhánh đang xem:{' '}
-                <strong className="text-foreground">{data.totalPersons} người</strong>
-              </span>
-              <span>
-                Quy tắc hiển thị:{' '}
-                <strong className="text-foreground">Phả đồ truyền thống bên nội</strong>
-              </span>
-            </div>
+        <div className="bg-background relative h-[68vh] min-h-[520px] w-full overflow-hidden rounded-xl border shadow-xs">
+          <ReactFlow
+            fitView
+            maxZoom={1.8}
+            minZoom={0.15}
+            nodesDraggable={false}
+            nodeTypes={NODE_TYPES}
+            edges={flowGraph.edges}
+            nodes={flowGraph.nodes}
+            nodesConnectable={false}
+            fitViewOptions={{ maxZoom: 1, padding: 0.2 }}
+          >
+            <Background gap={18} size={1} variant={BackgroundVariant.Dots} />
+            <Controls showInteractive={false} />
+            <MiniMap
+              pannable
+              zoomable
+              nodeColor={(n) =>
+                (n.data as FamilyFlowNode['data'])?.node?.isLeafInTraditionalView
+                  ? '#cbd5e1'
+                  : '#3b82f6'
+              }
+            />
+          </ReactFlow>
 
-            <div className="flex flex-col gap-4">
-              {data.roots.map((root) => (
-                <TreeNodeCard node={root} key={root.personId} genealogyId={genealogyId} />
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+          <div className="bg-card/90 text-muted-foreground pointer-events-none absolute top-3 left-3 flex flex-wrap items-center gap-3 rounded-lg border px-3 py-1.5 text-xs backdrop-blur-sm">
+            <span className="flex items-center gap-1.5">
+              <span className="bg-primary inline-block size-2.5 rounded-sm" />
+              Nhánh chính (họ nội)
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="border-muted-foreground/60 inline-block size-2.5 rounded-sm border border-dashed" />
+              Con gái (nút lá)
+            </span>
+            <span className="text-foreground font-medium">
+              Tổng: {treeQuery.data?.totalPersons ?? 0} thành viên
+            </span>
+          </div>
+        </div>
       )}
+
+      <Sheet open={Boolean(selectedNode)} onOpenChange={(open) => !open && setSelectedNode(null)}>
+        <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+          {selectedNode && (
+            <>
+              <SheetHeader>
+                <SheetTitle>{selectedNode.fullName}</SheetTitle>
+                <SheetDescription>
+                  {formatPersonLifespan(selectedNode)}
+                  {selectedNode.generationIndex ? ` • Đời thứ ${selectedNode.generationIndex}` : ''}
+                </SheetDescription>
+              </SheetHeader>
+
+              <div className="mt-5 flex flex-col gap-4 px-4 pb-6">
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedNode.branchName && (
+                    <Badge variant="outline">
+                      <GitFork className="mr-1 size-3" />
+                      {selectedNode.branchName}
+                    </Badge>
+                  )}
+                  {selectedNode.branchRole && (
+                    <Badge variant="secondary">{selectedNode.branchRole}</Badge>
+                  )}
+                  <Badge variant="outline">
+                    {getVerificationLabel(selectedNode.verificationStatus)}
+                  </Badge>
+                </div>
+
+                {selectedNode.motherName && (
+                  <div className="rounded-lg border p-3 text-sm">
+                    <span className="text-muted-foreground text-xs">Mẹ:</span>
+                    <div className="font-medium">{selectedNode.motherName}</div>
+                  </div>
+                )}
+
+                {selectedNode.spouses.length > 0 && (
+                  <div className="space-y-2">
+                    <h4 className="text-sm font-semibold">
+                      Vợ / Chồng ({selectedNode.spouses.length})
+                    </h4>
+                    {selectedNode.spouses.map((sp) => (
+                      <div key={sp.marriageId} className="rounded-lg border p-3 text-sm">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-medium">
+                            {sp.marriageOrder ? `Đời #${sp.marriageOrder}: ` : ''}
+                            {sp.fullName}
+                          </span>
+                          <Badge variant="secondary" className="text-[10px]">
+                            {getMarriageStatusLabel(sp.marriageStatus)}
+                          </Badge>
+                        </div>
+                        <p className="text-muted-foreground mt-1 text-xs">
+                          {formatPersonLifespan(sp)} • {sp.childrenIds.length} con chung
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex flex-col gap-2 pt-2">
+                  <Button asChild>
+                    <Link href={`/persons/${selectedNode.personId}`}>
+                      <User className="size-4" />
+                      Xem hồ sơ chi tiết
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline">
+                    <Link
+                      href={`/genealogies/${genealogyId}/graph?personId=${selectedNode.personId}`}
+                    >
+                      <Network className="size-4" />
+                      Mở sơ đồ quan hệ
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline">
+                    <Link href={`/kinship?personAId=${selectedNode.personId}`}>
+                      <Scale className="size-4" />
+                      Tra cứu vai vế
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

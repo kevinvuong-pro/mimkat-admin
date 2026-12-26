@@ -1,15 +1,18 @@
 'use client';
 
 import { toast } from 'sonner';
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { X, Plus, Check, ClipboardCheck } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import {
+  listBranches,
   listApprovals,
   rejectRequest,
   approveRequest,
   listGenealogies,
+  listGenealogyPersons,
   cancelApprovalRequest,
   createApprovalRequest,
 } from '@/services/giapha';
@@ -40,28 +43,31 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { hasPermission } from '@/lib/auth/permissions';
 import { PageHeader } from '@/components/ui/page-header';
-import type { ApprovalActionType } from '@/types/giapha';
+import type { Gender, ApprovalActionType } from '@/types/giapha';
 import { EmptyState, ErrorState } from '@/components/ui/state-display';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
 const PAGE_SIZE = 15;
 
-export default function ApprovalsPage() {
+function ApprovalsPageContent() {
   const queryClient = useQueryClient();
+
+  const searchParams = useSearchParams();
 
   const currentUser = useCurrentUserStore((s) => s.currentUser);
 
   const [page, setPage] = useState(1);
   const [reason, setReason] = useState('');
+  const [branchId, setBranchId] = useState('');
+  const [hometown, setHometown] = useState('');
+  const [birthYear, setBirthYear] = useState('');
+  const [deathYear, setDeathYear] = useState('');
   const [mineOnly, setMineOnly] = useState(false);
-  const [genealogyId, setGenealogyId] = useState('');
-  const [proposedName, setProposedName] = useState('');
+  const [occupation, setOccupation] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
-  const [showPropose, setShowPropose] = useState(false);
-  const [entityType, setEntityType] = useState('Person');
+  const [gender, setGender] = useState<'' | Gender>('');
   const [filterGenealogyId, setFilterGenealogyId] = useState('');
-  const [actionType, setActionType] = useState<ApprovalActionType>('CREATE');
 
   const { data: genealogiesData } = useQuery({
     queryKey: ['genealogies', 'approvals'],
@@ -88,28 +94,6 @@ export default function ApprovalsPage() {
       void queryClient.invalidateQueries({ queryKey: ['approvals'] });
     },
   });
-  const proposeMutation = useMutation({
-    onError: (err: unknown) =>
-      toast.error(toFriendlyVietnameseError(err, 'Không thể gửi đề xuất mới.')),
-    mutationFn: () =>
-      createApprovalRequest({
-        actionType,
-        entityType,
-        reason: reason.trim() || undefined,
-        genealogyId: genealogyId || undefined,
-        proposedData: {
-          name: proposedName.trim(),
-          fullName: proposedName.trim(),
-        },
-      }),
-    onSuccess: () => {
-      toast.success('Đã gửi đề xuất lên Ban quản trị gia phả');
-      setShowPropose(false);
-      setProposedName('');
-      setReason('');
-      void queryClient.invalidateQueries({ queryKey: ['approvals'] });
-    },
-  });
   const rejectMutation = useMutation({
     onError: (err: unknown) =>
       toast.error(toFriendlyVietnameseError(err, 'Không thể từ chối đề xuất này.')),
@@ -126,6 +110,78 @@ export default function ApprovalsPage() {
     onSuccess: () => {
       toast.success('Đã phê duyệt và cập nhật thông tin vào sổ gia phả');
       void queryClient.invalidateQueries({ queryKey: ['approvals'] });
+      void queryClient.invalidateQueries({ queryKey: ['persons'] });
+      void queryClient.invalidateQueries({ queryKey: ['genealogy-persons'] });
+    },
+  });
+
+  const initialGenId = searchParams.get('genealogyId') ?? '';
+  const initialEntityId = searchParams.get('entityId') ?? '';
+  const initialEntityType = searchParams.get('entityType') === 'Branch' ? 'Branch' : 'Person';
+  const initialActionType: ApprovalActionType =
+    searchParams.get('actionType') === 'UPDATE' ? 'UPDATE' : 'CREATE';
+  const initialName = searchParams.get('name') ?? '';
+
+  const [genealogyId, setGenealogyId] = useState(initialGenId);
+  const [entityId, setEntityId] = useState(initialEntityId);
+  const [proposedName, setProposedName] = useState(initialName);
+  const [showPropose, setShowPropose] = useState(Boolean(initialGenId && initialEntityId));
+  const [entityType, setEntityType] = useState(initialEntityType);
+  const [actionType, setActionType] = useState<ApprovalActionType>(initialActionType);
+
+  const { data: branchesData } = useQuery({
+    enabled: Boolean(genealogyId) && showPropose,
+    queryKey: ['branches', 'approvals-propose', genealogyId],
+    queryFn: () => listBranches(genealogyId),
+  });
+
+  const { data: gpData } = useQuery({
+    queryKey: ['genealogy-persons', 'approvals-propose', genealogyId],
+    enabled:
+      Boolean(genealogyId) && showPropose && entityType === 'Person' && actionType === 'UPDATE',
+    queryFn: () => listGenealogyPersons(genealogyId, { limit: 100 }),
+  });
+
+  const proposeMutation = useMutation({
+    onError: (err: unknown) =>
+      toast.error(toFriendlyVietnameseError(err, 'Không thể gửi đề xuất mới.')),
+    mutationFn: () => {
+      const proposedData: Record<string, unknown> =
+        entityType === 'Branch'
+          ? { name: proposedName.trim() }
+          : {
+              fullName: proposedName.trim(),
+              ...(gender ? { gender } : {}),
+              ...(birthYear.trim() ? { birthYear: Number(birthYear) } : {}),
+              ...(deathYear.trim() ? { deathYear: Number(deathYear) } : {}),
+              ...(hometown.trim() ? { hometown: hometown.trim() } : {}),
+              ...(occupation.trim() ? { occupation: occupation.trim() } : {}),
+              ...(branchId ? { branchId } : {}),
+            };
+
+      return createApprovalRequest({
+        actionType,
+        entityType,
+        genealogyId,
+        proposedData,
+        branchId: branchId || undefined,
+        reason: reason.trim() || undefined,
+        entityId: actionType === 'UPDATE' ? entityId || undefined : undefined,
+      });
+    },
+    onSuccess: () => {
+      toast.success('Đã gửi đề xuất lên Ban quản trị gia phả');
+      setShowPropose(false);
+      setEntityId('');
+      setBranchId('');
+      setProposedName('');
+      setGender('');
+      setBirthYear('');
+      setDeathYear('');
+      setHometown('');
+      setOccupation('');
+      setReason('');
+      void queryClient.invalidateQueries({ queryKey: ['approvals'] });
     },
   });
 
@@ -136,24 +192,31 @@ export default function ApprovalsPage() {
   const items = data?.items ?? [];
   const meta = data?.meta;
   const genealogies = genealogiesData?.items ?? [];
+  const branches = branchesData ?? [];
+  const personCandidates = gpData?.items ?? [];
+
+  const isSubmitDisabled =
+    !genealogyId ||
+    !proposedName.trim() ||
+    (actionType === 'UPDATE' && !entityId) ||
+    proposeMutation.isPending;
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Đề xuất & Phê duyệt thay đổi"
         icon={<ClipboardCheck className="size-5" />}
-        description="Nơi con cháu gửi thông tin bổ sung vào sổ gia phả và Ban quản trị kiểm duyệt các thay đổi quan trọng về thế hệ, hôn nhân, cha mẹ – con hoặc đối chiếu hồ sơ."
+        description="Nơi thành viên dòng họ gửi yêu cầu bổ sung hoặc chỉnh sửa thông tin cá nhân/gia phả để Quản trị viên dòng họ hoặc Quản trị viên chi họ xét duyệt."
         actions={
-          canCreateApproval ? (
+          canCreateApproval && genealogies.length > 0 ? (
             <Button onClick={() => setShowPropose(true)}>
               <Plus className="size-4" />
-              Gửi đề xuất bổ sung
+              Gửi yêu cầu bổ sung / chỉnh sửa
             </Button>
           ) : undefined
         }
       />
 
-      {/* Bộ lọc rõ ràng */}
       <Card className="py-4">
         <CardContent className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
           <FormField label="Phạm vi hiển thị">
@@ -240,7 +303,11 @@ export default function ApprovalsPage() {
           <EmptyState
             title="Chưa có đề xuất nào trong mục này"
             icon={<ClipboardCheck className="size-5" />}
-            description="Con cháu trong họ có thể nhấn “Gửi đề xuất bổ sung” để đề nghị cập nhật thêm thành viên hoặc tư liệu mới."
+            description={
+              genealogies.length === 0
+                ? 'Bạn cần tham gia và được duyệt vào ít nhất một dòng họ trước khi gửi đề xuất chỉnh sửa gia phả.'
+                : 'Thành viên trong họ có thể nhấn “Gửi yêu cầu bổ sung / chỉnh sửa” để đề nghị cập nhật thông tin.'
+            }
           />
         </Card>
       ) : (
@@ -263,6 +330,7 @@ export default function ApprovalsPage() {
                         {getApprovalActionLabel(req.actionType)} —{' '}
                         {getEntityTypeLabel(req.entityType)}
                         {req.genealogy ? ` (${req.genealogy.name})` : ''}
+                        {req.branch ? ` • ${req.branch.name}` : ''}
                       </CardTitle>
                       <Badge
                         className="text-xs font-medium"
@@ -278,13 +346,13 @@ export default function ApprovalsPage() {
                       </Badge>
                     </div>
                     <CardDescription className="text-xs">
-                      Người gửi:{' '}
+                      Người yêu cầu:{' '}
                       <strong className="text-foreground">
                         {req.requester?.fullName || req.requester?.email || 'Thành viên'}
                       </strong>
                       {' • '}Ngày gửi: {new Date(req.createdAt).toLocaleString('vi-VN')}
                       {req.reviewer
-                        ? ` • Người duyệt: ${req.reviewer.fullName || req.reviewer.email}`
+                        ? ` • Người xử lý: ${req.reviewer.fullName || req.reviewer.email}`
                         : ''}
                     </CardDescription>
                   </CardHeader>
@@ -306,6 +374,12 @@ export default function ApprovalsPage() {
                           </div>
                         ))}
                       </div>
+                    )}
+
+                    {req.reviewNote && (
+                      <p className="text-muted-foreground text-xs">
+                        Ghi chú xử lý: <span className="text-foreground">{req.reviewNote}</span>
+                      </p>
                     )}
 
                     {req.status === 'PENDING' && (
@@ -363,16 +437,15 @@ export default function ApprovalsPage() {
         </>
       )}
 
-      {/* Ngăn kéo gửi đề xuất mới */}
       <Sheet open={showPropose} onOpenChange={setShowPropose}>
         <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
           <SheetHeader className="border-b px-5 py-4 pr-10">
             <SheetTitle className="text-base font-semibold">
-              Gửi đề xuất bổ sung / chỉnh sửa sổ gia phả
+              Gửi yêu cầu bổ sung / chỉnh sửa thông tin gia phả
             </SheetTitle>
             <SheetDescription className="text-xs sm:text-sm">
-              Dành cho thành viên dòng họ gửi thông tin bổ sung lên Trưởng ban gia phả hoặc Trưởng
-              chi kiểm tra và phê duyệt.
+              Yêu cầu của bạn sẽ được ghi nhận lịch sử và gửi tới Quản trị viên dòng họ hoặc Quản
+              trị viên chi họ tương ứng để xét duyệt.
             </SheetDescription>
           </SheetHeader>
 
@@ -380,17 +453,21 @@ export default function ApprovalsPage() {
             className="flex min-h-0 flex-1 flex-col"
             onSubmit={(e) => {
               e.preventDefault();
-              if (!genealogyId || !proposedName.trim()) return;
+              if (isSubmitDisabled) return;
               proposeMutation.mutate();
             }}
           >
             <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-5 py-4">
-              <FormField required htmlFor="prop-gen" label="Chọn sổ gia phả cần đề xuất">
+              <FormField required htmlFor="prop-gen" label="Chọn sổ gia phả">
                 <select
                   id="prop-gen"
                   value={genealogyId}
                   className={SELECT_CLASS_NAME}
-                  onChange={(e) => setGenealogyId(e.target.value)}
+                  onChange={(e) => {
+                    setGenealogyId(e.target.value);
+                    setEntityId('');
+                    setBranchId('');
+                  }}
                 >
                   <option value="">-- Chọn sổ gia phả --</option>
                   {genealogies.map((g) => (
@@ -402,35 +479,106 @@ export default function ApprovalsPage() {
               </FormField>
 
               <div className="grid gap-3.5 sm:grid-cols-2">
-                <FormField htmlFor="prop-entity" label="Mục thông tin cần đề xuất">
+                <FormField htmlFor="prop-entity" label="Loại thông tin">
                   <select
                     id="prop-entity"
                     value={entityType}
                     className={SELECT_CLASS_NAME}
-                    onChange={(e) => setEntityType(e.target.value)}
+                    onChange={(e) => {
+                      setEntityType(e.target.value);
+                      setEntityId('');
+                    }}
                   >
-                    <option value="Person">Hồ sơ cá nhân</option>
+                    <option value="Person">Thành viên gia phả (Person)</option>
                     <option value="Branch">Chi / nhánh dòng họ</option>
                   </select>
                 </FormField>
 
-                <FormField htmlFor="prop-action" label="Hình thức đề xuất">
+                <FormField htmlFor="prop-action" label="Hình thức yêu cầu">
                   <select
                     id="prop-action"
                     value={actionType}
                     className={SELECT_CLASS_NAME}
-                    onChange={(e) => setActionType(e.target.value as ApprovalActionType)}
+                    onChange={(e) => {
+                      setActionType(e.target.value as ApprovalActionType);
+                      setEntityId('');
+                    }}
                   >
                     <option value="CREATE">Thêm mới vào sổ</option>
-                    <option value="UPDATE">Chỉnh sửa thông tin</option>
+                    <option value="UPDATE">Chỉnh sửa thông tin hiện có</option>
                   </select>
                 </FormField>
               </div>
 
+              {actionType === 'UPDATE' && genealogyId && (
+                <FormField
+                  required
+                  htmlFor="prop-target"
+                  label={
+                    entityType === 'Branch'
+                      ? 'Chọn chi họ cần chỉnh sửa'
+                      : 'Chọn thành viên gia phả cần chỉnh sửa'
+                  }
+                >
+                  <select
+                    required
+                    id="prop-target"
+                    value={entityId}
+                    className={SELECT_CLASS_NAME}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setEntityId(nextId);
+                      if (entityType === 'Person') {
+                        const found = personCandidates.find((gp) => gp.personId === nextId);
+                        if (found) {
+                          setProposedName(found.person.fullName);
+                          setBranchId(found.branchId ?? '');
+                        }
+                      } else {
+                        const foundBranch = branches.find((b) => b.id === nextId);
+                        if (foundBranch) setProposedName(foundBranch.name);
+                      }
+                    }}
+                  >
+                    <option value="">-- Vui lòng chọn bản ghi cần chỉnh sửa --</option>
+                    {entityType === 'Person'
+                      ? personCandidates.map((gp) => (
+                          <option key={gp.personId} value={gp.personId}>
+                            {gp.person.fullName}
+                            {gp.generationIndex ? ` (Đời ${gp.generationIndex})` : ''}
+                          </option>
+                        ))
+                      : branches.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.name}
+                          </option>
+                        ))}
+                  </select>
+                </FormField>
+              )}
+
+              {entityType === 'Person' && branches.length > 0 && (
+                <FormField htmlFor="prop-branch" label="Thuộc chi họ (tùy chọn)">
+                  <select
+                    id="prop-branch"
+                    value={branchId}
+                    className={SELECT_CLASS_NAME}
+                    onChange={(e) => setBranchId(e.target.value)}
+                  >
+                    <option value="">-- Chưa chọn / Giữ nguyên chi họ --</option>
+                    {branches.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
+                </FormField>
+              )}
+
               <FormField
                 required
                 htmlFor="prop-name"
-                label={entityType === 'Branch' ? 'Tên Chi / nhánh đề xuất' : 'Họ và tên cá nhân'}
+                label={entityType === 'Branch' ? 'Tên Chi / nhánh đề xuất' : 'Họ và tên thành viên'}
               >
                 <Input
                   required
@@ -441,17 +589,76 @@ export default function ApprovalsPage() {
                 />
               </FormField>
 
+              {entityType === 'Person' && (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <FormField label="Giới tính" htmlFor="prop-gender">
+                      <select
+                        value={gender}
+                        id="prop-gender"
+                        className={SELECT_CLASS_NAME}
+                        onChange={(e) => setGender(e.target.value as '' | Gender)}
+                      >
+                        <option value="">-- Không đổi --</option>
+                        <option value="MALE">Nam</option>
+                        <option value="FEMALE">Nữ</option>
+                      </select>
+                    </FormField>
+
+                    <FormField label="Năm sinh" htmlFor="prop-birth">
+                      <Input
+                        type="number"
+                        id="prop-birth"
+                        value={birthYear}
+                        placeholder="VD: 1985"
+                        onChange={(e) => setBirthYear(e.target.value)}
+                      />
+                    </FormField>
+
+                    <FormField label="Năm mất" htmlFor="prop-death">
+                      <Input
+                        type="number"
+                        id="prop-death"
+                        value={deathYear}
+                        placeholder="Nếu đã mất"
+                        onChange={(e) => setDeathYear(e.target.value)}
+                      />
+                    </FormField>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <FormField label="Quê quán" htmlFor="prop-home">
+                      <Input
+                        id="prop-home"
+                        value={hometown}
+                        placeholder="VD: Nam Định"
+                        onChange={(e) => setHometown(e.target.value)}
+                      />
+                    </FormField>
+
+                    <FormField htmlFor="prop-job" label="Nghề nghiệp">
+                      <Input
+                        id="prop-job"
+                        value={occupation}
+                        placeholder="VD: Giáo viên"
+                        onChange={(e) => setOccupation(e.target.value)}
+                      />
+                    </FormField>
+                  </div>
+                </>
+              )}
+
               <FormField
                 htmlFor="prop-reason"
                 label="Lý do & Nguồn tư liệu đối chiếu"
-                hint="Ghi rõ thuộc chi nào, con của ai hoặc theo cuốn phả nào để Ban quản trị dễ xác minh."
+                hint="Ghi rõ thuộc chi nào, con của ai hoặc căn cứ tư liệu để Ban quản trị dễ xác minh."
               >
                 <Textarea
                   rows={3}
                   value={reason}
                   id="prop-reason"
                   onChange={(e) => setReason(e.target.value)}
-                  placeholder="Ví dụ: Con thứ 3 của ông Nguyễn Văn B ở Chi Hai..."
+                  placeholder="Ví dụ: Cập nhật năm sinh và quê quán theo sổ phả Chi Thứ..."
                 />
               </FormField>
             </div>
@@ -460,16 +667,27 @@ export default function ApprovalsPage() {
               <Button type="button" variant="outline" onClick={() => setShowPropose(false)}>
                 Hủy bỏ
               </Button>
-              <Button
-                type="submit"
-                disabled={!genealogyId || !proposedName.trim() || proposeMutation.isPending}
-              >
-                {proposeMutation.isPending ? 'Đang gửi đề xuất...' : 'Gửi Ban quản trị duyệt'}
+              <Button type="submit" disabled={isSubmitDisabled}>
+                {proposeMutation.isPending ? 'Đang gửi yêu cầu...' : 'Gửi Ban quản trị duyệt'}
               </Button>
             </SheetFooter>
           </form>
         </SheetContent>
       </Sheet>
     </div>
+  );
+}
+
+export default function ApprovalsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="text-muted-foreground rounded-xl border p-8 text-center text-sm">
+          Đang mở trang đề xuất & phê duyệt...
+        </div>
+      }
+    >
+      <ApprovalsPageContent />
+    </Suspense>
   );
 }

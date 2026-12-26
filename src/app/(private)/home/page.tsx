@@ -5,7 +5,6 @@ import {
   Scale,
   Users,
   History,
-  Network,
   BookOpen,
   ArrowRight,
   FolderOpen,
@@ -115,16 +114,13 @@ export default function HomePage() {
           },
         ]
       : []),
-    ...(canReadGenealogies
-      ? [
-          {
-            icon: Network,
-            href: '/cross-genealogy',
-            title: 'Kết nối gia phả Nội – Ngoại',
-            description: 'Điều hướng sang gia phả bên ngoại theo đúng người mẹ và quyền được cấp.',
-          },
-        ]
-      : []),
+    {
+      icon: Users,
+      href: '/memberships',
+      title: 'Thành viên & Gia nhập dòng họ',
+      description:
+        'Gửi yêu cầu tham gia dòng họ/chi họ hoặc xét duyệt thành viên trong phạm vi quản lý.',
+    },
     ...(canReadApprovals
       ? [
           {

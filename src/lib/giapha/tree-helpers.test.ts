@@ -1,11 +1,7 @@
 import { it, expect, describe } from 'vitest';
 
-import {
-  groupChildrenByMarriage,
-  computeGenealogyUiPermissions,
-  resolveMaternalNavigationHref,
-} from '@/lib/giapha/tree-helpers';
 import type { TraditionalTreeNode } from '@/types/giapha';
+import { groupChildrenByMarriage, computeGenealogyUiPermissions } from '@/lib/giapha/tree-helpers';
 
 const makeNode = (
   personId: string,
@@ -28,7 +24,6 @@ const makeNode = (
   generationIndex: 2,
   livingStatus: 'ALIVE',
   parentMarriageId: null,
-  maternalGenealogy: null,
   birthOrderInFamily: null,
   recordedChildrenCount: 0,
   unassignedChildrenCount: 0,
@@ -65,15 +60,6 @@ describe('Frontend GiaPha Tree, Maternal Navigation & Global RBAC UI Permissions
           childrenIds: ['y1'],
           livingStatus: 'ALIVE',
           marriageStatus: 'CURRENT',
-          maternalGenealogy: {
-            slug: 'ho-y',
-            surname: 'Trần',
-            genealogyId: 'g-y',
-            visibility: 'PUBLIC',
-            connectorName: 'Bà Y',
-            connectorPersonId: 'y',
-            genealogyName: 'Gia phả họ Y',
-          },
         },
         {
           personId: 'z',
@@ -85,7 +71,6 @@ describe('Frontend GiaPha Tree, Maternal Navigation & Global RBAC UI Permissions
           marriageOrder: 2,
           marriageId: 'm-xz',
           livingStatus: 'ALIVE',
-          maternalGenealogy: null,
           childrenIds: ['z1', 'z2'],
           marriageStatus: 'CURRENT',
         },
@@ -101,11 +86,6 @@ describe('Frontend GiaPha Tree, Maternal Navigation & Global RBAC UI Permissions
     expect(groups[1].key).toBe('m-xz');
     expect(groups[1].children.map((c) => c.personId)).toEqual(['z1', 'z2']);
     expect(groups[1].title).toContain('Ông X – Bà Z');
-
-    expect(resolveMaternalNavigationHref(fatherX.spouses[0].maternalGenealogy)).toBe(
-      '/genealogies/g-y/tree',
-    );
-    expect(resolveMaternalNavigationHref(fatherX.spouses[1].maternalGenealogy)).toBeNull();
   });
 
   it('computes Global RBAC action visibility for guest, standard user, Biên tập viên gia phả, admin, and isolated system-admin', () => {
@@ -172,5 +152,43 @@ describe('Frontend GiaPha Tree, Maternal Navigation & Global RBAC UI Permissions
     expect(clanAdmin.canDeleteRelationship).toBe(true);
     expect(clanAdmin.canManageKinshipRules).toBe(true);
     expect(clanAdmin.canPropose).toBe(true);
+
+    // When a Clan A admin views Clan B where they are only a regular MEMBER, edit actions are hidden!
+    const clanAAdminViewingClanBAsMember = computeGenealogyUiPermissions(
+      [
+        'genealogies/read',
+        'genealogies/update',
+        'genealogies/delete',
+        'relationships/create',
+        'relationships/delete',
+        'kinship/manage_rules',
+        'approvals/create',
+      ],
+      'MEMBER',
+    );
+    expect(clanAAdminViewingClanBAsMember.canUpdateGenealogy).toBe(false);
+    expect(clanAAdminViewingClanBAsMember.canDeleteGenealogy).toBe(false);
+    expect(clanAAdminViewingClanBAsMember.canCreateRelationship).toBe(false);
+    expect(clanAAdminViewingClanBAsMember.canManageKinshipRules).toBe(false);
+    expect(clanAAdminViewingClanBAsMember.canPropose).toBe(true);
+
+    // BRANCH_ADMIN cannot delete genealogy or manage clan-wide kinship rules
+    const branchAdminOnClan = computeGenealogyUiPermissions(
+      [
+        'genealogies/read',
+        'genealogies/update',
+        'genealogies/delete',
+        'relationships/create',
+        'relationships/delete',
+        'kinship/manage_rules',
+        'approvals/create',
+      ],
+      'BRANCH_ADMIN',
+    );
+    expect(branchAdminOnClan.canUpdateGenealogy).toBe(true);
+    expect(branchAdminOnClan.canCreateRelationship).toBe(true);
+    expect(branchAdminOnClan.canDeleteGenealogy).toBe(false);
+    expect(branchAdminOnClan.canDeleteRelationship).toBe(false);
+    expect(branchAdminOnClan.canManageKinshipRules).toBe(false);
   });
 });

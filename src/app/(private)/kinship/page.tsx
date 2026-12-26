@@ -23,7 +23,6 @@ import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/com
 function KinshipLookupContent() {
   const searchParams = useSearchParams();
 
-  const [includeCross, setIncludeCross] = useState(true);
   const [regionCode, setRegionCode] = useState<RegionCode>('vi-north');
   const [result, setResult] = useState<null | KinshipResolutionResult>(null);
   const [personAId, setPersonAId] = useState(searchParams.get('personAId') ?? '');
@@ -47,7 +46,6 @@ function KinshipLookupContent() {
         regionCode,
         personAId: pair?.a ?? personAId,
         personBId: pair?.b ?? personBId,
-        includeCrossGenealogy: includeCross,
         genealogyId: genealogyId || undefined,
       }),
     onSuccess: (res) => setResult(res),
@@ -165,19 +163,6 @@ function KinshipLookupContent() {
               <option value="vi-south">Phổ thông Nam Bộ</option>
             </select>
           </FormField>
-
-          <div className="sm:col-span-3">
-            <label className="text-foreground flex cursor-pointer items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={includeCross}
-                className="accent-primary size-4 rounded"
-                onChange={(e) => setIncludeCross(e.target.checked)}
-              />
-              Tra cứu kết nối qua cả gia phả bên nội, bên ngoại và thông gia trong phạm vi được cấp
-              quyền
-            </label>
-          </div>
 
           <div className="flex flex-wrap gap-2 pt-1 sm:col-span-3">
             <Button

@@ -4,14 +4,12 @@ import {
   User,
   Edit3,
   Heart,
-  Link2,
   Scale,
   Trash2,
   GitFork,
   Network,
   FileText,
   ArrowLeft,
-  ExternalLink,
 } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -21,12 +19,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import {
   getPerson,
-  listPersons,
   deletePerson,
   updatePerson,
-  linkUserPerson,
   buildSignedMediaUrl,
-  proposeIdentityLink,
   createMediaSignedUrl,
 } from '@/services/giapha';
 import {
@@ -46,19 +41,15 @@ import {
   getMarriageStatusLabel,
   toFriendlyVietnameseError,
 } from '@/lib/giapha/vn-labels';
-import {
-  FormField,
-  SELECT_CLASS_NAME,
-  ConfirmActionButton,
-} from '@/components/giapha/giapha-shared';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { hasPermission } from '@/lib/auth/permissions';
 import { PageHeader } from '@/components/ui/page-header';
 import { ErrorState } from '@/components/ui/state-display';
-import { hasPermission, hasSystemAdminRole } from '@/lib/auth/permissions';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
+import { FormField, ConfirmActionButton } from '@/components/giapha/giapha-shared';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
 export default function PersonDetailPage() {
@@ -79,16 +70,13 @@ export default function PersonDetailPage() {
   const [commonName, setCommonName] = useState('');
   const [occupation, setOccupation] = useState('');
   const [burialPlace, setBurialPlace] = useState('');
-  const [mergeReason, setMergeReason] = useState('');
   const [courtesyName, setCourtesyName] = useState('');
-  const [targetMergeId, setTargetMergeId] = useState('');
   const [historicalNotes, setHistoricalNotes] = useState('');
 
   const permissions = currentUser?.permissions ?? [];
-  const isSystemAdmin = hasSystemAdminRole(currentUser?.roles);
-  const canCreatePerson = hasPermission(permissions, 'persons', 'create');
   const canUpdatePerson = hasPermission(permissions, 'persons', 'update');
   const canDeletePerson = hasPermission(permissions, 'persons', 'delete');
+  const canProposeApproval = hasPermission(permissions, 'approvals', 'create');
 
   const personId = params.id;
 
@@ -102,12 +90,6 @@ export default function PersonDetailPage() {
     enabled: Boolean(personId),
     queryKey: ['person', personId],
     queryFn: () => getPerson(personId),
-  });
-
-  const { data: candidatesData } = useQuery({
-    enabled: Boolean(person && canCreatePerson),
-    queryKey: ['persons', 'identity-candidates'],
-    queryFn: () => listPersons({ limit: 80 }),
   });
 
   const startEdit = () => {
@@ -159,38 +141,6 @@ export default function PersonDetailPage() {
     },
   });
 
-  const linkSelfMutation = useMutation({
-    onError: (err: unknown) =>
-      toast.error(toFriendlyVietnameseError(err, 'Không thể liên kết tài khoản.')),
-    mutationFn: () =>
-      linkUserPerson(personId, {
-        isPrimary: true,
-        linkType: 'SELF',
-        userId: currentUser!.id,
-      }),
-    onSuccess: () => {
-      toast.success('Đã xác nhận đây là hồ sơ cá nhân của tài khoản bạn');
-      void queryClient.invalidateQueries({ queryKey: ['person', personId] });
-    },
-  });
-
-  const proposeMergeMutation = useMutation({
-    onError: (err: unknown) =>
-      toast.error(toFriendlyVietnameseError(err, 'Không thể gửi yêu cầu đối chiếu hồ sơ.')),
-    mutationFn: () =>
-      proposeIdentityLink({
-        sourcePersonId: personId,
-        targetPersonId: targetMergeId,
-        genealogyId: person?.genealogyProfiles?.[0]?.genealogyId,
-        reason: mergeReason.trim() || 'Đề xuất xác nhận hai hồ sơ là cùng một người',
-      }),
-    onSuccess: () => {
-      toast.success('Đã gửi yêu cầu đối chiếu lên Ban quản trị (không tự động gộp hồ sơ)');
-      setTargetMergeId('');
-      setMergeReason('');
-    },
-  });
-
   const openDocument = async (mediaId: string) => {
     try {
       const signed = await createMediaSignedUrl(mediaId);
@@ -226,9 +176,6 @@ export default function PersonDetailPage() {
   }
 
   const firstGenealogyId = person.genealogyProfiles?.[0]?.genealogyId;
-  const isLinkedSelf = (person.userLinks ?? []).some(
-    (l) => l.userId === currentUser?.id && l.linkType === 'SELF',
-  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -257,14 +204,14 @@ export default function PersonDetailPage() {
                 Chỉnh sửa tiểu sử
               </Button>
             )}
-            {canUpdatePerson && currentUser?.id && !isLinkedSelf && !isSystemAdmin && (
-              <Button
-                variant="outline"
-                disabled={linkSelfMutation.isPending}
-                onClick={() => linkSelfMutation.mutate()}
-              >
-                <Link2 className="size-4" />
-                Nhận làm hồ sơ của tôi
+            {!canUpdatePerson && canProposeApproval && firstGenealogyId && (
+              <Button asChild variant="outline">
+                <Link
+                  href={`/approvals?genealogyId=${firstGenealogyId}&entityType=Person&actionType=UPDATE&entityId=${person.id}&name=${encodeURIComponent(person.fullName)}`}
+                >
+                  <Edit3 className="size-4" />
+                  Đề xuất chỉnh sửa
+                </Link>
               </Button>
             )}
             <Button asChild variant="outline">
@@ -285,32 +232,6 @@ export default function PersonDetailPage() {
         }
       />
 
-      {/* Điều hướng gia phả bên ngoại / dòng họ liên quan */}
-      {(person.maternalTargets?.length ?? 0) > 0 && (
-        <Card className="border-primary/40 bg-primary/5">
-          <CardContent className="flex flex-col gap-2.5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="space-y-0.5">
-              <div className="text-foreground text-sm font-semibold">
-                Kết nối sang gia phả dòng họ liên quan
-              </div>
-              <p className="text-muted-foreground text-xs">
-                Cá nhân này là cầu nối tới sổ gia phả dòng họ khác mà bạn được phép xem.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {person.maternalTargets!.map((t) => (
-                <Button asChild size="sm" key={t.genealogyId}>
-                  <Link href={`/genealogies/${t.genealogyId}/tree`}>
-                    <ExternalLink className="size-3.5" />
-                    Mở gia phả dòng họ ({t.genealogyName})
-                  </Link>
-                </Button>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
       {/* Tiểu sử & Các sổ gia phả ghi danh */}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="border-t-primary border-t-4">
@@ -321,7 +242,6 @@ export default function PersonDetailPage() {
                 <Badge variant="secondary">{getGenderLabel(person.gender)}</Badge>
                 <Badge variant="secondary">{getLivingStatusLabel(person.livingStatus)}</Badge>
                 <Badge variant="outline">{getVerificationLabel(person.verificationStatus)}</Badge>
-                {isLinkedSelf && <Badge>Hồ sơ của chính tôi</Badge>}
               </CardDescription>
             </div>
             {canDeletePerson && (
@@ -586,64 +506,6 @@ export default function PersonDetailPage() {
             )}
           </CardContent>
         </Card>
-
-        {canCreatePerson && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">
-                Đối chiếu xác nhận hai hồ sơ là cùng một người
-              </CardTitle>
-              <CardDescription className="text-xs sm:text-sm">
-                Hệ thống tuyệt đối không tự động gộp hồ sơ chỉ vì trùng họ tên hay năm sinh. Yêu cầu
-                đối chiếu sẽ được Ban quản trị kiểm tra và lưu vào lịch sử.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-3">
-              <FormField htmlFor="merge-target" label="Chọn hồ sơ cần đối chiếu với người này">
-                <select
-                  id="merge-target"
-                  value={targetMergeId}
-                  className={SELECT_CLASS_NAME}
-                  onChange={(e) => setTargetMergeId(e.target.value)}
-                >
-                  <option value="">-- Chọn hồ sơ cá nhân đối chiếu --</option>
-                  {(candidatesData?.items ?? [])
-                    .filter((c) => c.id !== person.id)
-                    .map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.fullName} {c.birthYear ? `(Sinh ${c.birthYear})` : ''}
-                      </option>
-                    ))}
-                </select>
-              </FormField>
-
-              <FormField
-                htmlFor="merge-reason"
-                label="Căn cứ chứng minh hai hồ sơ là cùng một người"
-              >
-                <Input
-                  id="merge-reason"
-                  value={mergeReason}
-                  onChange={(e) => setMergeReason(e.target.value)}
-                  placeholder="Ví dụ: Cùng là cụ bà Trần Thị Lan ghi trong sổ họ Nguyễn và họ Trần"
-                />
-              </FormField>
-
-              <div>
-                <Button
-                  variant="secondary"
-                  onClick={() => proposeMergeMutation.mutate()}
-                  disabled={!targetMergeId || proposeMergeMutation.isPending}
-                >
-                  <Link2 className="size-4" />
-                  {proposeMergeMutation.isPending
-                    ? 'Đang gửi yêu cầu...'
-                    : 'Gửi yêu cầu xác minh cùng một người'}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        )}
       </div>
 
       {/* Ngăn kéo chỉnh sửa tiểu sử */}

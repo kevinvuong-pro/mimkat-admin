@@ -6,9 +6,9 @@ import {
   Scale,
   Users,
   History,
-  Network,
   BookOpen,
   Calendar,
+  UserPlus,
   FolderOpen,
   ShieldCheck,
   MessageCircle,
@@ -91,10 +91,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   const giaphaItems = [
     ...(hasPermission(permissions, 'genealogies', 'read')
-      ? [
-          { icon: BookOpen, title: 'Gia phả', url: '/genealogies' },
-          { icon: Network, url: '/cross-genealogy', title: 'Gia phả liên quan' },
-        ]
+      ? [{ icon: BookOpen, title: 'Gia phả', url: '/genealogies' }]
+      : []),
+    ...(hasPermission(permissions, 'memberships', 'request') ||
+    hasPermission(permissions, 'memberships', 'read')
+      ? [{ icon: UserPlus, url: '/memberships', title: 'Thành viên & Gia nhập' }]
       : []),
     ...(hasPermission(permissions, 'persons', 'read')
       ? [{ icon: Users, url: '/persons', title: 'Hồ sơ cá nhân' }]

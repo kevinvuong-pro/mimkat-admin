@@ -169,14 +169,24 @@ export default function GenealogiesPage() {
             description={
               search
                 ? 'Vui lòng thử tìm với tên họ hoặc quê quán khác.'
-                : 'Chưa có sổ gia phả nào được tạo trong hệ thống.'
+                : 'Bạn chưa tham gia dòng họ nào hoặc chưa được quản trị viên phê duyệt yêu cầu gia nhập.'
             }
             action={
-              !search && canCreateGenealogy ? (
-                <Button size="sm" onClick={() => setShowCreate(true)}>
-                  <Plus className="size-4" />
-                  Lập sổ gia phả đầu tiên
-                </Button>
+              !search ? (
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button asChild size="sm" variant="outline">
+                    <Link href="/memberships">
+                      <Users className="size-4" />
+                      Tìm & Xin gia nhập dòng họ
+                    </Link>
+                  </Button>
+                  {canCreateGenealogy && (
+                    <Button size="sm" onClick={() => setShowCreate(true)}>
+                      <Plus className="size-4" />
+                      Lập sổ gia phả mới
+                    </Button>
+                  )}
+                </div>
               ) : undefined
             }
           />

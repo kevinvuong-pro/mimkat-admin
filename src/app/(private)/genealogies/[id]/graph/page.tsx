@@ -35,8 +35,9 @@ function GenealogyGraphContent() {
   const searchParams = useSearchParams();
 
   const [depth, setDepth] = useState(2);
-  const [includeCross, setIncludeCross] = useState(false);
-  const [centerPersonId, setCenterPersonId] = useState(searchParams.get('centerPersonId') ?? '');
+  const [centerPersonId, setCenterPersonId] = useState(
+    searchParams.get('centerPersonId') ?? searchParams.get('personId') ?? '',
+  );
 
   const genealogyId = params.id;
 
@@ -60,12 +61,11 @@ function GenealogyGraphContent() {
     data: graph,
   } = useQuery({
     enabled: Boolean(centerPersonId),
-    queryKey: ['relationship-graph', genealogyId, centerPersonId, depth, includeCross],
+    queryKey: ['relationship-graph', genealogyId, centerPersonId, depth],
     queryFn: () =>
       getRelationshipGraph(centerPersonId, {
         depth,
         genealogyId,
-        includeCrossGenealogy: includeCross,
       }),
   });
 
@@ -102,7 +102,7 @@ function GenealogyGraphContent() {
       />
 
       <Card className="py-4">
-        <CardContent className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-[1fr_240px_auto] lg:items-end">
+        <CardContent className="grid gap-3.5 sm:grid-cols-2">
           <FormField
             htmlFor="graph-center"
             label="Chọn người cần xem quan hệ"
@@ -142,18 +142,6 @@ function GenealogyGraphContent() {
               <option value={3}>Mở rộng xa (3 bước quan hệ)</option>
             </select>
           </FormField>
-
-          <div className="flex items-center sm:col-span-2 lg:col-span-1 lg:pb-2">
-            <label className="text-foreground flex cursor-pointer items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={includeCross}
-                className="accent-primary size-4 rounded"
-                onChange={(e) => setIncludeCross(e.target.checked)}
-              />
-              Bao gồm họ hàng ở các gia phả liên kết được phép xem
-            </label>
-          </div>
         </CardContent>
       </Card>
 

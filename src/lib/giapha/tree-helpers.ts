@@ -1,5 +1,5 @@
 import { hasPermission } from '@/lib/auth/permissions';
-import type { TreeSpouseView, TraditionalTreeNode, MaternalGenealogyTarget } from '@/types/giapha';
+import type { MembershipRole, TreeSpouseView, TraditionalTreeNode } from '@/types/giapha';
 
 export interface MarriageChildrenGroup {
   key: string;
@@ -78,28 +78,26 @@ export function groupChildrenByMarriage(node: TraditionalTreeNode): MarriageChil
 }
 
 /**
- * Determines whether the "Mở gia phả dòng họ" button may be rendered for a spouse/female node
- * and returns the target route if authorized by the backend.
- */
-export function resolveMaternalNavigationHref(
-  maternalGenealogy: null | undefined | MaternalGenealogyTarget,
-): null | string {
-  if (!maternalGenealogy || !maternalGenealogy.genealogyId) {
-    return null;
-  }
-  return `/genealogies/${maternalGenealogy.genealogyId}/tree`;
-}
-
-/**
  * Global RBAC UI action visibility helper for Genealogy pages.
  */
-export function computeGenealogyUiPermissions(permissions: string[] = []) {
-  const canUpdateGenealogy = hasPermission(permissions, 'genealogies', 'update');
-  const canDeleteGenealogy = hasPermission(permissions, 'genealogies', 'delete');
-  const canCreateRelationship = hasPermission(permissions, 'relationships', 'create');
-  const canUpdateRelationship = hasPermission(permissions, 'relationships', 'update');
-  const canDeleteRelationship = hasPermission(permissions, 'relationships', 'delete');
-  const canManageKinshipRules = hasPermission(permissions, 'kinship', 'manage_rules');
+export function computeGenealogyUiPermissions(
+  permissions: string[] = [],
+  membershipRole?: null | MembershipRole,
+) {
+  const isMemberOnly = membershipRole === 'MEMBER';
+  const isBranchAdminOnly = membershipRole === 'BRANCH_ADMIN';
+
+  const canUpdateGenealogy = !isMemberOnly && hasPermission(permissions, 'genealogies', 'update');
+  const canDeleteGenealogy =
+    !isMemberOnly && !isBranchAdminOnly && hasPermission(permissions, 'genealogies', 'delete');
+  const canCreateRelationship =
+    !isMemberOnly && hasPermission(permissions, 'relationships', 'create');
+  const canUpdateRelationship =
+    !isMemberOnly && hasPermission(permissions, 'relationships', 'update');
+  const canDeleteRelationship =
+    !isMemberOnly && !isBranchAdminOnly && hasPermission(permissions, 'relationships', 'delete');
+  const canManageKinshipRules =
+    !isMemberOnly && !isBranchAdminOnly && hasPermission(permissions, 'kinship', 'manage_rules');
   const canPropose = hasPermission(permissions, 'approvals', 'create');
 
   return {

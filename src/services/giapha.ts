@@ -13,18 +13,20 @@ import type {
   ClanEventItem,
   GenealogyItem,
   MarriageStatus,
+  MembershipRole,
   MediaVisibility,
   PaginatedResult,
   ParentChildType,
+  MembershipStatus,
   TimelineEventItem,
   ApprovalActionType,
   ApprovalRequestItem,
   GenealogyPersonItem,
   GenealogyVisibility,
+  DiscoverGenealogyItem,
   KinshipCustomRuleItem,
-  PersonIdentityLinkItem,
+  GenealogyMembershipItem,
   KinshipResolutionResult,
-  MaternalGenealogyTarget,
   TraditionalTreeResponse,
   RelationshipGraphResponse,
   GenealogyRelationshipsResponse,
@@ -167,28 +169,60 @@ export const deletePerson = (id: string, reason?: string) =>
     apiClient.delete(`/persons/${id}`, { params: reason ? { reason } : undefined }),
   );
 
-export const linkUserPerson = (
-  personId: string,
-  data: { notes?: string; userId: string; isPrimary?: boolean; linkType: 'SELF' | 'MANAGED' },
-) => executeRequest(() => apiClient.post(`/persons/${personId}/link-user`, data));
+// --- Memberships & Join Requests ---
+export const discoverGenealogies = (search?: string) =>
+  executeRequest<DiscoverGenealogyItem[]>(() =>
+    apiClient.get('/memberships/discover', { params: search ? { search } : undefined }),
+  );
 
-export const listIdentityLinks = () =>
-  executeRequest<PersonIdentityLinkItem[]>(() => apiClient.get('/persons/identity-links'));
+export const listMyMemberships = () =>
+  executeRequest<GenealogyMembershipItem[]>(() => apiClient.get('/memberships/my'));
 
-export const proposeIdentityLink = (data: {
-  reason?: string;
-  genealogyId?: string;
-  evidenceText?: string;
-  sourcePersonId: string;
-  targetPersonId: string;
-}) => executeRequest<PersonIdentityLinkItem>(() => apiClient.post('/persons/identity-links', data));
+export const requestMembership = (data: {
+  branchId?: string;
+  genealogyId: string;
+  requestNote?: string;
+}) => executeRequest<GenealogyMembershipItem>(() => apiClient.post('/memberships/request', data));
+
+export const cancelMyMembershipRequest = (membershipId: string) =>
+  executeRequest(() => apiClient.delete(`/memberships/${membershipId}/cancel`));
+
+export const listGenealogyMemberships = (
+  genealogyId: string,
+  params?: { branchId?: string; status?: MembershipStatus },
+) =>
+  executeRequest<GenealogyMembershipItem[]>(() =>
+    apiClient.get(`/memberships/genealogy/${genealogyId}`, { params }),
+  );
+
+export const approveMembership = (
+  membershipId: string,
+  data?: { branchId?: string; reviewNote?: string; role?: MembershipRole },
+) =>
+  executeRequest<GenealogyMembershipItem>(() =>
+    apiClient.post(`/memberships/${membershipId}/approve`, data ?? {}),
+  );
+
+export const rejectMembership = (membershipId: string, data?: { reviewNote?: string }) =>
+  executeRequest<GenealogyMembershipItem>(() =>
+    apiClient.post(`/memberships/${membershipId}/reject`, data ?? {}),
+  );
+
+export const updateMembership = (
+  membershipId: string,
+  data: { role?: MembershipRole; branchId?: null | string },
+) =>
+  executeRequest<GenealogyMembershipItem>(() =>
+    apiClient.patch(`/memberships/${membershipId}`, data),
+  );
+
+export const removeMembership = (membershipId: string) =>
+  executeRequest(() => apiClient.delete(`/memberships/${membershipId}`));
 
 export const getPerson = (id: string) =>
   executeRequest<
     PersonItem & {
       canEdit?: boolean;
-      maternalTargets?: MaternalGenealogyTarget[];
-      userLinks?: Array<{ id: string; userId: string; linkType: string; isPrimary: boolean }>;
       mediaItems?: Array<{
         id: string;
         mimeType: string;
@@ -293,7 +327,7 @@ export const createSibling = (data: {
 export const deleteSibling = (id: string) =>
   executeRequest(() => apiClient.delete(`/relationships/siblings/${id}`));
 
-// --- Tree, Maternal Navigation & Relationship Graph ---
+// --- Tree & Relationship Graph ---
 export const getTraditionalTree = (
   genealogyId: string,
   params?: { branchId?: string; maxDepth?: number; rootPersonId?: string },
@@ -302,23 +336,12 @@ export const getTraditionalTree = (
     apiClient.get(`/tree/genealogy/${genealogyId}/traditional`, { params }),
   );
 
-export const checkMaternalNavigation = (genealogyId: string, personId: string) =>
-  executeRequest<MaternalGenealogyTarget>(() =>
-    apiClient.get(`/tree/genealogy/${genealogyId}/maternal-navigation/${personId}`),
-  );
-
-export const listRelatedGenealogies = (genealogyId: string) =>
-  executeRequest<MaternalGenealogyTarget[]>(() =>
-    apiClient.get(`/tree/genealogy/${genealogyId}/related-genealogies`),
-  );
-
 export const getRelationshipGraph = (
   personId: string,
   params?: {
     depth?: number;
     genealogyId?: string;
     relationKinds?: string;
-    includeCrossGenealogy?: boolean;
   },
 ) =>
   executeRequest<RelationshipGraphResponse>(() =>
@@ -331,7 +354,6 @@ export const resolveKinship = (data: {
   personBId: string;
   genealogyId?: string;
   regionCode?: RegionCode;
-  includeCrossGenealogy?: boolean;
 }) => executeRequest<KinshipResolutionResult>(() => apiClient.post('/kinship/resolve', data));
 
 export const listKinshipRuleSets = () =>
