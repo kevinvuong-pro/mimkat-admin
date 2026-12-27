@@ -90,24 +90,16 @@ export function computeGenealogyUiPermissions(
   const canUpdateGenealogy = !isMemberOnly && hasPermission(permissions, 'genealogies', 'update');
   const canDeleteGenealogy =
     !isMemberOnly && !isBranchAdminOnly && hasPermission(permissions, 'genealogies', 'delete');
-  const canCreateRelationship =
-    !isMemberOnly && hasPermission(permissions, 'relationships', 'create');
-  const canUpdateRelationship =
-    !isMemberOnly && hasPermission(permissions, 'relationships', 'update');
-  const canDeleteRelationship =
-    !isMemberOnly && !isBranchAdminOnly && hasPermission(permissions, 'relationships', 'delete');
   const canManageKinshipRules =
     !isMemberOnly && !isBranchAdminOnly && hasPermission(permissions, 'kinship', 'manage_rules');
   const canPropose = hasPermission(permissions, 'approvals', 'create');
 
   return {
     canPropose,
+    isBranchAdminOnly,
     canDeleteGenealogy,
     canUpdateGenealogy,
-    canCreateRelationship,
-    canDeleteRelationship,
     canManageKinshipRules,
-    canUpdateRelationship,
-    isReadOnlyGuest: !canUpdateGenealogy && !canCreateRelationship && !canPropose,
+    isReadOnlyGuest: !canUpdateGenealogy && !canPropose,
   };
 }

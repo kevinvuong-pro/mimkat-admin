@@ -92,31 +92,24 @@ describe('Frontend GiaPha Tree, Maternal Navigation & Global RBAC UI Permissions
     const guest = computeGenealogyUiPermissions(['genealogies/read']);
     expect(guest.isReadOnlyGuest).toBe(true);
     expect(guest.canUpdateGenealogy).toBe(false);
-    expect(guest.canCreateRelationship).toBe(false);
     expect(guest.canPropose).toBe(false);
 
     const standardUser = computeGenealogyUiPermissions([
       'genealogies/read',
-      'relationships/read',
       'approvals/read',
       'approvals/create',
     ]);
     expect(standardUser.isReadOnlyGuest).toBe(false);
     expect(standardUser.canPropose).toBe(true);
     expect(standardUser.canUpdateGenealogy).toBe(false);
-    expect(standardUser.canCreateRelationship).toBe(false);
 
     const editor = computeGenealogyUiPermissions([
       'genealogies/read',
       'genealogies/update',
-      'relationships/create',
-      'relationships/delete',
       'kinship/manage_rules',
     ]);
     expect(editor.canUpdateGenealogy).toBe(true);
     expect(editor.canDeleteGenealogy).toBe(false);
-    expect(editor.canCreateRelationship).toBe(true);
-    expect(editor.canDeleteRelationship).toBe(true);
     expect(editor.canManageKinshipRules).toBe(true);
 
     // system-admin holds only platform/chat/notifications/audit permissions — zero genealogy intervention
@@ -131,8 +124,6 @@ describe('Frontend GiaPha Tree, Maternal Navigation & Global RBAC UI Permissions
     ]);
     expect(sysAdmin.canUpdateGenealogy).toBe(false);
     expect(sysAdmin.canDeleteGenealogy).toBe(false);
-    expect(sysAdmin.canCreateRelationship).toBe(false);
-    expect(sysAdmin.canDeleteRelationship).toBe(false);
     expect(sysAdmin.canManageKinshipRules).toBe(false);
     expect(sysAdmin.canPropose).toBe(false);
 
@@ -141,15 +132,11 @@ describe('Frontend GiaPha Tree, Maternal Navigation & Global RBAC UI Permissions
       'genealogies/read',
       'genealogies/update',
       'genealogies/delete',
-      'relationships/create',
-      'relationships/delete',
       'kinship/manage_rules',
       'approvals/create',
     ]);
     expect(clanAdmin.canUpdateGenealogy).toBe(true);
     expect(clanAdmin.canDeleteGenealogy).toBe(true);
-    expect(clanAdmin.canCreateRelationship).toBe(true);
-    expect(clanAdmin.canDeleteRelationship).toBe(true);
     expect(clanAdmin.canManageKinshipRules).toBe(true);
     expect(clanAdmin.canPropose).toBe(true);
 
@@ -159,8 +146,6 @@ describe('Frontend GiaPha Tree, Maternal Navigation & Global RBAC UI Permissions
         'genealogies/read',
         'genealogies/update',
         'genealogies/delete',
-        'relationships/create',
-        'relationships/delete',
         'kinship/manage_rules',
         'approvals/create',
       ],
@@ -168,7 +153,6 @@ describe('Frontend GiaPha Tree, Maternal Navigation & Global RBAC UI Permissions
     );
     expect(clanAAdminViewingClanBAsMember.canUpdateGenealogy).toBe(false);
     expect(clanAAdminViewingClanBAsMember.canDeleteGenealogy).toBe(false);
-    expect(clanAAdminViewingClanBAsMember.canCreateRelationship).toBe(false);
     expect(clanAAdminViewingClanBAsMember.canManageKinshipRules).toBe(false);
     expect(clanAAdminViewingClanBAsMember.canPropose).toBe(true);
 
@@ -178,17 +162,14 @@ describe('Frontend GiaPha Tree, Maternal Navigation & Global RBAC UI Permissions
         'genealogies/read',
         'genealogies/update',
         'genealogies/delete',
-        'relationships/create',
-        'relationships/delete',
         'kinship/manage_rules',
         'approvals/create',
       ],
       'BRANCH_ADMIN',
     );
     expect(branchAdminOnClan.canUpdateGenealogy).toBe(true);
-    expect(branchAdminOnClan.canCreateRelationship).toBe(true);
+    expect(branchAdminOnClan.isBranchAdminOnly).toBe(true);
     expect(branchAdminOnClan.canDeleteGenealogy).toBe(false);
-    expect(branchAdminOnClan.canDeleteRelationship).toBe(false);
     expect(branchAdminOnClan.canManageKinshipRules).toBe(false);
   });
 });

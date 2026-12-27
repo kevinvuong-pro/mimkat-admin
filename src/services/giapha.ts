@@ -1,21 +1,14 @@
 import type {
-  Gender,
   AlbumItem,
   MediaItem,
   BranchItem,
-  PersonItem,
   RegionCode,
-  SiblingType,
   CalendarType,
-  LivingStatus,
-  MarriageItem,
   ClanEventItem,
   GenealogyItem,
-  MarriageStatus,
   MembershipRole,
   MediaVisibility,
   PaginatedResult,
-  ParentChildType,
   MembershipStatus,
   TimelineEventItem,
   ApprovalActionType,
@@ -27,7 +20,9 @@ import type {
   GenealogyMembershipItem,
   KinshipResolutionResult,
   TraditionalTreeResponse,
-  GenealogyRelationshipsResponse,
+  AddGenealogyMemberPayload,
+  GenealogyPersonDetailItem,
+  UpdateGenealogyMemberPayload,
 } from '@/types/giapha';
 import { apiClient } from '@/lib/api/api-client';
 import { executeRequest } from '@/lib/api/error-handler';
@@ -97,7 +92,7 @@ export const updateBranch = (
 export const deleteBranch = (genealogyId: string, branchId: string) =>
   executeRequest(() => apiClient.delete(`/genealogies/${genealogyId}/branches/${branchId}`));
 
-// --- Genealogy Persons ---
+// --- Genealogy Persons (Tộc nhân) ---
 export const listGenealogyPersons = (
   genealogyId: string,
   params?: {
@@ -112,62 +107,27 @@ export const listGenealogyPersons = (
     apiClient.get(`/genealogies/${genealogyId}/persons`, { params }),
   );
 
-export const upsertGenealogyPerson = (
-  genealogyId: string,
-  data: {
-    notes?: string;
-    personId: string;
-    branchId?: string;
-    localName?: string;
-    branchRole?: string;
-    isPatrilineal?: boolean;
-    generationIndex?: number;
-    birthOrderInFamily?: number;
-    isPrimaryAncestor?: boolean;
-    privacyLevel?: MediaVisibility;
-  },
-) =>
+export const getGenealogyPerson = (genealogyId: string, personId: string) =>
+  executeRequest<GenealogyPersonDetailItem>(() =>
+    apiClient.get(`/genealogies/${genealogyId}/persons/${personId}`),
+  );
+
+export const addGenealogyPerson = (genealogyId: string, data: AddGenealogyMemberPayload) =>
   executeRequest<GenealogyPersonItem>(() =>
     apiClient.post(`/genealogies/${genealogyId}/persons`, data),
   );
 
+export const updateGenealogyPerson = (
+  genealogyId: string,
+  personId: string,
+  data: UpdateGenealogyMemberPayload,
+) =>
+  executeRequest<GenealogyPersonItem>(() =>
+    apiClient.patch(`/genealogies/${genealogyId}/persons/${personId}`, data),
+  );
+
 export const removeGenealogyPerson = (genealogyId: string, personId: string) =>
   executeRequest(() => apiClient.delete(`/genealogies/${genealogyId}/persons/${personId}`));
-
-// --- Persons & Identity Links ---
-export const listPersons = (params?: { page?: number; limit?: number; search?: string }) =>
-  executeRequest<PaginatedResult<PersonItem>>(() => apiClient.get('/persons', { params }));
-
-export const createPerson = (data: {
-  notes?: string;
-  gender?: Gender;
-  branchId?: string;
-  fullName: string;
-  hometown?: string;
-  biography?: string;
-  birthYear?: number;
-  deathYear?: number;
-  birthPlace?: string;
-  commonName?: string;
-  occupation?: string;
-  burialPlace?: string;
-  genealogyId?: string;
-  courtesyName?: string;
-  birthDateText?: string;
-  deathDateText?: string;
-  historicalNotes?: string;
-  livingStatus?: LivingStatus;
-  birthCalendar?: CalendarType;
-  deathCalendar?: CalendarType;
-}) => executeRequest<PersonItem>(() => apiClient.post('/persons', data));
-
-export const updatePerson = (id: string, data: Partial<Parameters<typeof createPerson>[0]>) =>
-  executeRequest<PersonItem>(() => apiClient.patch(`/persons/${id}`, data));
-
-export const deletePerson = (id: string, reason?: string) =>
-  executeRequest(() =>
-    apiClient.delete(`/persons/${id}`, { params: reason ? { reason } : undefined }),
-  );
 
 // --- Memberships & Join Requests ---
 export const discoverGenealogies = (search?: string) =>
@@ -219,115 +179,7 @@ export const updateMembership = (
 export const removeMembership = (membershipId: string) =>
   executeRequest(() => apiClient.delete(`/memberships/${membershipId}`));
 
-export const getPerson = (id: string) =>
-  executeRequest<
-    PersonItem & {
-      canEdit?: boolean;
-      mediaItems?: Array<{
-        id: string;
-        mimeType: string;
-        isDocument: boolean;
-        title?: null | string;
-        visibility: MediaVisibility;
-      }>;
-      genealogyProfiles?: Array<{
-        id: string;
-        genealogyId: string;
-        branchRole?: null | string;
-        generationIndex?: null | number;
-        branch?: null | { id: string; name: string };
-        genealogy?: { id: string; name: string; slug: string; surname?: null | string };
-      }>;
-      relationships?: {
-        marriages: MarriageItem[];
-        parents: Array<{
-          id: string;
-          relationType: ParentChildType;
-          parent: { id: string; gender: Gender; fullName: string; birthYear?: null | number };
-        }>;
-        children: Array<{
-          id: string;
-          birthOrder?: null | number;
-          relationType: ParentChildType;
-          child: { id: string; gender: Gender; fullName: string; birthYear?: null | number };
-        }>;
-      };
-    }
-  >(() => apiClient.get(`/persons/${id}`));
-
-// --- Relationships & Marriages ---
-export const listGenealogyRelationships = (genealogyId: string) =>
-  executeRequest<GenealogyRelationshipsResponse>(() =>
-    apiClient.get(`/relationships/genealogy/${genealogyId}`),
-  );
-
-export const createParentChild = (data: {
-  notes?: string;
-  childId: string;
-  source?: string;
-  parentId: string;
-  birthOrder?: number;
-  genealogyId: string;
-  marriageId?: string;
-  relationType: ParentChildType;
-}) => executeRequest(() => apiClient.post('/relationships/parent-child', data));
-
-export const updateParentChild = (
-  id: string,
-  data: {
-    notes?: string;
-    source?: string;
-    birthOrder?: null | number;
-    marriageId?: null | string;
-    relationType?: ParentChildType;
-  },
-) => executeRequest(() => apiClient.patch(`/relationships/parent-child/${id}`, data));
-
-export const deleteParentChild = (id: string) =>
-  executeRequest(() => apiClient.delete(`/relationships/parent-child/${id}`));
-
-export const createMarriage = (data: {
-  notes?: string;
-  source?: string;
-  endYear?: number;
-  personAId: string;
-  personBId: string;
-  startYear?: number;
-  genealogyId: string;
-  startDateText?: string;
-  marriageOrderA?: number;
-  marriageOrderB?: number;
-  status?: MarriageStatus;
-}) => executeRequest<MarriageItem>(() => apiClient.post('/relationships/marriages', data));
-
-export const updateMarriage = (
-  id: string,
-  data: {
-    notes?: string;
-    endYear?: number;
-    startYear?: number;
-    marriageOrderA?: number;
-    marriageOrderB?: number;
-    status?: MarriageStatus;
-  },
-) => executeRequest<MarriageItem>(() => apiClient.patch(`/relationships/marriages/${id}`, data));
-
-export const deleteMarriage = (id: string) =>
-  executeRequest(() => apiClient.delete(`/relationships/marriages/${id}`));
-
-export const createSibling = (data: {
-  notes?: string;
-  source?: string;
-  personAId: string;
-  personBId: string;
-  genealogyId: string;
-  siblingType: SiblingType;
-}) => executeRequest(() => apiClient.post('/relationships/siblings', data));
-
-export const deleteSibling = (id: string) =>
-  executeRequest(() => apiClient.delete(`/relationships/siblings/${id}`));
-
-// --- Tree & Relationship Graph ---
+// --- Tree ---
 export const getTraditionalTree = (
   genealogyId: string,
   params?: { branchId?: string; maxDepth?: number; rootPersonId?: string },

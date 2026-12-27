@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Users, MapPin, GitFork, BookOpen } from 'lucide-react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import {
   Sheet,

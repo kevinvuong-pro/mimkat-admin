@@ -17,9 +17,9 @@ import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 
 import { PageHeader } from '@/components/ui/page-header';
+import { listApprovals, listGenealogies } from '@/services/giapha';
 import { listRoles, listUsers, listPermissions } from '@/services/rbac';
 import { hasPermission, canViewAccessControl } from '@/lib/auth/permissions';
-import { listPersons, listApprovals, listGenealogies } from '@/services/giapha';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
@@ -28,7 +28,6 @@ export default function HomePage() {
 
   const permissions = currentUser?.permissions ?? [];
   const canReadGenealogies = hasPermission(permissions, 'genealogies', 'read');
-  const canReadPersons = hasPermission(permissions, 'persons', 'read');
   const canReadKinship = hasPermission(permissions, 'kinship', 'read');
   const canReadApprovals = hasPermission(permissions, 'approvals', 'read');
   const canReadContent = hasPermission(permissions, 'content', 'read');
@@ -42,14 +41,8 @@ export default function HomePage() {
     hasPermission(permissions, 'memberships', 'read');
   const canAccessControl = canViewAccessControl(permissions);
 
-  const isPlatformAdminOnly =
-    !canReadGenealogies && !canReadPersons && !canReadApprovals && canAccessControl;
+  const isPlatformAdminOnly = !canReadGenealogies && !canReadApprovals && canAccessControl;
 
-  const { data: persons } = useQuery({
-    enabled: canReadPersons,
-    queryKey: ['persons', 'dashboard'],
-    queryFn: () => listPersons({ limit: 5 }),
-  });
   const { data: genealogies } = useQuery({
     enabled: canReadGenealogies,
     queryKey: ['genealogies', 'dashboard'],
@@ -91,16 +84,6 @@ export default function HomePage() {
             href: '/genealogies',
             title: 'Sổ gia phả các dòng họ',
             description: 'Mở sổ gia phả, xem phả đồ bên nội, quản lý các chi phái và tộc nhân.',
-          },
-        ]
-      : []),
-    ...(canReadPersons
-      ? [
-          {
-            icon: Users,
-            href: '/persons',
-            title: 'Danh mục hồ sơ cá nhân',
-            description: 'Tra cứu tiểu sử, năm sinh – năm mất Âm/Dương lịch, quê quán và mộ phần.',
           },
         ]
       : []),
@@ -230,7 +213,7 @@ export default function HomePage() {
           </Card>
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           <Card className="border-t-primary border-t-4">
             <CardHeader className="pb-2">
               <CardDescription className="text-xs sm:text-sm">
@@ -239,14 +222,6 @@ export default function HomePage() {
               <CardTitle className="text-2xl font-semibold">
                 {genealogies?.meta.total ?? 0}
               </CardTitle>
-            </CardHeader>
-          </Card>
-          <Card className="border-t-primary/75 border-t-4">
-            <CardHeader className="pb-2">
-              <CardDescription className="text-xs sm:text-sm">
-                Hồ sơ cá nhân đã ghi nhận
-              </CardDescription>
-              <CardTitle className="text-2xl font-semibold">{persons?.meta.total ?? 0}</CardTitle>
             </CardHeader>
           </Card>
           <Card className="border-t-primary/55 border-t-4">

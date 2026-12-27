@@ -1,7 +1,5 @@
 'use client';
 
-import { User, Heart, Scale, GitFork, ArrowLeft, ChevronDown, ChevronRight } from 'lucide-react';
-import '@xyflow/react/dist/style.css';
 import {
   Handle,
   MiniMap,
@@ -11,10 +9,12 @@ import {
   type NodeProps,
   BackgroundVariant,
 } from '@xyflow/react';
+import '@xyflow/react/dist/style.css';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState, useCallback } from 'react';
+import { User, Heart, Scale, GitFork, ArrowLeft, ChevronDown, ChevronRight } from 'lucide-react';
 
 import {
   Dialog,
@@ -29,13 +29,16 @@ import {
   getMarriageStatusLabel,
   toFriendlyVietnameseError,
 } from '@/lib/giapha/vn-labels';
-import { type FamilyFlowNode, buildPatrilinealFlowGraph } from '@/lib/giapha/reactflow-layout';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import type { TraditionalTreeNode } from '@/types/giapha';
-import { EmptyState, ErrorState } from '@/components/ui/state-display';
 import { getGenealogy, getTraditionalTree } from '@/services/giapha';
+import { EmptyState, ErrorState } from '@/components/ui/state-display';
+import { computeGenealogyUiPermissions } from '@/lib/giapha/tree-helpers';
+import { MemberProfileSheet } from '@/components/giapha/member-profile-sheet';
+import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
+import { type FamilyFlowNode, buildPatrilinealFlowGraph } from '@/lib/giapha/reactflow-layout';
 
 function FamilyPersonNodeCard({ data }: NodeProps<FamilyFlowNode>) {
   const { node, hasChildren, isCollapsed, isHighlighted, onSelectPerson, onToggleCollapse } = data;
@@ -134,6 +137,7 @@ export default function TraditionalTreePage() {
   const { id: genealogyId } = useParams<{ id: string }>();
 
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
+  const [profilePersonId, setProfilePersonId] = useState<null | string>(null);
   const [selectedNode, setSelectedNode] = useState<null | TraditionalTreeNode>(null);
 
   const genealogyQuery = useQuery({
@@ -157,6 +161,8 @@ export default function TraditionalTreePage() {
     });
   }, []);
 
+  const permissions = useCurrentUserStore((s) => s.currentUser?.permissions) ?? [];
+
   const treeRoots = treeQuery.data?.roots;
 
   const flowGraph = useMemo(() => {
@@ -171,6 +177,10 @@ export default function TraditionalTreePage() {
   }, [treeRoots, collapsedIds, handleToggleCollapse]);
 
   const genealogy = genealogyQuery.data;
+  const { canDeleteGenealogy } = computeGenealogyUiPermissions(
+    permissions,
+    genealogy?.myMembership?.role,
+  );
 
   return (
     <div data-viewport-fit="true" className="flex min-h-0 flex-1 flex-col gap-4">
@@ -300,14 +310,20 @@ export default function TraditionalTreePage() {
                 )}
 
                 <div className="flex flex-col gap-2 pt-2">
-                  <Button asChild>
-                    <Link href={`/persons/${selectedNode.personId}`}>
-                      <User className="size-4" />
-                      Xem hồ sơ chi tiết
-                    </Link>
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      setProfilePersonId(selectedNode.personId);
+                      setSelectedNode(null);
+                    }}
+                  >
+                    <User className="size-4" />
+                    Xem & chỉnh sửa hồ sơ
                   </Button>
                   <Button asChild variant="outline">
-                    <Link href={`/kinship?personAId=${selectedNode.personId}`}>
+                    <Link
+                      href={`/kinship?genealogyId=${genealogyId}&personAId=${selectedNode.personId}`}
+                    >
                       <Scale className="size-4" />
                       Tra cứu vai vế
                     </Link>
@@ -318,6 +334,15 @@ export default function TraditionalTreePage() {
           )}
         </DialogContent>
       </Dialog>
+
+      <MemberProfileSheet
+        genealogyId={genealogyId}
+        personId={profilePersonId}
+        canDelete={canDeleteGenealogy}
+        branches={genealogy?.branches ?? []}
+        onClose={() => setProfilePersonId(null)}
+        onSelectPerson={(pid) => setProfilePersonId(pid)}
+      />
     </div>
   );
 }

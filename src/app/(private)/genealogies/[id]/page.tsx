@@ -4,7 +4,6 @@ import {
   Plus,
   User,
   Edit3,
-  Heart,
   Users,
   Trash2,
   GitFork,
@@ -18,32 +17,16 @@ import { useState } from 'react';
 import { useParams } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
-import type {
-  SiblingType,
-  MarriageStatus,
-  ParentChildType,
-  GenealogyVisibility,
-} from '@/types/giapha';
 import {
-  listPersons,
   createBranch,
   deleteBranch,
   getGenealogy,
   updateBranch,
-  createSibling,
-  deleteSibling,
-  createMarriage,
-  deleteMarriage,
   updateGenealogy,
-  createParentChild,
-  deleteParentChild,
   listKinshipRuleSets,
   listGenealogyPersons,
-  createApprovalRequest,
   removeGenealogyPerson,
-  upsertGenealogyPerson,
   listGenealogyKinshipRules,
-  listGenealogyRelationships,
   upsertGenealogyKinshipRule,
 } from '@/services/giapha';
 import {
@@ -64,14 +47,7 @@ import {
 } from '@/components/ui/table';
 import {
   getGenderLabel,
-  getParentChildLabel,
-  getSiblingTypeLabel,
-  PARENT_CHILD_LABELS,
-  SIBLING_TYPE_LABELS,
   formatPersonLifespan,
-  getVerificationLabel,
-  getMarriageStatusLabel,
-  MARRIAGE_STATUS_LABELS,
   toFriendlyVietnameseError,
   getGenealogyVisibilityLabel,
 } from '@/lib/giapha/vn-labels';
@@ -85,13 +61,16 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
+import type { GenealogyVisibility } from '@/types/giapha';
 import { SearchInput } from '@/components/ui/search-input';
+import { AddMemberSheet } from '@/components/giapha/add-member-sheet';
 import { EmptyState, ErrorState } from '@/components/ui/state-display';
 import { computeGenealogyUiPermissions } from '@/lib/giapha/tree-helpers';
+import { MemberProfileSheet } from '@/components/giapha/member-profile-sheet';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
-type DetailTab = 'persons' | 'branches' | 'settings' | 'marriages' | 'relationships';
+type DetailTab = 'persons' | 'branches' | 'settings';
 
 const KINSHIP_RULE_KEY_LABELS: Record<string, string> = {
   MOTHER: 'Mẹ ruột',
@@ -110,63 +89,30 @@ export default function GenealogyDetailPage() {
 
   // Filter & pagination for Tộc nhân tab
   const [gpPage, setGpPage] = useState(1);
-
-  // Sibling form state
-  const [sibAId, setSibAId] = useState('');
-  const [sibBId, setSibBId] = useState('');
-  const [childId, setChildId] = useState('');
   const [gpSearch, setGpSearch] = useState('');
-
-  // Relationship form state
-  const [parentId, setParentId] = useState('');
-  const [pcSource, setPcSource] = useState('');
-
-  // Marriage form state
-  const [spouseAId, setSpouseAId] = useState('');
-  const [spouseBId, setSpouseBId] = useState('');
-  const [branchCode, setBranchCode] = useState('');
-
   // Branch state
-  const [branchName, setBranchName] = useState('');
+  const [branchCode, setBranchCode] = useState('');
   const [branchDesc, setBranchDesc] = useState('');
-  const [editingBranchId, setEditingBranchId] = useState<null | string>(null);
+  const [branchName, setBranchName] = useState('');
   const [callTarget, setCallTarget] = useState('');
-  const [gpBranchId, setGpBranchId] = useState('');
-
   // Custom kinship rule state
   const [ruleKey, setRuleKey] = useState('FATHER');
-  const [openAddPc, setOpenAddPc] = useState(false);
   const [gpFilterGen, setGpFilterGen] = useState('');
-  const [gpBirthOrder, setGpBirthOrder] = useState('');
-  const [gpGeneration, setGpGeneration] = useState('');
-  const [pcBirthOrder, setPcBirthOrder] = useState('');
-  const [pcMarriageId, setPcMarriageId] = useState('');
   const [tab, setTab] = useState<DetailTab>('persons');
   const [gpSearchInput, setGpSearchInput] = useState('');
   const [relationLabel, setRelationLabel] = useState('');
   const [gpFilterBranch, setGpFilterBranch] = useState('');
   const [parentBranchId, setParentBranchId] = useState('');
-  const [marriageOrderA, setMarriageOrderA] = useState('1');
-  const [marriageOrderB, setMarriageOrderB] = useState('1');
   const [openAddBranch, setOpenAddBranch] = useState(false);
-
-  // Dialog open states
-  const [openAddPerson, setOpenAddPerson] = useState(false);
-  const [openAddSibling, setOpenAddSibling] = useState(false);
+  // Member sheets
+  const [openAddMember, setOpenAddMember] = useState(false);
   const [openCustomRule, setOpenCustomRule] = useState(false);
-  const [sibType, setSibType] = useState<SiblingType>('FULL');
-  const [gpIsPatrilineal, setGpIsPatrilineal] = useState(true);
-
-  // Add person to genealogy state
-  const [selectedPersonId, setSelectedPersonId] = useState('');
-  const [gpIsPrimaryRoot, setGpIsPrimaryRoot] = useState(false);
-  const [openAddMarriage, setOpenAddMarriage] = useState(false);
-  const [marriageStartYear, setMarriageStartYear] = useState('');
-  const [pcType, setPcType] = useState<ParentChildType>('BIOLOGICAL_FATHER');
-  const [marriageStatus, setMarriageStatus] = useState<MarriageStatus>('CURRENT');
+  const [editingBranchId, setEditingBranchId] = useState<null | string>(null);
+  const [viewingPersonId, setViewingPersonId] = useState<null | string>(null);
 
   const permissions = useCurrentUserStore((s) => s.currentUser?.permissions) ?? [];
   const genealogyId = params.id;
+
   const {
     error,
     data: g,
@@ -179,14 +125,8 @@ export default function GenealogyDetailPage() {
     queryFn: () => getGenealogy(genealogyId),
   });
 
-  const {
-    canPropose,
-    canDeleteGenealogy,
-    canUpdateGenealogy,
-    canCreateRelationship,
-    canDeleteRelationship,
-    canManageKinshipRules,
-  } = computeGenealogyUiPermissions(permissions, g?.myMembership?.role);
+  const { isBranchAdminOnly, canDeleteGenealogy, canUpdateGenealogy, canManageKinshipRules } =
+    computeGenealogyUiPermissions(permissions, g?.myMembership?.role);
 
   // Paginated & filtered persons table
   const { data: gpData, isLoading: loadingGpTable } = useQuery({
@@ -202,23 +142,11 @@ export default function GenealogyDetailPage() {
       }),
   });
 
-  // Full roster for relationship/marriage dropdowns
+  // Full roster for AddMemberSheet dropdowns
   const { data: gpRosterData } = useQuery({
+    enabled: Boolean(genealogyId && g && openAddMember),
     queryKey: ['genealogy-persons', genealogyId, 'roster'],
-    enabled: Boolean(genealogyId && g && (tab === 'relationships' || tab === 'marriages')),
     queryFn: () => listGenealogyPersons(genealogyId, { limit: 100 }),
-  });
-
-  const { data: allPersonsData } = useQuery({
-    queryKey: ['persons', 'all-for-genealogy'],
-    enabled: Boolean(canUpdateGenealogy && openAddPerson),
-    queryFn: () => listPersons({ limit: 100 }),
-  });
-
-  const { data: relData } = useQuery({
-    queryKey: ['genealogy-relationships', genealogyId],
-    enabled: Boolean(genealogyId && g && (tab === 'relationships' || tab === 'marriages')),
-    queryFn: () => listGenealogyRelationships(genealogyId),
   });
 
   const { data: ruleSetsData } = useQuery({
@@ -236,186 +164,15 @@ export default function GenealogyDetailPage() {
   const invalidateAll = () => {
     void queryClient.invalidateQueries({ queryKey: ['genealogy', genealogyId] });
     void queryClient.invalidateQueries({ queryKey: ['genealogy-persons', genealogyId] });
-    void queryClient.invalidateQueries({ queryKey: ['genealogy-relationships', genealogyId] });
-    void queryClient.invalidateQueries({ queryKey: ['traditional-tree', genealogyId] });
+    void queryClient.invalidateQueries({ queryKey: ['tree', genealogyId] });
   };
-
-  const upsertGpMutation = useMutation({
-    onError: (err: unknown) =>
-      toast.error(toFriendlyVietnameseError(err, 'Không thể lưu tộc nhân vào sổ gia phả.')),
-    mutationFn: () =>
-      upsertGenealogyPerson(genealogyId, {
-        personId: selectedPersonId,
-        isPatrilineal: gpIsPatrilineal,
-        branchId: gpBranchId || undefined,
-        isPrimaryAncestor: gpIsPrimaryRoot,
-        generationIndex: gpGeneration ? Number(gpGeneration) : undefined,
-        birthOrderInFamily: gpBirthOrder ? Number(gpBirthOrder) : undefined,
-      }),
-    onSuccess: () => {
-      toast.success('Đã ghi nhận cá nhân vào sổ gia phả');
-      setOpenAddPerson(false);
-      setSelectedPersonId('');
-      setGpGeneration('');
-      setGpBirthOrder('');
-      setGpIsPrimaryRoot(false);
-      invalidateAll();
-    },
-  });
 
   const removeGpMutation = useMutation({
     onError: (err: unknown) =>
-      toast.error(toFriendlyVietnameseError(err, 'Không thể gỡ cá nhân khỏi sổ gia phả.')),
+      toast.error(toFriendlyVietnameseError(err, 'Không thể gỡ tộc nhân khỏi sổ gia phả.')),
     mutationFn: (personId: string) => removeGenealogyPerson(genealogyId, personId),
     onSuccess: () => {
-      toast.success('Đã gỡ cá nhân khỏi sổ gia phả');
-      invalidateAll();
-    },
-  });
-
-  const createPcMutation = useMutation({
-    onError: (err: unknown) =>
-      toast.error(toFriendlyVietnameseError(err, 'Không thể lưu quan hệ Cha mẹ – Con.')),
-    mutationFn: () =>
-      createParentChild({
-        childId,
-        parentId,
-        genealogyId,
-        relationType: pcType,
-        source: pcSource.trim() || undefined,
-        marriageId: pcMarriageId || undefined,
-        birthOrder: pcBirthOrder ? Number(pcBirthOrder) : undefined,
-      }),
-    onSuccess: () => {
-      toast.success('Đã lưu quan hệ Cha mẹ – Con');
-      setOpenAddPc(false);
-      setChildId('');
-      setPcBirthOrder('');
-      setPcSource('');
-      invalidateAll();
-    },
-  });
-
-  const proposePcMutation = useMutation({
-    onError: (err: unknown) =>
-      toast.error(toFriendlyVietnameseError(err, 'Không thể gửi đề xuất quan hệ Cha mẹ – Con.')),
-    mutationFn: () =>
-      createApprovalRequest({
-        genealogyId,
-        actionType: 'CREATE',
-        entityType: 'ParentChildRelationship',
-        reason: pcSource.trim() || 'Thành viên đề xuất bổ sung quan hệ Cha mẹ – Con',
-        proposedData: {
-          childId,
-          parentId,
-          relationType: pcType,
-          marriageId: pcMarriageId || null,
-          birthOrder: pcBirthOrder ? Number(pcBirthOrder) : null,
-        },
-      }),
-    onSuccess: () => {
-      toast.success('Đã gửi đề xuất lên Ban quản trị gia phả để phê duyệt');
-      setOpenAddPc(false);
-      setChildId('');
-      setPcBirthOrder('');
-      setPcSource('');
-    },
-  });
-
-  const deletePcMutation = useMutation({
-    onError: (err: unknown) =>
-      toast.error(toFriendlyVietnameseError(err, 'Không thể xóa quan hệ này.')),
-    mutationFn: (id: string) => deleteParentChild(id),
-    onSuccess: () => {
-      toast.success('Đã xóa quan hệ Cha mẹ – Con');
-      invalidateAll();
-    },
-  });
-
-  const createSiblingMutation = useMutation({
-    onError: (err: unknown) =>
-      toast.error(toFriendlyVietnameseError(err, 'Không thể lưu quan hệ Anh chị em.')),
-    mutationFn: () =>
-      createSibling({
-        genealogyId,
-        personAId: sibAId,
-        personBId: sibBId,
-        siblingType: sibType,
-      }),
-    onSuccess: () => {
-      toast.success('Đã lưu quan hệ Anh chị em');
-      setOpenAddSibling(false);
-      setSibAId('');
-      setSibBId('');
-      invalidateAll();
-    },
-  });
-
-  const deleteSiblingMutation = useMutation({
-    onError: (err: unknown) =>
-      toast.error(toFriendlyVietnameseError(err, 'Không thể xóa quan hệ Anh chị em.')),
-    mutationFn: (id: string) => deleteSibling(id),
-    onSuccess: () => {
-      toast.success('Đã xóa quan hệ Anh chị em');
-      invalidateAll();
-    },
-  });
-
-  const createMarriageMutation = useMutation({
-    onError: (err: unknown) =>
-      toast.error(toFriendlyVietnameseError(err, 'Không thể lưu thông tin hôn nhân.')),
-    mutationFn: () =>
-      createMarriage({
-        genealogyId,
-        personAId: spouseAId,
-        personBId: spouseBId,
-        status: marriageStatus,
-        marriageOrderA: marriageOrderA ? Number(marriageOrderA) : undefined,
-        marriageOrderB: marriageOrderB ? Number(marriageOrderB) : undefined,
-        startYear: marriageStartYear ? Number(marriageStartYear) : undefined,
-      }),
-    onSuccess: () => {
-      toast.success('Đã lưu thông tin cuộc hôn nhân');
-      setOpenAddMarriage(false);
-      setSpouseAId('');
-      setSpouseBId('');
-      setMarriageStartYear('');
-      invalidateAll();
-    },
-  });
-
-  const proposeMarriageMutation = useMutation({
-    onError: (err: unknown) =>
-      toast.error(toFriendlyVietnameseError(err, 'Không thể gửi đề xuất thông tin hôn nhân.')),
-    mutationFn: () =>
-      createApprovalRequest({
-        genealogyId,
-        actionType: 'CREATE',
-        entityType: 'Marriage',
-        reason: 'Thành viên đề xuất bổ sung thông tin hôn nhân',
-        proposedData: {
-          personAId: spouseAId,
-          personBId: spouseBId,
-          status: marriageStatus,
-          marriageOrderA: marriageOrderA ? Number(marriageOrderA) : 1,
-          marriageOrderB: marriageOrderB ? Number(marriageOrderB) : 1,
-          startYear: marriageStartYear ? Number(marriageStartYear) : null,
-        },
-      }),
-    onSuccess: () => {
-      toast.success('Đã gửi đề xuất bổ sung hôn nhân lên Ban quản trị');
-      setOpenAddMarriage(false);
-      setSpouseAId('');
-      setSpouseBId('');
-    },
-  });
-
-  const deleteMarriageMutation = useMutation({
-    onError: (err: unknown) =>
-      toast.error(toFriendlyVietnameseError(err, 'Không thể xóa cuộc hôn nhân.')),
-    mutationFn: (id: string) => deleteMarriage(id),
-    onSuccess: () => {
-      toast.success('Đã xóa thông tin cuộc hôn nhân');
+      toast.success('Đã gỡ tộc nhân khỏi sổ gia phả');
       invalidateAll();
     },
   });
@@ -526,21 +283,16 @@ export default function GenealogyDetailPage() {
   const gpMeta = gpData?.meta;
   const rosterItems = gpRosterData?.items ?? gpItems;
   const branches = g.branches ?? [];
-  const marriagesForSelectedParent = (relData?.marriages ?? []).filter(
-    (m) => m.personAId === parentId || m.personBId === parentId,
-  );
   const canViewSettingsTab = canUpdateGenealogy || canManageKinshipRules;
 
   const tabs: Array<{ id: DetailTab; label: string; hidden?: boolean }> = [
     { id: 'persons', label: `Tộc nhân (${g._count?.persons ?? gpItems.length})` },
-    { id: 'relationships', label: 'Quan hệ gia đình' },
-    { id: 'marriages', label: `Hôn nhân (${g._count?.marriages ?? 0})` },
     { id: 'branches', label: `Chi / Nhánh (${branches.length})` },
     { id: 'settings', hidden: !canViewSettingsTab, label: 'Tộc ước Xưng hô & Cài đặt' },
   ];
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <PageHeader
         title={g.name}
         icon={<BookOpen className="size-5" />}
@@ -567,12 +319,13 @@ export default function GenealogyDetailPage() {
         }
       />
 
-      {/* Thanh chọn chuyên mục lớn, dễ bấm cho người cao tuổi */}
-      <div className="bg-card border-border/80 flex flex-wrap gap-2 rounded-xl border p-2">
+      {/* Thanh chọn chuyên mục */}
+      <div className="bg-card border-border/80 flex flex-wrap gap-2 rounded-xl border p-1.5">
         {tabs
           .filter((t) => !t.hidden)
           .map((t) => (
             <Button
+              size="sm"
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
@@ -587,17 +340,18 @@ export default function GenealogyDetailPage() {
       {tab === 'persons' && (
         <div className="flex flex-col gap-4">
           <Card>
-            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <CardHeader className="flex flex-col gap-3 pb-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <CardTitle className="text-base">Danh sách tộc nhân & phối ngẫu trong sổ</CardTitle>
-                <CardDescription className="text-sm">
-                  Lọc theo họ tên, chi phái hoặc số đời để tìm nhanh từng người trong họ.
+                <CardTitle className="text-base">Danh sách tộc nhân & phối ngẫu</CardTitle>
+                <CardDescription className="text-xs sm:text-sm">
+                  Thêm tộc nhân kèm vị trí (Thủy Tổ, Con cái hoặc Vợ/Chồng) để cây gia phả tự động
+                  cập nhật chính xác.
                 </CardDescription>
               </div>
               {canUpdateGenealogy && (
-                <Button onClick={() => setOpenAddPerson(true)}>
+                <Button size="sm" onClick={() => setOpenAddMember(true)}>
                   <Plus className="size-4" />
-                  Đưa cá nhân vào sổ phả
+                  Thêm tộc nhân vào sổ phả
                 </Button>
               )}
             </CardHeader>
@@ -608,7 +362,7 @@ export default function GenealogyDetailPage() {
                   value={gpSearchInput}
                   clearLabel="Xóa từ khóa"
                   onChange={setGpSearchInput}
-                  placeholder="Nhập họ tên rồi"
+                  placeholder="Nhập họ tên rồi nhấn Enter..."
                   showClear={Boolean(gpSearchInput || gpSearch)}
                   onClear={() => {
                     setGpSearchInput('');
@@ -644,12 +398,12 @@ export default function GenealogyDetailPage() {
                 </select>
               </FormField>
 
-              <FormField htmlFor="gp-gen-filter" label="Đời thứ (Thế hệ)">
+              <FormField label="Đời thứ" htmlFor="gp-gen-filter">
                 <Input
                   type="number"
                   id="gp-gen-filter"
                   value={gpFilterGen}
-                  placeholder="Ví dụ: 1, 2, 3..."
+                  placeholder="Ví dụ: 1, 2..."
                   onChange={(e) => {
                     setGpFilterGen(e.target.value);
                     setGpPage(1);
@@ -672,7 +426,7 @@ export default function GenealogyDetailPage() {
                   }}
                 >
                   <RotateCcw className="size-4" />
-                  Xóa bộ lọc
+                  Xóa lọc
                 </Button>
               </div>
             </CardContent>
@@ -688,91 +442,114 @@ export default function GenealogyDetailPage() {
             <Card>
               <EmptyState
                 icon={<Users className="size-5" />}
-                title="Chưa có tộc nhân nào khớp điều kiện"
-                description="Bạn có thể đưa hồ sơ cá nhân vào sổ gia phả để bắt đầu lập phả đồ."
+                title={
+                  gpSearch || gpFilterBranch || gpFilterGen
+                    ? 'Không tìm thấy tộc nhân khớp bộ lọc'
+                    : 'Sổ gia phả chưa có tộc nhân nào'
+                }
+                description={
+                  gpSearch || gpFilterBranch || gpFilterGen
+                    ? 'Hãy thử xóa bộ lọc hoặc tìm với từ khóa khác.'
+                    : 'Nhấn “Thêm tộc nhân vào sổ phả” để khởi tạo Thủy Tổ hoặc thêm con cháu đầu tiên.'
+                }
+                action={
+                  canUpdateGenealogy && !gpSearch && !gpFilterBranch && !gpFilterGen ? (
+                    <Button size="sm" onClick={() => setOpenAddMember(true)}>
+                      <Plus className="size-4" />
+                      Thêm tộc nhân đầu tiên
+                    </Button>
+                  ) : undefined
+                }
               />
             </Card>
           ) : (
             <>
               <Card className="overflow-hidden">
                 <CardContent className="p-0">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="px-4 text-sm">Họ và tên</TableHead>
-                        <TableHead className="px-4 text-sm">Đời & Chi nhánh</TableHead>
-                        <TableHead className="px-4 text-sm">Giới tính & Năm sinh</TableHead>
-                        <TableHead className="px-4 text-right text-sm">Thao tác</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {gpItems.map((gp) => {
-                        const displayName = gp.localName || gp.person.fullName;
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="px-4 text-sm">Họ và tên</TableHead>
+                          <TableHead className="px-4 text-sm">Đời & Chi nhánh</TableHead>
+                          <TableHead className="px-4 text-sm">Giới tính & Năm sinh</TableHead>
+                          <TableHead className="px-4 text-right text-sm">Thao tác</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {gpItems.map((gp) => {
+                          const displayName = gp.localName || gp.person.fullName;
 
-                        return (
-                          <TableRow key={gp.id}>
-                            <TableCell className="px-4 py-3.5 whitespace-normal">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <Link
-                                  href={`/persons/${gp.personId}`}
-                                  className="text-sm font-semibold hover:underline"
-                                >
-                                  {displayName}
-                                </Link>
-                                {gp.isPrimaryAncestor && <Badge>Thủy Tổ gốc</Badge>}
-                                {!gp.isPatrilineal && (
-                                  <Badge variant="outline">Dâu / Rể / Ngoại tộc</Badge>
-                                )}
-                              </div>
-                            </TableCell>
+                          return (
+                            <TableRow key={gp.id}>
+                              <TableCell className="px-4 py-3 whitespace-normal">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => setViewingPersonId(gp.personId)}
+                                    className="text-left text-sm font-semibold hover:underline"
+                                  >
+                                    {displayName}
+                                  </button>
+                                  {gp.isPrimaryAncestor && <Badge>Thủy Tổ gốc</Badge>}
+                                  {!gp.isPatrilineal && (
+                                    <Badge variant="outline">Dâu / Rể / Ngoại tộc</Badge>
+                                  )}
+                                </div>
+                              </TableCell>
 
-                            <TableCell className="px-4 py-3.5">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                {gp.generationIndex !== null && gp.generationIndex !== undefined ? (
-                                  <Badge variant="secondary">Đời thứ {gp.generationIndex}</Badge>
-                                ) : (
-                                  <span className="text-muted-foreground text-sm">
-                                    Chưa ghi đời
-                                  </span>
-                                )}
-                                {gp.branch && <Badge variant="outline">{gp.branch.name}</Badge>}
-                                {gp.birthOrderInFamily ? (
-                                  <span className="text-muted-foreground text-sm">
-                                    • Con {gp.birthOrderInFamily}
-                                  </span>
-                                ) : null}
-                              </div>
-                            </TableCell>
+                              <TableCell className="px-4 py-3">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {gp.generationIndex !== null &&
+                                  gp.generationIndex !== undefined ? (
+                                    <Badge variant="secondary">Đời thứ {gp.generationIndex}</Badge>
+                                  ) : (
+                                    <span className="text-muted-foreground text-xs">
+                                      Chưa ghi đời
+                                    </span>
+                                  )}
+                                  {gp.branch && <Badge variant="outline">{gp.branch.name}</Badge>}
+                                  {gp.birthOrderInFamily ? (
+                                    <span className="text-muted-foreground text-xs">
+                                      • Con {gp.birthOrderInFamily}
+                                    </span>
+                                  ) : null}
+                                </div>
+                              </TableCell>
 
-                            <TableCell className="text-muted-foreground px-4 py-3.5 text-sm">
-                              {getGenderLabel(gp.person.gender)} • {formatPersonLifespan(gp.person)}
-                            </TableCell>
+                              <TableCell className="text-muted-foreground px-4 py-3 text-sm">
+                                {getGenderLabel(gp.person.gender)} •{' '}
+                                {formatPersonLifespan(gp.person)}
+                              </TableCell>
 
-                            <TableCell className="px-4 py-3.5 text-right">
-                              <div className="flex flex-wrap justify-end gap-2">
-                                <Button asChild size="sm" variant="outline">
-                                  <Link href={`/persons/${gp.personId}`}>
+                              <TableCell className="px-4 py-3 text-right">
+                                <div className="flex flex-wrap justify-end gap-2">
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => setViewingPersonId(gp.personId)}
+                                  >
                                     <User className="size-3.5" />
-                                    Xem hồ sơ
-                                  </Link>
-                                </Button>
-                                {canDeleteGenealogy && (
-                                  <ConfirmActionButton
-                                    label="Gỡ khỏi sổ"
-                                    confirmLabel="Đồng ý gỡ"
-                                    icon={<Trash2 className="size-3.5" />}
-                                    title={`Gỡ "${displayName}" khỏi sổ gia phả?`}
-                                    onConfirm={() => removeGpMutation.mutate(gp.personId)}
-                                    description="Hồ sơ cá nhân gốc vẫn được giữ an toàn trong hệ thống, chỉ gỡ liên kết khỏi cuốn sổ gia phả này."
-                                  />
-                                )}
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
+                                    Xem / Sửa
+                                  </Button>
+                                  {canDeleteGenealogy && (
+                                    <ConfirmActionButton
+                                      label="Gỡ"
+                                      confirmLabel="Đồng ý gỡ"
+                                      icon={<Trash2 className="size-3.5" />}
+                                      title={`Gỡ "${displayName}" khỏi sổ gia phả?`}
+                                      onConfirm={() => removeGpMutation.mutate(gp.personId)}
+                                      description="Tộc nhân sẽ được gỡ khỏi danh sách và cây gia phả của sổ này."
+                                    />
+                                  )}
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
                 </CardContent>
               </Card>
 
@@ -791,269 +568,13 @@ export default function GenealogyDetailPage() {
         </div>
       )}
 
-      {/* CHUYÊN MỤC 2: QUAN HỆ CHA MẸ – CON & ANH CHỊ EM */}
-      {tab === 'relationships' && (
-        <div className="flex flex-col gap-5">
-          {(canCreateRelationship || canPropose) && (
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Button onClick={() => setOpenAddPc(true)}>
-                <Plus className="size-4" />
-                {canCreateRelationship
-                  ? 'Ghi nhận quan hệ Cha mẹ – Con'
-                  : 'Đề xuất bổ sung Cha mẹ – Con'}
-              </Button>
-              {canCreateRelationship && (
-                <Button variant="outline" onClick={() => setOpenAddSibling(true)}>
-                  <Plus className="size-4" />
-                  Ghi nhận Anh chị em bổ sung
-                </Button>
-              )}
-            </div>
-          )}
-
-          <Card className="overflow-hidden">
-            <CardHeader>
-              <CardTitle className="text-base">
-                Quan hệ Cha mẹ – Con ({relData?.parentChildren.length ?? 0})
-              </CardTitle>
-              <CardDescription className="text-sm">
-                Bao gồm cha/mẹ ruột, cha/mẹ nuôi, cha dượng/mẹ kế và gắn rõ cuộc hôn nhân khi một
-                người cha có nhiều vợ.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="p-0">
-              {(relData?.parentChildren ?? []).length === 0 ? (
-                <EmptyState
-                  icon={<Users className="size-5" />}
-                  title="Chưa ghi nhận quan hệ Cha mẹ – Con nào"
-                  description="Nhấn nút “Ghi nhận quan hệ Cha mẹ – Con” phía trên để nối các đời trong phả đồ."
-                />
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="px-4 text-sm">Cha / Mẹ</TableHead>
-                      <TableHead className="px-4 text-sm">Người con</TableHead>
-                      <TableHead className="px-4 text-sm">Loại quan hệ & Thứ tự</TableHead>
-                      <TableHead className="px-4 text-sm">Trạng thái</TableHead>
-                      {canDeleteRelationship && (
-                        <TableHead className="px-4 text-right text-sm">Thao tác</TableHead>
-                      )}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {(relData?.parentChildren ?? []).map((rel) => (
-                      <TableRow key={rel.id}>
-                        <TableCell className="px-4 py-3 text-sm font-semibold">
-                          <Link className="hover:underline" href={`/persons/${rel.parentId}`}>
-                            {rel.parent.fullName}
-                          </Link>
-                        </TableCell>
-                        <TableCell className="px-4 py-3 text-sm font-semibold">
-                          <Link className="hover:underline" href={`/persons/${rel.childId}`}>
-                            {rel.child.fullName}
-                          </Link>
-                        </TableCell>
-                        <TableCell className="px-4 py-3 text-sm whitespace-normal">
-                          <span className="font-medium">
-                            {getParentChildLabel(rel.relationType)}
-                          </span>
-                          {rel.birthOrder ? ` • Con ${rel.birthOrder}` : ''}
-                          {rel.source ? (
-                            <span className="text-muted-foreground block text-xs">
-                              Nguồn: {rel.source}
-                            </span>
-                          ) : null}
-                        </TableCell>
-                        <TableCell className="px-4 py-3">
-                          <Badge variant="outline" className="text-xs">
-                            {getVerificationLabel(rel.status)}
-                          </Badge>
-                        </TableCell>
-                        {canDeleteRelationship && (
-                          <TableCell className="px-4 py-3 text-right">
-                            <ConfirmActionButton
-                              label="Xóa"
-                              confirmLabel="Đồng ý xóa"
-                              icon={<Trash2 className="size-3.5" />}
-                              title="Xóa mối quan hệ Cha mẹ – Con này?"
-                              onConfirm={() => deletePcMutation.mutate(rel.id)}
-                              description={`Xóa liên kết giữa "${rel.parent.fullName}" và "${rel.child.fullName}" khỏi sổ gia phả.`}
-                            />
-                          </TableCell>
-                        )}
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
-
-          {(relData?.siblings.length ?? 0) > 0 && (
-            <Card className="overflow-hidden">
-              <CardHeader>
-                <CardTitle className="text-base">
-                  Quan hệ Anh chị em đã ghi nhận trực tiếp ({relData?.siblings.length ?? 0})
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-0">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="px-4 text-sm">Anh / Chị / Em</TableHead>
-                      <TableHead className="px-4 text-sm">Loại quan hệ</TableHead>
-                      {canDeleteRelationship && (
-                        <TableHead className="px-4 text-right text-sm">Thao tác</TableHead>
-                      )}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {(relData?.siblings ?? []).map((s) => (
-                      <TableRow key={s.id}>
-                        <TableCell className="px-4 py-3 text-base font-semibold">
-                          {s.personA.fullName} ↔ {s.personB.fullName}
-                        </TableCell>
-                        <TableCell className="px-4 py-3 text-sm">
-                          {getSiblingTypeLabel(s.siblingType)}
-                        </TableCell>
-                        {canDeleteRelationship && (
-                          <TableCell className="px-4 py-3 text-right">
-                            <ConfirmActionButton
-                              label="Xóa"
-                              confirmLabel="Đồng ý xóa"
-                              title="Xóa quan hệ Anh chị em này?"
-                              icon={<Trash2 className="size-3.5" />}
-                              onConfirm={() => deleteSiblingMutation.mutate(s.id)}
-                              description={`Xóa liên kết anh chị em giữa "${s.personA.fullName}" và "${s.personB.fullName}".`}
-                            />
-                          </TableCell>
-                        )}
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          )}
-        </div>
-      )}
-
-      {/* CHUYÊN MỤC 3: QUẢN LÝ HÔN NHÂN & ĐA THÊ */}
-      {tab === 'marriages' && (
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-muted-foreground text-sm">
-              Hỗ trợ đầy đủ trường hợp một người có nhiều đời vợ hoặc chồng và phân định rõ các con
-              sinh ra từ từng cuộc hôn nhân.
-            </p>
-            {(canCreateRelationship || canPropose) && (
-              <Button onClick={() => setOpenAddMarriage(true)}>
-                <Heart className="size-4" />
-                {canCreateRelationship ? 'Ghi nhận cuộc hôn nhân' : 'Đề xuất thông tin hôn nhân'}
-              </Button>
-            )}
-          </div>
-
-          <Card className="overflow-hidden">
-            <CardHeader>
-              <CardTitle className="text-base">
-                Các cuộc hôn nhân trong sổ ({relData?.marriages.length ?? 0})
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-              {(relData?.marriages ?? []).length === 0 ? (
-                <EmptyState
-                  icon={<Heart className="size-5" />}
-                  title="Chưa ghi nhận cuộc hôn nhân nào"
-                  description="Nhấn nút “Ghi nhận cuộc hôn nhân” để lưu thông tin phối ngẫu và thứ tự đời vợ/chồng."
-                />
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="px-4 text-sm">Vợ – Chồng</TableHead>
-                      <TableHead className="px-4 text-sm">Thứ tự & Tình trạng</TableHead>
-                      <TableHead className="px-4 text-sm">Các con thuộc cuộc hôn nhân</TableHead>
-                      {canDeleteRelationship && (
-                        <TableHead className="px-4 text-right text-sm">Thao tác</TableHead>
-                      )}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {(relData?.marriages ?? []).map((m) => {
-                      const uniqueChildren = [
-                        ...new Map((m.children ?? []).map((c) => [c.childId, c.child])).values(),
-                      ];
-                      return (
-                        <TableRow key={m.id}>
-                          <TableCell className="px-4 py-3.5 whitespace-normal">
-                            <div className="flex flex-wrap items-center gap-1.5 text-base font-semibold">
-                              <Link className="hover:underline" href={`/persons/${m.personAId}`}>
-                                {m.personA.fullName}
-                              </Link>
-                              <Heart className="text-primary size-4 shrink-0" />
-                              <Link className="hover:underline" href={`/persons/${m.personBId}`}>
-                                {m.personB.fullName}
-                              </Link>
-                            </div>
-                            {m.startYear ? (
-                              <span className="text-muted-foreground text-xs">
-                                Kết hôn năm {m.startYear}
-                              </span>
-                            ) : null}
-                          </TableCell>
-                          <TableCell className="px-4 py-3.5">
-                            <div className="flex flex-wrap gap-1.5">
-                              {m.marriageOrderA ? (
-                                <Badge variant="secondary">
-                                  Đời hôn nhân thứ {m.marriageOrderA}
-                                </Badge>
-                              ) : null}
-                              <Badge variant="outline">{getMarriageStatusLabel(m.status)}</Badge>
-                            </div>
-                          </TableCell>
-                          <TableCell className="px-4 py-3.5 text-sm whitespace-normal">
-                            {uniqueChildren.length > 0 ? (
-                              <span>
-                                <strong>{uniqueChildren.length} con:</strong>{' '}
-                                {uniqueChildren.map((c) => c.fullName).join(', ')}
-                              </span>
-                            ) : (
-                              <span className="text-muted-foreground">
-                                Chưa gắn con riêng cho cuộc hôn nhân này
-                              </span>
-                            )}
-                          </TableCell>
-                          {canDeleteRelationship && (
-                            <TableCell className="px-4 py-3.5 text-right">
-                              <ConfirmActionButton
-                                label="Xóa"
-                                confirmLabel="Đồng ý xóa"
-                                icon={<Trash2 className="size-3.5" />}
-                                title="Xóa thông tin cuộc hôn nhân này?"
-                                onConfirm={() => deleteMarriageMutation.mutate(m.id)}
-                                description={`Xóa ghi chép hôn nhân giữa "${m.personA.fullName}" và "${m.personB.fullName}".`}
-                              />
-                            </TableCell>
-                          )}
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      {/* CHUYÊN MỤC 4: CHI PHÁI */}
+      {/* CHUYÊN MỤC 2: CHI PHÁI */}
       {tab === 'branches' && (
         <div className="flex flex-col gap-4">
           {canDeleteGenealogy && (
             <div className="flex flex-wrap gap-2.5">
               <Button
+                size="sm"
                 onClick={() => {
                   resetBranchForm();
                   setOpenAddBranch(true);
@@ -1085,7 +606,7 @@ export default function GenealogyDetailPage() {
                       <div>
                         <CardTitle className="text-base font-bold">{b.name}</CardTitle>
                         {b.code && (
-                          <CardDescription className="text-sm">
+                          <CardDescription className="text-xs">
                             Mã ký hiệu: {b.code}
                           </CardDescription>
                         )}
@@ -1104,7 +625,7 @@ export default function GenealogyDetailPage() {
                         <strong className="text-foreground">{b.headPerson.fullName}</strong>
                       </div>
                     ) : (
-                      <p className="text-muted-foreground text-sm">
+                      <p className="text-muted-foreground text-xs">
                         {b.description || 'Chi / nhánh thuộc sổ gia phả dòng họ.'}
                       </p>
                     )}
@@ -1144,7 +665,7 @@ export default function GenealogyDetailPage() {
         </div>
       )}
 
-      {/* CHUYÊN MỤC 5: TỘC ƯỚC XƯNG HÔ & CÀI ĐẶT */}
+      {/* CHUYÊN MỤC 3: TỘC ƯỚC XƯNG HÔ & CÀI ĐẶT */}
       {tab === 'settings' && canViewSettingsTab && (
         <div className="flex flex-col gap-5">
           {canUpdateGenealogy && (
@@ -1154,7 +675,7 @@ export default function GenealogyDetailPage() {
                   <Settings className="text-primary size-5" />
                   Cài đặt hiển thị & Bộ quy tắc xưng hô chuẩn
                 </CardTitle>
-                <CardDescription className="text-sm">
+                <CardDescription className="text-xs sm:text-sm">
                   Thay đổi sẽ được lưu ngay để áp dụng cho toàn bộ thành viên khi tra cứu sổ phả.
                 </CardDescription>
               </CardHeader>
@@ -1188,12 +709,6 @@ export default function GenealogyDetailPage() {
                   <select
                     id="setting-ruleset"
                     className={SELECT_CLASS_NAME}
-                    value={
-                      g.defaultRuleSet?.id ??
-                      (ruleSetsData?.ruleSets ?? []).find((rs) => rs.scope.startsWith('NATIONAL'))
-                        ?.id ??
-                      ''
-                    }
                     disabled={
                       !(ruleSetsData?.ruleSets ?? []).some((rs) => rs.scope.startsWith('NATIONAL'))
                     }
@@ -1203,6 +718,12 @@ export default function GenealogyDetailPage() {
                         defaultRuleSetId: e.target.value,
                       });
                     }}
+                    value={
+                      g.defaultRuleSet?.id ??
+                      (ruleSetsData?.ruleSets ?? []).find((rs) => rs.scope.startsWith('NATIONAL'))
+                        ?.id ??
+                      ''
+                    }
                   >
                     {(ruleSetsData?.ruleSets ?? [])
                       .filter((rs) => rs.scope.startsWith('NATIONAL'))
@@ -1223,13 +744,13 @@ export default function GenealogyDetailPage() {
                 <CardTitle className="text-base">
                   Cách xưng hô riêng theo truyền thống dòng họ ({customRules.length})
                 </CardTitle>
-                <CardDescription className="text-sm">
+                <CardDescription className="text-xs sm:text-sm">
                   Cho phép tùy chỉnh tiếng gọi truyền thống của quê hương (ví dụ gọi cha là Thầy, mẹ
                   là U, cô là O...).
                 </CardDescription>
               </div>
               {canManageKinshipRules && (
-                <Button variant="outline" onClick={() => setOpenCustomRule(true)}>
+                <Button size="sm" variant="outline" onClick={() => setOpenCustomRule(true)}>
                   <Plus className="size-4" />
                   Thêm cách gọi riêng
                 </Button>
@@ -1261,429 +782,28 @@ export default function GenealogyDetailPage() {
         </div>
       )}
 
-      {/* ================= CÁC NGĂN KÉO NHẬP LIỆU RÕ RÀNG ================= */}
+      {/* Ngăn kéo thêm tộc nhân mới kèm vị trí trên cây */}
+      <AddMemberSheet
+        branches={branches}
+        open={openAddMember}
+        roster={rosterItems}
+        genealogyId={genealogyId}
+        onOpenChange={setOpenAddMember}
+        isBranchAdminOnly={isBranchAdminOnly}
+        defaultBranchId={g.myMembership?.branchId}
+      />
 
-      {/* 1. Đưa cá nhân vào sổ gia phả */}
-      <Sheet open={openAddPerson} onOpenChange={setOpenAddPerson}>
-        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
-          <SheetHeader className="border-b px-5 py-4 pr-10">
-            <SheetTitle className="text-base font-semibold">
-              Đưa hồ sơ cá nhân vào sổ gia phả
-            </SheetTitle>
-            <SheetDescription className="text-xs sm:text-sm">
-              Chọn cá nhân đã có hồ sơ để ghi danh vào cuốn sổ gia phả này cùng số đời và chi phái.
-            </SheetDescription>
-          </SheetHeader>
-          <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-5 py-4">
-            <FormField required htmlFor="add-gp-person" label="Chọn hồ sơ cá nhân">
-              <select
-                id="add-gp-person"
-                value={selectedPersonId}
-                className={SELECT_CLASS_NAME}
-                onChange={(e) => setSelectedPersonId(e.target.value)}
-              >
-                <option value="">-- Chọn cá nhân --</option>
-                {(allPersonsData?.items ?? []).map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.fullName} {p.birthYear ? `(Sinh ${p.birthYear})` : ''}
-                  </option>
-                ))}
-              </select>
-            </FormField>
+      {/* Ngăn kéo xem & chỉnh sửa hồ sơ tộc nhân */}
+      <MemberProfileSheet
+        branches={branches}
+        genealogyId={genealogyId}
+        personId={viewingPersonId}
+        canDelete={canDeleteGenealogy}
+        onClose={() => setViewingPersonId(null)}
+        onSelectPerson={(pid) => setViewingPersonId(pid)}
+      />
 
-            <FormField htmlFor="add-gp-branch" label="Thuộc Chi / nhánh">
-              <select
-                id="add-gp-branch"
-                value={gpBranchId}
-                className={SELECT_CLASS_NAME}
-                onChange={(e) => setGpBranchId(e.target.value)}
-              >
-                <option value="">Chưa phân vào chi cụ thể</option>
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-
-            <div className="grid gap-3.5 sm:grid-cols-2">
-              <FormField htmlFor="add-gp-gen" label="Đời thứ (Thế hệ)" hint="Ví dụ: Thủy Tổ là 1">
-                <Input
-                  type="number"
-                  id="add-gp-gen"
-                  value={gpGeneration}
-                  placeholder="Ví dụ: 5"
-                  onChange={(e) => setGpGeneration(e.target.value)}
-                />
-              </FormField>
-
-              <FormField
-                label="Con thứ mấy"
-                htmlFor="add-gp-order"
-                hint="Thứ tự sinh trong gia đình"
-              >
-                <Input
-                  type="number"
-                  id="add-gp-order"
-                  value={gpBirthOrder}
-                  placeholder="Ví dụ: 1, 2..."
-                  onChange={(e) => setGpBirthOrder(e.target.value)}
-                />
-              </FormField>
-            </div>
-
-            <label className="flex cursor-pointer items-center gap-2.5 text-sm">
-              <input
-                type="checkbox"
-                checked={gpIsPatrilineal}
-                className="accent-primary size-4"
-                onChange={(e) => setGpIsPatrilineal(e.target.checked)}
-              />
-              Thuộc huyết thống bên nội của dòng họ (Bỏ chọn nếu là Dâu / Rể)
-            </label>
-
-            <label className="flex cursor-pointer items-center gap-2.5 text-sm">
-              <input
-                type="checkbox"
-                checked={gpIsPrimaryRoot}
-                className="accent-primary size-4"
-                onChange={(e) => setGpIsPrimaryRoot(e.target.checked)}
-              />
-              Đặt làm Cụ Thủy Tổ gốc mặc định trên phả đồ
-            </label>
-          </div>
-          <SheetFooter className="flex-row justify-end gap-2 border-t px-5 py-3.5">
-            <Button type="button" variant="outline" onClick={() => setOpenAddPerson(false)}>
-              Hủy bỏ
-            </Button>
-            <Button
-              type="button"
-              onClick={() => upsertGpMutation.mutate()}
-              disabled={!selectedPersonId || upsertGpMutation.isPending}
-            >
-              {upsertGpMutation.isPending ? 'Đang lưu...' : 'Lưu vào sổ gia phả'}
-            </Button>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
-
-      {/* 2. Ghi nhận quan hệ Cha mẹ – Con */}
-      <Sheet open={openAddPc} onOpenChange={setOpenAddPc}>
-        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
-          <SheetHeader className="border-b px-5 py-4 pr-10">
-            <SheetTitle className="text-base font-semibold">
-              {canCreateRelationship
-                ? 'Ghi nhận quan hệ Cha mẹ – Con'
-                : 'Đề xuất bổ sung quan hệ Cha mẹ – Con'}
-            </SheetTitle>
-            <SheetDescription className="text-xs sm:text-sm">
-              Nếu người cha có nhiều vợ, hãy chọn rõ cuộc hôn nhân để phả đồ xếp người con đúng về
-              người mẹ tương ứng.
-            </SheetDescription>
-          </SheetHeader>
-          <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-5 py-4">
-            <FormField required htmlFor="pc-parent" label="Chọn Cha hoặc Mẹ">
-              <select
-                id="pc-parent"
-                value={parentId}
-                className={SELECT_CLASS_NAME}
-                onChange={(e) => {
-                  setParentId(e.target.value);
-                  setPcMarriageId('');
-                }}
-              >
-                <option value="">-- Chọn Cha / Mẹ --</option>
-                {rosterItems.map((gp) => (
-                  <option key={gp.personId} value={gp.personId}>
-                    {gp.localName || gp.person.fullName}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-
-            <FormField required htmlFor="pc-child" label="Chọn Người con">
-              <select
-                id="pc-child"
-                value={childId}
-                className={SELECT_CLASS_NAME}
-                onChange={(e) => setChildId(e.target.value)}
-              >
-                <option value="">-- Chọn Người con --</option>
-                {rosterItems.map((gp) => (
-                  <option key={gp.personId} value={gp.personId}>
-                    {gp.localName || gp.person.fullName}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-
-            <FormField required htmlFor="pc-type" label="Loại quan hệ">
-              <select
-                id="pc-type"
-                value={pcType}
-                className={SELECT_CLASS_NAME}
-                onChange={(e) => setPcType(e.target.value as ParentChildType)}
-              >
-                {Object.entries(PARENT_CHILD_LABELS).map(([k, label]) => (
-                  <option key={k} value={k}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-
-            <FormField htmlFor="pc-marriage" label="Sinh ra từ cuộc hôn nhân (Khuyên chọn nếu có)">
-              <select
-                id="pc-marriage"
-                value={pcMarriageId}
-                className={SELECT_CLASS_NAME}
-                onChange={(e) => setPcMarriageId(e.target.value)}
-              >
-                <option value="">-- Chưa chọn / Không áp dụng --</option>
-                {marriagesForSelectedParent.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.personA.fullName} & {m.personB.fullName}
-                    {m.marriageOrderA ? ` (Đời hôn nhân thứ ${m.marriageOrderA})` : ''}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-
-            <div className="grid gap-3.5 sm:grid-cols-2">
-              <FormField htmlFor="pc-order" label="Thứ tự sinh (1, 2, 3...)">
-                <Input
-                  id="pc-order"
-                  type="number"
-                  value={pcBirthOrder}
-                  placeholder="Ví dụ: 1"
-                  onChange={(e) => setPcBirthOrder(e.target.value)}
-                />
-              </FormField>
-              <FormField htmlFor="pc-source" label="Nguồn tư liệu / Ghi chú">
-                <Input
-                  id="pc-source"
-                  value={pcSource}
-                  placeholder="Ví dụ: Phả cũ năm 1960"
-                  onChange={(e) => setPcSource(e.target.value)}
-                />
-              </FormField>
-            </div>
-          </div>
-          <SheetFooter className="flex-row justify-end gap-2 border-t px-5 py-3.5">
-            <Button type="button" variant="outline" onClick={() => setOpenAddPc(false)}>
-              Hủy bỏ
-            </Button>
-            {canCreateRelationship ? (
-              <Button
-                type="button"
-                onClick={() => createPcMutation.mutate()}
-                disabled={!parentId || !childId || createPcMutation.isPending}
-              >
-                {createPcMutation.isPending ? 'Đang lưu...' : 'Lưu quan hệ'}
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                onClick={() => proposePcMutation.mutate()}
-                disabled={!parentId || !childId || proposePcMutation.isPending}
-              >
-                {proposePcMutation.isPending ? 'Đang gửi...' : 'Gửi đề xuất phê duyệt'}
-              </Button>
-            )}
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
-
-      {/* 3. Ghi nhận Anh chị em bổ sung */}
-      <Sheet open={openAddSibling} onOpenChange={setOpenAddSibling}>
-        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
-          <SheetHeader className="border-b px-5 py-4 pr-10">
-            <SheetTitle className="text-base font-semibold">
-              Ghi nhận quan hệ Anh chị em trực tiếp
-            </SheetTitle>
-            <SheetDescription className="text-xs sm:text-sm">
-              Chỉ cần dùng khi phả cũ chưa tìm được hồ sơ cha mẹ nhưng biết chắc hai người là anh
-              chị em.
-            </SheetDescription>
-          </SheetHeader>
-          <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-5 py-4">
-            <FormField required htmlFor="sib-a" label="Người thứ nhất">
-              <select
-                id="sib-a"
-                value={sibAId}
-                className={SELECT_CLASS_NAME}
-                onChange={(e) => setSibAId(e.target.value)}
-              >
-                <option value="">-- Chọn cá nhân --</option>
-                {rosterItems.map((gp) => (
-                  <option key={gp.personId} value={gp.personId}>
-                    {gp.localName || gp.person.fullName}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-            <FormField required htmlFor="sib-b" label="Người thứ hai">
-              <select
-                id="sib-b"
-                value={sibBId}
-                className={SELECT_CLASS_NAME}
-                onChange={(e) => setSibBId(e.target.value)}
-              >
-                <option value="">-- Chọn cá nhân --</option>
-                {rosterItems.map((gp) => (
-                  <option key={gp.personId} value={gp.personId}>
-                    {gp.localName || gp.person.fullName}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-            <FormField required htmlFor="sib-type" label="Loại quan hệ anh chị em">
-              <select
-                id="sib-type"
-                value={sibType}
-                className={SELECT_CLASS_NAME}
-                onChange={(e) => setSibType(e.target.value as SiblingType)}
-              >
-                {Object.entries(SIBLING_TYPE_LABELS).map(([k, label]) => (
-                  <option key={k} value={k}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-          </div>
-          <SheetFooter className="flex-row justify-end gap-2 border-t px-5 py-3.5">
-            <Button type="button" variant="outline" onClick={() => setOpenAddSibling(false)}>
-              Hủy bỏ
-            </Button>
-            <Button
-              type="button"
-              onClick={() => createSiblingMutation.mutate()}
-              disabled={!sibAId || !sibBId || createSiblingMutation.isPending}
-            >
-              Lưu quan hệ Anh chị em
-            </Button>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
-
-      {/* 4. Ghi nhận cuộc hôn nhân */}
-      <Sheet open={openAddMarriage} onOpenChange={setOpenAddMarriage}>
-        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
-          <SheetHeader className="border-b px-5 py-4 pr-10">
-            <SheetTitle className="text-base font-semibold">
-              {canCreateRelationship
-                ? 'Ghi nhận cuộc hôn nhân'
-                : 'Đề xuất bổ sung thông tin hôn nhân'}
-            </SheetTitle>
-            <SheetDescription className="text-xs sm:text-sm">
-              Ghi rõ thứ tự đời vợ / chồng (1, 2, 3...) nếu một người có nhiều cuộc hôn nhân.
-            </SheetDescription>
-          </SheetHeader>
-          <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-5 py-4">
-            <FormField required htmlFor="m-a" label="Người thứ nhất (Chồng hoặc Vợ)">
-              <select
-                id="m-a"
-                value={spouseAId}
-                className={SELECT_CLASS_NAME}
-                onChange={(e) => setSpouseAId(e.target.value)}
-              >
-                <option value="">-- Chọn người thứ nhất --</option>
-                {rosterItems.map((gp) => (
-                  <option key={gp.personId} value={gp.personId}>
-                    {gp.localName || gp.person.fullName}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-            <FormField required htmlFor="m-b" label="Người thứ hai (Vợ hoặc Chồng)">
-              <select
-                id="m-b"
-                value={spouseBId}
-                className={SELECT_CLASS_NAME}
-                onChange={(e) => setSpouseBId(e.target.value)}
-              >
-                <option value="">-- Chọn người thứ hai --</option>
-                {rosterItems.map((gp) => (
-                  <option key={gp.personId} value={gp.personId}>
-                    {gp.localName || gp.person.fullName}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-
-            <div className="grid gap-3.5 sm:grid-cols-2">
-              <FormField htmlFor="m-status" label="Tình trạng hôn nhân">
-                <select
-                  id="m-status"
-                  value={marriageStatus}
-                  className={SELECT_CLASS_NAME}
-                  onChange={(e) => setMarriageStatus(e.target.value as MarriageStatus)}
-                >
-                  {Object.entries(MARRIAGE_STATUS_LABELS).map(([k, label]) => (
-                    <option key={k} value={k}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </FormField>
-              <FormField htmlFor="m-year" label="Năm kết hôn (nếu biết)">
-                <Input
-                  id="m-year"
-                  type="number"
-                  placeholder="Ví dụ: 1975"
-                  value={marriageStartYear}
-                  onChange={(e) => setMarriageStartYear(e.target.value)}
-                />
-              </FormField>
-            </div>
-
-            <div className="grid gap-3.5 sm:grid-cols-2">
-              <FormField htmlFor="m-order-a" label="Đời hôn nhân thứ mấy (Người 1)">
-                <Input
-                  type="number"
-                  id="m-order-a"
-                  value={marriageOrderA}
-                  onChange={(e) => setMarriageOrderA(e.target.value)}
-                />
-              </FormField>
-              <FormField htmlFor="m-order-b" label="Đời hôn nhân thứ mấy (Người 2)">
-                <Input
-                  type="number"
-                  id="m-order-b"
-                  value={marriageOrderB}
-                  onChange={(e) => setMarriageOrderB(e.target.value)}
-                />
-              </FormField>
-            </div>
-          </div>
-          <SheetFooter className="flex-row justify-end gap-2 border-t px-5 py-3.5">
-            <Button type="button" variant="outline" onClick={() => setOpenAddMarriage(false)}>
-              Hủy bỏ
-            </Button>
-            {canCreateRelationship ? (
-              <Button
-                type="button"
-                onClick={() => createMarriageMutation.mutate()}
-                disabled={!spouseAId || !spouseBId || createMarriageMutation.isPending}
-              >
-                Lưu cuộc hôn nhân
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                onClick={() => proposeMarriageMutation.mutate()}
-                disabled={!spouseAId || !spouseBId || proposeMarriageMutation.isPending}
-              >
-                Gửi đề xuất phê duyệt
-              </Button>
-            )}
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
-
-      {/* 5. Lập / Chỉnh sửa Chi / nhánh */}
+      {/* Ngăn kéo lập / chỉnh sửa Chi / nhánh */}
       <Sheet
         open={openAddBranch}
         onOpenChange={(open) => {
@@ -1767,7 +887,7 @@ export default function GenealogyDetailPage() {
         </SheetContent>
       </Sheet>
 
-      {/* 6. Thêm quy tắc xưng hô riêng */}
+      {/* Ngăn kéo thêm quy tắc xưng hô riêng */}
       <Sheet open={openCustomRule} onOpenChange={setOpenCustomRule}>
         <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
           <SheetHeader className="border-b px-5 py-4 pr-10">

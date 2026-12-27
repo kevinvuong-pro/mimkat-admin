@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import type { RegionCode, KinshipResolutionResult } from '@/types/giapha';
 import { FormField, SELECT_CLASS_NAME } from '@/components/giapha/giapha-shared';
-import { listPersons, resolveKinship, listGenealogies } from '@/services/giapha';
+import { resolveKinship, listGenealogies, listGenealogyPersons } from '@/services/giapha';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
 function KinshipLookupContent() {
@@ -33,9 +33,14 @@ function KinshipLookupContent() {
     queryKey: ['genealogies', 'kinship-select'],
     queryFn: () => listGenealogies({ limit: 50 }),
   });
+
+  const genealogies = genealogiesData?.items ?? [];
+  const effectiveGenealogyId = genealogyId || genealogies[0]?.id || '';
+
   const { data: personsData, isLoading: loadingPersons } = useQuery({
-    queryKey: ['persons', 'kinship-select'],
-    queryFn: () => listPersons({ limit: 100 }),
+    enabled: Boolean(effectiveGenealogyId),
+    queryKey: ['genealogy-persons', effectiveGenealogyId, 'kinship-select'],
+    queryFn: () => listGenealogyPersons(effectiveGenealogyId, { limit: 100 }),
   });
 
   const resolveMutation = useMutation({
@@ -46,7 +51,7 @@ function KinshipLookupContent() {
         regionCode,
         personAId: pair?.a ?? personAId,
         personBId: pair?.b ?? personBId,
-        genealogyId: genealogyId || undefined,
+        genealogyId: effectiveGenealogyId || undefined,
       }),
     onSuccess: (res) => setResult(res),
   });
@@ -61,8 +66,11 @@ function KinshipLookupContent() {
     }
   };
 
-  const persons = personsData?.items ?? [];
-  const genealogies = genealogiesData?.items ?? [];
+  const persons = (personsData?.items ?? []).map((gp) => ({
+    id: gp.personId,
+    birthYear: gp.person.birthYear,
+    fullName: gp.localName || gp.person.fullName,
+  }));
   const personNameById = new Map(persons.map((p) => [p.id, p.fullName]));
 
   const nameA = personNameById.get(result?.personAId ?? personAId) ?? 'Người A';
@@ -131,14 +139,18 @@ function KinshipLookupContent() {
             </select>
           </FormField>
 
-          <FormField htmlFor="kin-gen" label="Phạm vi sổ gia phả ưu tiên">
+          <FormField htmlFor="kin-gen" label="Phạm vi sổ gia phả">
             <select
               id="kin-gen"
-              value={genealogyId}
+              value={effectiveGenealogyId}
               className={SELECT_CLASS_NAME}
-              onChange={(e) => setGenealogyId(e.target.value)}
+              onChange={(e) => {
+                setGenealogyId(e.target.value);
+                setPersonAId('');
+                setPersonBId('');
+                setResult(null);
+              }}
             >
-              <option value="">Tất cả các sổ gia phả bạn được quyền xem</option>
               {genealogies.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.name}

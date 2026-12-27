@@ -235,6 +235,135 @@ export interface SiblingEdgeItem {
   personB: { id: string; gender: Gender; fullName: string };
 }
 
+export type MemberPositionType = 'ROOT' | 'CHILD' | 'SPOUSE';
+
+export interface GenealogyPersonDetailItem extends GenealogyPersonItem {
+  canEdit: boolean;
+  siblings: Array<{
+    id: string;
+    siblingType: SiblingType;
+    sibling: {
+      id: string;
+      gender: Gender;
+      fullName: string;
+      birthYear?: null | number;
+    };
+  }>;
+  children: Array<{
+    id: string;
+    birthOrder?: null | number;
+    marriageId?: null | string;
+    relationType: ParentChildType;
+    child: {
+      id: string;
+      gender: Gender;
+      fullName: string;
+      birthYear?: null | number;
+      deathYear?: null | number;
+      livingStatus: LivingStatus;
+    };
+  }>;
+  parents: Array<{
+    id: string;
+    birthOrder?: null | number;
+    marriageId?: null | string;
+    relationType: ParentChildType;
+    parent: {
+      id: string;
+      gender: Gender;
+      fullName: string;
+      birthYear?: null | number;
+      deathYear?: null | number;
+      livingStatus: LivingStatus;
+    };
+  }>;
+  marriages: Array<{
+    id: string;
+    childrenCount: number;
+    status: MarriageStatus;
+    endYear?: null | number;
+    startYear?: null | number;
+    marriageOrder?: null | number;
+    spouse: {
+      id: string;
+      gender: Gender;
+      fullName: string;
+      birthYear?: null | number;
+      deathYear?: null | number;
+      livingStatus: LivingStatus;
+    };
+  }>;
+}
+
+export interface AddGenealogyMemberPayload {
+  notes?: string;
+  gender?: Gender;
+  fullName: string;
+  branchId?: string;
+  hometown?: string;
+  parentId?: string;
+  spouseId?: string;
+  biography?: string;
+  birthYear?: number;
+  deathYear?: number;
+  localName?: string;
+  birthPlace?: string;
+  branchRole?: string;
+  commonName?: string;
+  marriageId?: string;
+  occupation?: string;
+  burialPlace?: string;
+  courtesyName?: string;
+  birthDateText?: string;
+  deathDateText?: string;
+  marriageOrder?: number;
+  isPatrilineal?: boolean;
+  allowDuplicate?: boolean;
+  generationIndex?: number;
+  historicalNotes?: string;
+  marriageStartYear?: number;
+  birthOrderInFamily?: number;
+  isPrimaryAncestor?: boolean;
+  livingStatus?: LivingStatus;
+  birthCalendar?: CalendarType;
+  deathCalendar?: CalendarType;
+  marriageStartDateText?: string;
+  privacyLevel?: MediaVisibility;
+  relationType?: ParentChildType;
+  marriageStatus?: MarriageStatus;
+  positionType: MemberPositionType;
+}
+
+export interface UpdateGenealogyMemberPayload {
+  notes?: string;
+  gender?: Gender;
+  fullName?: string;
+  hometown?: string;
+  biography?: string;
+  birthYear?: number;
+  deathYear?: number;
+  localName?: string;
+  birthPlace?: string;
+  branchRole?: string;
+  commonName?: string;
+  occupation?: string;
+  burialPlace?: string;
+  courtesyName?: string;
+  birthDateText?: string;
+  deathDateText?: string;
+  genealogyNotes?: string;
+  isPatrilineal?: boolean;
+  branchId?: null | string;
+  generationIndex?: number;
+  historicalNotes?: string;
+  birthOrderInFamily?: number;
+  isPrimaryAncestor?: boolean;
+  livingStatus?: LivingStatus;
+  birthCalendar?: CalendarType;
+  deathCalendar?: CalendarType;
+  privacyLevel?: MediaVisibility;
+}
+
 export interface GenealogyRelationshipsResponse {
   marriages: MarriageItem[];
   siblings: SiblingEdgeItem[];
