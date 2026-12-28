@@ -1,6 +1,5 @@
 import type {
   Gender,
-  SiblingType,
   CalendarType,
   LivingStatus,
   MarriageStatus,
@@ -61,14 +60,6 @@ export const MARRIAGE_STATUS_LABELS: Record<MarriageStatus, string> = {
   WIDOWED: 'Một người đã qua đời',
 };
 
-export const SIBLING_TYPE_LABELS: Record<SiblingType, string> = {
-  ADOPTIVE: 'Anh chị em nuôi',
-  FULL: 'Anh chị em ruột (cùng cha mẹ)',
-  UNKNOWN: 'Anh chị em (chưa rõ chi tiết)',
-  MATERNAL_HALF: 'Anh chị em cùng mẹ khác cha',
-  PATERNAL_HALF: 'Anh chị em cùng cha khác mẹ',
-};
-
 export const APPROVAL_STATUS_LABELS: Record<string, string> = {
   REJECTED: 'Đã từ chối',
   APPROVED: 'Đã phê duyệt',
@@ -80,26 +71,21 @@ export const APPROVAL_ACTION_LABELS: Record<string | ApprovalActionType, string>
   DELETE: 'Xóa thông tin',
   CREATE: 'Thêm mới thông tin',
   UPDATE: 'Cập nhật thông tin',
-  MOVE_BRANCH: 'Chuyển chi / nhánh',
   CHANGE_GENERATION: 'Điều chỉnh số đời (thế hệ)',
 };
 
 export const ENTITY_TYPE_LABELS: Record<string, string> = {
   Album: 'Bộ sưu tập ảnh',
   Genealogy: 'Sổ gia phả',
-  Person: 'Hồ sơ cá nhân',
+  Person: 'Hồ sơ thành viên',
   Role: 'Vai trò phân quyền',
   Marriage: 'Quan hệ hôn nhân',
-  Branch: 'Chi / nhánh dòng họ',
   ClanEvent: 'Sự kiện & Ngày giỗ',
   MediaItem: 'Tư liệu & Tài liệu',
   Permission: 'Quyền hạn hệ thống',
   UserRole: 'Phân quyền tài khoản',
   ApprovalRequest: 'Đề xuất chỉnh sửa',
   TimelineEvent: 'Mốc lịch sử dòng họ',
-  GenealogyPerson: 'Tộc nhân trong sổ phả',
-  SiblingRelationship: 'Quan hệ anh chị em',
-  GenealogyKinshipRule: 'Quy tắc xưng hô dòng họ',
   ParentChildRelationship: 'Quan hệ cha mẹ – con',
   GenealogyMembership: 'Thành viên & Yêu cầu gia nhập',
 };
@@ -126,23 +112,6 @@ export const TIMELINE_CATEGORY_LABELS: Record<string, string> = {
   ANCESTRAL_HALL: 'Xây dựng / Trùng tu Từ đường',
 };
 
-export const LINEAGE_SIDE_LABELS: Record<string, string> = {
-  SELF: 'Chính bản thân',
-  PATERNAL: 'Họ hàng bên Nội',
-  UNKNOWN: 'Chưa xác định nhánh',
-  COLLATERAL: 'Họ hàng theo nhánh',
-  SIBLING: 'Anh chị em trong gia đình',
-  AFFINAL: 'Quan hệ thông gia / Hôn nhân',
-  DIRECT: 'Quan hệ trực hệ (Ông bà – Cha mẹ – Con cháu)',
-};
-
-export const SENIORITY_LABELS: Record<string, string> = {
-  LOWER: 'Vai dưới (Bề dưới)',
-  EQUAL: 'Ngang hàng / Cùng vai',
-  HIGHER: 'Vai trên (Bậc bề trên)',
-  UNKNOWN: 'Chưa đủ thông tin phân vai',
-};
-
 const DATA_FIELD_LABELS: Record<string, string> = {
   name: 'Tên gọi',
   reason: 'Lý do',
@@ -151,7 +120,6 @@ const DATA_FIELD_LABELS: Record<string, string> = {
   notes: 'Ghi chú',
   title: 'Tiêu đề',
   type: 'Phân loại',
-  code: 'Mã ký hiệu',
   action: 'Hành động',
   eventMonth: 'Tháng',
   gender: 'Giới tính',
@@ -167,7 +135,6 @@ const DATA_FIELD_LABELS: Record<string, string> = {
   fullName: 'Họ và tên',
   birthPlace: 'Nơi sinh',
   resource: 'Tài nguyên',
-  branchId: 'Chi / nhánh',
   endYear: 'Năm kết thúc',
   source: 'Nguồn tư liệu',
   eventYear: 'Năm diễn ra',
@@ -176,45 +143,30 @@ const DATA_FIELD_LABELS: Record<string, string> = {
   genealogyId: 'Sổ gia phả',
   personId: 'Hồ sơ cá nhân',
   childId: 'Hồ sơ người con',
-  headPersonId: 'Trưởng chi',
   originPlace: 'Nguyên quán',
   parentId: 'Hồ sơ cha / mẹ',
   personBId: 'Người thứ hai',
   roles: 'Danh sách vai trò',
-  isPrimary: 'Liên kết chính',
   marriageId: 'Cuộc hôn nhân',
   personAId: 'Người thứ nhất',
-  slug: 'Đường dẫn định danh',
-  CommonName: 'Tên thường gọi',
   commonName: 'Tên thường gọi',
   location: 'Địa điểm tổ chức',
-  orderIndex: 'Thứ tự sắp xếp',
   description: 'Mô tả chi tiết',
-  localName: 'Tên gọi trong họ',
   dateText: 'Thời gian ghi nhận',
   userId: 'Tài khoản thành viên',
   visibility: 'Phạm vi hiển thị',
-  branchRole: 'Vai trò trong chi',
   isRecurring: 'Lặp lại hằng năm',
   privacyLevel: 'Mức độ riêng tư',
-  accessLevel: 'Mức quyền truy cập',
   startDateText: 'Thời điểm kết hôn',
   generationIndex: 'Đời thứ (Thế hệ)',
   livingStatus: 'Tình trạng hiện tại',
   occupation: 'Nghề nghiệp / Chức vụ',
-  relationNote: 'Ghi chú mối liên hệ',
   burialPlace: 'Nơi an táng / Mộ phần',
   deathDateText: 'Ngày mất / Ngày giỗ',
-  historyNotes: 'Ghi chép lịch sử chi',
-  parentBranchId: 'Trực thuộc chi cha',
-  siblingType: 'Loại quan hệ anh chị em',
-  evidenceText: 'Căn cứ tư liệu đối chiếu',
   relationType: 'Loại quan hệ cha mẹ – con',
-  targetPersonId: 'Hồ sơ đối chiếu thứ hai',
   verificationStatus: 'Trạng thái xác thực',
   birthDateText: 'Ngày sinh ghi theo phả cũ',
   isPatrilineal: 'Thuộc huyết thống bên nội',
-  sourcePersonId: 'Hồ sơ đối chiếu thứ nhất',
   courtesyName: 'Tên tự / Tên hiệu / Tên thụy',
   isPrimaryAncestor: 'Thủy Tổ gốc của dòng họ',
   historicalNotes: 'Tư liệu & Ghi chép lịch sử',
@@ -258,11 +210,6 @@ export function getMarriageStatusLabel(value?: null | string): string {
   return MARRIAGE_STATUS_LABELS[value as MarriageStatus] ?? value;
 }
 
-export function getSiblingTypeLabel(value?: null | string): string {
-  if (!value) return 'Anh chị em';
-  return SIBLING_TYPE_LABELS[value as SiblingType] ?? value;
-}
-
 export function getApprovalStatusLabel(value?: null | string): string {
   if (!value) return 'Đang chờ duyệt';
   return APPROVAL_STATUS_LABELS[value] ?? value;
@@ -286,32 +233,6 @@ export function getEventTypeLabel(value?: null | string): string {
 export function getTimelineCategoryLabel(value?: null | string): string {
   if (!value) return 'Sự kiện lịch sử';
   return TIMELINE_CATEGORY_LABELS[value] ?? value;
-}
-
-export function getLineageSideLabel(value?: null | string): string {
-  if (!value) return 'Chưa xác định';
-  return LINEAGE_SIDE_LABELS[value] ?? value;
-}
-
-export function getSeniorityLabel(value?: null | string): string {
-  if (!value) return 'Chưa xác định';
-  return SENIORITY_LABELS[value] ?? value;
-}
-
-/**
- * Generates a URL-safe ASCII slug from a Vietnamese clan title so elderly users
- * never need to type technical URL slugs manually.
- */
-export function slugifyVietnamese(input: string): string {
-  return input
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'd')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 80);
 }
 
 /**
@@ -393,7 +314,6 @@ function formatSingleFieldValue(key: string, val: unknown): string {
       return getMediaVisibilityLabel(val);
     }
     if (key === 'relationType') return getParentChildLabel(val);
-    if (key === 'siblingType') return getSiblingTypeLabel(val);
     if (key === 'status' || key === 'verificationStatus') {
       return (
         MARRIAGE_STATUS_LABELS[val as MarriageStatus] ??

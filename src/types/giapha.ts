@@ -22,7 +22,6 @@ export type ParentChildType =
   | 'BIOLOGICAL_FATHER'
   | 'BIOLOGICAL_MOTHER';
 export type MarriageStatus = 'ENDED' | 'CURRENT' | 'UNKNOWN' | 'WIDOWED';
-export type SiblingType = 'FULL' | 'UNKNOWN' | 'ADOPTIVE' | 'MATERNAL_HALF' | 'PATERNAL_HALF';
 export type ApprovalActionType = 'CREATE' | 'DELETE' | 'UPDATE' | 'CHANGE_GENERATION';
 
 export interface PaginatedResult<T> {
@@ -85,7 +84,9 @@ export interface PersonItem {
   id: string;
   gender: Gender;
   fullName: string;
+  genealogyId: string;
   notes?: null | string;
+  isPatrilineal: boolean;
   birthDay?: null | number;
   deathDay?: null | number;
   hometown?: null | string;
@@ -97,6 +98,7 @@ export interface PersonItem {
   birthPlace?: null | string;
   commonName?: null | string;
   deathMonth?: null | number;
+  isPrimaryAncestor: boolean;
   livingStatus: LivingStatus;
   occupation?: null | string;
   burialPlace?: null | string;
@@ -105,8 +107,11 @@ export interface PersonItem {
   deathCalendar?: CalendarType;
   birthDateText?: null | string;
   deathDateText?: null | string;
+  privacyLevel: MediaVisibility;
+  generationIndex?: null | number;
   historicalNotes?: null | string;
   birthDatePrecision?: DatePrecision;
+  birthOrderInFamily?: null | number;
   deathDatePrecision?: DatePrecision;
   verificationStatus: VerificationStatus;
 }
@@ -130,81 +135,10 @@ export interface GenealogyItem {
   };
 }
 
-export interface GenealogyPersonItem {
-  id: string;
-  personId: string;
-  person: PersonItem;
-  genealogyId: string;
-  notes?: null | string;
-  isPatrilineal: boolean;
-  localName?: null | string;
-  isPrimaryAncestor: boolean;
-  privacyLevel: MediaVisibility;
-  generationIndex?: null | number;
-  birthOrderInFamily?: null | number;
-  verificationStatus: VerificationStatus;
-}
-
-export interface ParentChildEdgeItem {
-  id: string;
-  childId: string;
-  parentId: string;
-  genealogyId: string;
-  notes?: null | string;
-  source?: null | string;
-  birthOrder?: null | number;
-  marriageId?: null | string;
-  status: VerificationStatus;
-  relationType: ParentChildType;
-  child: { id: string; gender: Gender; fullName: string };
-  parent: { id: string; gender: Gender; fullName: string };
-}
-
-export interface MarriageItem {
-  id: string;
-  personAId: string;
-  personBId: string;
-  genealogyId: string;
-  notes?: null | string;
-  source?: null | string;
-  status: MarriageStatus;
-  endYear?: null | number;
-  startYear?: null | number;
-  startDateText?: null | string;
-  marriageOrderA?: null | number;
-  marriageOrderB?: null | number;
-  verificationStatus: VerificationStatus;
-  personA: { id: string; gender: Gender; fullName: string };
-  personB: { id: string; gender: Gender; fullName: string };
-}
-
-export interface SiblingEdgeItem {
-  id: string;
-  personAId: string;
-  personBId: string;
-  genealogyId: string;
-  notes?: null | string;
-  source?: null | string;
-  siblingType: SiblingType;
-  status: VerificationStatus;
-  personA: { id: string; gender: Gender; fullName: string };
-  personB: { id: string; gender: Gender; fullName: string };
-}
-
 export type MemberPositionType = 'ROOT' | 'CHILD' | 'SPOUSE';
 
-export interface GenealogyPersonDetailItem extends GenealogyPersonItem {
+export interface PersonDetailItem extends PersonItem {
   canEdit: boolean;
-  siblings: Array<{
-    id: string;
-    siblingType: SiblingType;
-    sibling: {
-      id: string;
-      gender: Gender;
-      fullName: string;
-      birthYear?: null | number;
-    };
-  }>;
   children: Array<{
     id: string;
     notes?: null | string;
@@ -269,7 +203,6 @@ export interface AddGenealogyMemberPayload {
   biography?: string;
   birthYear?: number;
   deathYear?: number;
-  localName?: string;
   birthPlace?: string;
   commonName?: string;
   marriageId?: string;
@@ -297,31 +230,29 @@ export interface AddGenealogyMemberPayload {
 }
 
 export interface UpdateGenealogyMemberPayload {
-  notes?: string;
   gender?: Gender;
   fullName?: string;
-  hometown?: string;
-  biography?: string;
-  birthYear?: number;
-  deathYear?: number;
-  localName?: string;
-  birthPlace?: string;
-  commonName?: string;
-  occupation?: string;
-  burialPlace?: string;
-  courtesyName?: string;
-  birthDateText?: string;
-  deathDateText?: string;
-  genealogyNotes?: string;
+  notes?: null | string;
   isPatrilineal?: boolean;
-  generationIndex?: number;
-  historicalNotes?: string;
-  birthOrderInFamily?: number;
+  hometown?: null | string;
+  biography?: null | string;
+  birthYear?: null | number;
+  deathYear?: null | number;
+  birthPlace?: null | string;
+  commonName?: null | string;
+  occupation?: null | string;
+  burialPlace?: null | string;
   isPrimaryAncestor?: boolean;
   livingStatus?: LivingStatus;
   birthCalendar?: CalendarType;
+  courtesyName?: null | string;
   deathCalendar?: CalendarType;
+  birthDateText?: null | string;
+  deathDateText?: null | string;
   privacyLevel?: MediaVisibility;
+  generationIndex?: null | number;
+  historicalNotes?: null | string;
+  birthOrderInFamily?: null | number;
 }
 
 export interface CreateMarriagePayload {
@@ -409,11 +340,23 @@ export interface TraditionalTreeNode {
   birthOrderInFamily: null | number;
 }
 
+export interface UnlinkedTreeMember {
+  gender: Gender;
+  fullName: string;
+  personId: string;
+  livingStatus: string;
+  isPatrilineal: boolean;
+  birthYear: null | number;
+  deathYear: null | number;
+  generationIndex: null | number;
+}
+
 export interface TraditionalTreeResponse {
   mode: string;
   genealogyId: string;
   totalPersons: number;
   roots: TraditionalTreeNode[];
+  unlinkedMembers: UnlinkedTreeMember[];
 }
 
 export interface ApprovalRequestItem {

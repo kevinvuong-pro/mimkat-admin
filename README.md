@@ -5,6 +5,9 @@ A modern admin dashboard built with Next.js 16, React 19, and TypeScript.
 ## Features
 
 - 🎨 Modern UI with Tailwind CSS, Radix UI, and shadcn/ui components
+- 🌳 Genealogy management (`/genealogies`, `/genealogies/[id]`) with patrilineal React Flow tree, generation list view, search, expand/collapse, unlinked member warnings, quick add child/spouse shortcuts, and member profile sheets
+- 👥 Membership join requests and clan approvals (`/memberships`, `/approvals`) with edit/cancel/delete for own pending proposals
+- 📅 Clan events & lunar anniversaries (`/events`), historical timeline (`/timeline`), and signed-URL archive (`/archive`)
 - 📊 Home dashboard with unread summaries, active sessions, account status, and permission-aware quick actions (`/home`)
 - 📊 Data tables with sorting, filtering, and pagination
 - 🌙 Light, Dark, and System modes with 4 theme presets (Default, Brutalist, Soft Pop, Tangerine) and layout controls

@@ -3,7 +3,6 @@ import { it, expect, describe } from 'vitest';
 import {
   getGenderLabel,
   EVENT_TYPE_LABELS,
-  slugifyVietnamese,
   getEntityTypeLabel,
   getParentChildLabel,
   formatPersonLifespan,
@@ -18,11 +17,6 @@ describe('vn-labels Vietnamese genealogy helpers', () => {
     expect(getGenderLabel('FEMALE')).toBe('Nữ');
     expect(getParentChildLabel('BIOLOGICAL_MOTHER')).toBe('Mẹ ruột');
     expect(getEntityTypeLabel('ParentChildRelationship')).toBe('Quan hệ cha mẹ – con');
-  });
-
-  it('auto-generates clean ASCII slugs from Vietnamese clan names', () => {
-    expect(slugifyVietnamese('Gia phả Họ Đặng Đông Ngạc')).toBe('gia-pha-ho-dang-dong-ngac');
-    expect(slugifyVietnamese('  Họ Nguyễn Tiên Điền (Chi 2)  ')).toBe('ho-nguyen-tien-dien-chi-2');
   });
 
   it('formats person lifespans and lunar/solar dates clearly for elders', () => {

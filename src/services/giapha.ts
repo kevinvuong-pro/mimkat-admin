@@ -1,6 +1,7 @@
 import type {
   AlbumItem,
   MediaItem,
+  PersonItem,
   CalendarType,
   ClanEventItem,
   GenealogyItem,
@@ -8,10 +9,10 @@ import type {
   MediaVisibility,
   PaginatedResult,
   MembershipStatus,
+  PersonDetailItem,
   TimelineEventItem,
   ApprovalActionType,
   ApprovalRequestItem,
-  GenealogyPersonItem,
   CreateMarriagePayload,
   DiscoverGenealogyItem,
   UpdateMarriagePayload,
@@ -20,7 +21,6 @@ import type {
   CreateParentChildPayload,
   UpdateParentChildPayload,
   AddGenealogyMemberPayload,
-  GenealogyPersonDetailItem,
   UpdateGenealogyMemberPayload,
 } from '@/types/giapha';
 import { apiClient } from '@/lib/api/api-client';
@@ -63,26 +63,24 @@ export const listGenealogyPersons = (
     generationIndex?: number;
   },
 ) =>
-  executeRequest<PaginatedResult<GenealogyPersonItem>>(() =>
+  executeRequest<PaginatedResult<PersonItem>>(() =>
     apiClient.get(`/genealogies/${genealogyId}/persons`, { params }),
   );
 
 export const getGenealogyPerson = (genealogyId: string, personId: string) =>
-  executeRequest<GenealogyPersonDetailItem>(() =>
+  executeRequest<PersonDetailItem>(() =>
     apiClient.get(`/genealogies/${genealogyId}/persons/${personId}`),
   );
 
 export const addGenealogyPerson = (genealogyId: string, data: AddGenealogyMemberPayload) =>
-  executeRequest<GenealogyPersonItem>(() =>
-    apiClient.post(`/genealogies/${genealogyId}/persons`, data),
-  );
+  executeRequest<PersonItem>(() => apiClient.post(`/genealogies/${genealogyId}/persons`, data));
 
 export const updateGenealogyPerson = (
   genealogyId: string,
   personId: string,
   data: UpdateGenealogyMemberPayload,
 ) =>
-  executeRequest<GenealogyPersonItem>(() =>
+  executeRequest<PersonItem>(() =>
     apiClient.patch(`/genealogies/${genealogyId}/persons/${personId}`, data),
   );
 
@@ -230,6 +228,23 @@ export const createTimelineEvent = (data: {
   calendar?: CalendarType;
 }) => executeRequest<TimelineEventItem>(() => apiClient.post('/content/timeline', data));
 
+export const updateTimelineEvent = (
+  id: string,
+  data: {
+    title?: string;
+    calendar?: CalendarType;
+    category?: null | string;
+    dateText?: null | string;
+    eventYear?: null | number;
+    description?: null | string;
+  },
+) => executeRequest<TimelineEventItem>(() => apiClient.patch(`/content/timeline/${id}`, data));
+
+export const deleteTimelineEvent = (id: string) =>
+  executeRequest<{ id: string; deleted: boolean }>(() =>
+    apiClient.delete(`/content/timeline/${id}`),
+  );
+
 export const listEvents = (genealogyId: string) =>
   executeRequest<ClanEventItem[]>(() => apiClient.get(`/content/events/${genealogyId}`));
 
@@ -245,6 +260,23 @@ export const createEvent = (data: {
   calendar?: CalendarType;
 }) => executeRequest<ClanEventItem>(() => apiClient.post('/content/events', data));
 
+export const updateEvent = (
+  id: string,
+  data: {
+    type?: string;
+    title?: string;
+    isRecurring?: boolean;
+    calendar?: CalendarType;
+    eventDay?: null | number;
+    location?: null | string;
+    eventMonth?: null | number;
+    description?: null | string;
+  },
+) => executeRequest<ClanEventItem>(() => apiClient.patch(`/content/events/${id}`, data));
+
+export const deleteEvent = (id: string) =>
+  executeRequest<{ id: string; deleted: boolean }>(() => apiClient.delete(`/content/events/${id}`));
+
 export const rsvpEvent = (eventId: string, status: 'GOING' | 'MAYBE' | 'DECLINED') =>
   executeRequest(() => apiClient.post(`/content/events/${eventId}/rsvp`, { status }));
 
@@ -257,6 +289,18 @@ export const createAlbum = (data: {
   description?: string;
   visibility?: MediaVisibility;
 }) => executeRequest<AlbumItem>(() => apiClient.post('/content/albums', data));
+
+export const updateAlbum = (
+  id: string,
+  data: {
+    title?: string;
+    description?: null | string;
+    visibility?: MediaVisibility;
+  },
+) => executeRequest<AlbumItem>(() => apiClient.patch(`/content/albums/${id}`, data));
+
+export const deleteAlbum = (id: string) =>
+  executeRequest<{ id: string; deleted: boolean }>(() => apiClient.delete(`/content/albums/${id}`));
 
 export const listMediaItems = (genealogyId: string, personId?: string) =>
   executeRequest<MediaItem[]>(() =>
@@ -277,6 +321,20 @@ export const createMediaItem = (data: {
   isDocument?: boolean;
   visibility?: MediaVisibility;
 }) => executeRequest<MediaItem>(() => apiClient.post('/content/media', data));
+
+export const updateMediaItem = (
+  id: string,
+  data: {
+    title?: string;
+    isDocument?: boolean;
+    albumId?: null | string;
+    description?: null | string;
+    visibility?: MediaVisibility;
+  },
+) => executeRequest<MediaItem>(() => apiClient.patch(`/content/media/${id}`, data));
+
+export const deleteMediaItem = (id: string) =>
+  executeRequest<{ id: string; deleted: boolean }>(() => apiClient.delete(`/content/media/${id}`));
 
 export const createMediaSignedUrl = (mediaId: string) =>
   executeRequest<{ url: string; mediaId: string; mimeType: string; expiresAt: string }>(() =>

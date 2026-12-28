@@ -373,7 +373,6 @@ export default function ArchivePage() {
                   onChange={(e) => setVisibility(e.target.value as MediaVisibility)}
                 >
                   <option value="GENEALOGY">Thành viên trong dòng họ</option>
-                  <option value="BRANCH">Trong phạm vi chi / nhánh</option>
                   <option value="ADMIN_ONLY">Chỉ Ban quản trị dòng họ</option>
                   <option value="PUBLIC">Công khai cho mọi người</option>
                 </select>
@@ -475,7 +474,6 @@ export default function ArchivePage() {
                     onChange={(e) => setDocVisibility(e.target.value as MediaVisibility)}
                   >
                     <option value="GENEALOGY">Thành viên trong dòng họ</option>
-                    <option value="BRANCH">Trong phạm vi chi / nhánh</option>
                     <option value="ADMIN_ONLY">Chỉ Ban quản trị dòng họ</option>
                     <option value="PRIVATE">Riêng tư</option>
                   </select>

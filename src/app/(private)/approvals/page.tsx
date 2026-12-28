@@ -10,6 +10,7 @@ import {
   rejectRequest,
   approveRequest,
   listGenealogies,
+  cancelApprovalRequest,
   deleteApprovalRequest,
   updateApprovalRequest,
 } from '@/services/giapha';
@@ -61,6 +62,15 @@ function ApprovalsPageContent() {
   // Edit state for requester's own PENDING proposal
   const [editingRequest, setEditingRequest] = useState<null | ApprovalRequestItem>(null);
 
+  const cancelMutation = useMutation({
+    onError: (err: unknown) =>
+      toast.error(toFriendlyVietnameseError(err, 'Không thể hủy đề xuất.')),
+    mutationFn: (id: string) => cancelApprovalRequest(id),
+    onSuccess: () => {
+      toast.success('Đã hủy đề xuất');
+      void queryClient.invalidateQueries({ queryKey: ['approvals'] });
+    },
+  });
   const deleteMutation = useMutation({
     onError: (err: unknown) =>
       toast.error(toFriendlyVietnameseError(err, 'Không thể xóa đề xuất.')),
@@ -324,6 +334,16 @@ function ApprovalsPageContent() {
                       >
                         <Pencil className="size-3.5" />
                         Sửa
+                      </Button>
+                      <Button
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                        disabled={cancelMutation.isPending}
+                        onClick={() => cancelMutation.mutate(req.id)}
+                      >
+                        <X className="size-3.5" />
+                        Hủy đề xuất
                       </Button>
                       <ConfirmActionButton
                         label="Xóa"

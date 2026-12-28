@@ -1,3 +1,5 @@
+'use client';
+
 import { toast } from 'sonner';
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -5,12 +7,12 @@ import { Crown, Heart, Users, CheckCircle2, AlertTriangle } from 'lucide-react';
 
 import type {
   Gender,
+  PersonItem,
   CalendarType,
   LivingStatus,
   MarriageStatus,
   ParentChildType,
   MemberPositionType,
-  GenealogyPersonItem,
 } from '@/types/giapha';
 import {
   Sheet,
@@ -34,9 +36,12 @@ import { FormField, SELECT_CLASS_NAME } from '@/components/giapha/giapha-shared'
 interface AddMemberSheetProps {
   open: boolean;
   genealogyId: string;
-  roster: GenealogyPersonItem[];
+  roster: PersonItem[];
+  defaultParentId?: string;
+  defaultSpouseId?: string;
   onAdded?: (personId: string) => void;
   onOpenChange: (open: boolean) => void;
+  defaultPositionType?: MemberPositionType;
 }
 
 function getApiErrorStatus(err: unknown): number | undefined {
@@ -51,10 +56,12 @@ export function AddMemberSheet({
   onAdded,
   genealogyId,
   onOpenChange,
+  defaultParentId,
+  defaultSpouseId,
+  defaultPositionType,
 }: AddMemberSheetProps) {
   const queryClient = useQueryClient();
 
-  // Person info state
   const [fullName, setFullName] = useState('');
   const [hometown, setHometown] = useState('');
   const [parentId, setParentId] = useState('');
@@ -73,49 +80,49 @@ export function AddMemberSheet({
   const [marriageStartYear, setMarriageStartYear] = useState('');
   const [birthCalendar, setBirthCalendar] = useState<CalendarType>('SOLAR');
   const [livingStatus, setLivingStatus] = useState<LivingStatus>('UNKNOWN');
-  // Duplicate warning state
   const [duplicateWarning, setDuplicateWarning] = useState<null | string>(null);
   const [marriageStatus, setMarriageStatus] = useState<MarriageStatus>('CURRENT');
   const [relationType, setRelationType] = useState<ParentChildType>('BIOLOGICAL_FATHER');
 
   const hasExistingMembers = roster.length > 0;
-  const initialPosition: MemberPositionType = !hasExistingMembers ? 'ROOT' : 'CHILD';
+  const [positionType, setPositionType] = useState<MemberPositionType>(
+    !hasExistingMembers ? 'ROOT' : 'CHILD',
+  );
 
-  // Position state
-  const [positionType, setPositionType] = useState<MemberPositionType>(initialPosition);
-  // Sync defaults when opening
   useEffect(() => {
-    if (open) {
-      setPositionType(!hasExistingMembers ? 'ROOT' : 'CHILD');
-      setDuplicateWarning(null);
-      setAllowDuplicate(false);
-    }
-  }, [open, hasExistingMembers]);
+    if (!open) return;
+    const nextPos = !hasExistingMembers
+      ? 'ROOT'
+      : (defaultPositionType ?? (defaultSpouseId ? 'SPOUSE' : 'CHILD'));
+    setPositionType(nextPos);
+    setParentId(nextPos === 'CHILD' ? (defaultParentId ?? '') : '');
+    setSpouseId(nextPos === 'SPOUSE' ? (defaultSpouseId ?? '') : '');
+    setMarriageId('');
+    setDuplicateWarning(null);
+    setAllowDuplicate(false);
+  }, [open, hasExistingMembers, defaultPositionType, defaultParentId, defaultSpouseId]);
 
-  // Fetch selected parent details to load their marriages
   const parentDetailQuery = useQuery({
     queryKey: ['genealogy-person', genealogyId, parentId],
     enabled: open && positionType === 'CHILD' && Boolean(parentId),
     queryFn: () => getGenealogyPerson(genealogyId, parentId),
   });
 
-  // Reset marriage selection when parent changes & auto-default relationType
-  const selectedParent = roster.find((r) => r.personId === parentId);
-  const selectedSpouse = roster.find((r) => r.personId === spouseId);
+  const selectedParent = roster.find((r) => r.id === parentId);
+  const selectedSpouse = roster.find((r) => r.id === spouseId);
   const parentMarriages = parentDetailQuery.data?.marriages ?? [];
 
   useEffect(() => {
     if (!selectedParent) return;
-    if (selectedParent.person.gender === 'FEMALE') {
+    if (selectedParent.gender === 'FEMALE') {
       setRelationType('BIOLOGICAL_MOTHER');
-    } else if (selectedParent.person.gender === 'MALE') {
+    } else if (selectedParent.gender === 'MALE') {
       setRelationType('BIOLOGICAL_FATHER');
     } else {
       setRelationType('UNKNOWN_PARENT');
     }
   }, [selectedParent]);
 
-  // Auto-select single marriage when parent has exactly 1 marriage
   useEffect(() => {
     if (parentMarriages.length === 1 && !marriageId) {
       setMarriageId(parentMarriages[0].id);
@@ -148,7 +155,7 @@ export function AddMemberSheet({
   const addMutation = useMutation({
     onError: (err: unknown) => {
       const status = getApiErrorStatus(err);
-      const msg = toFriendlyVietnameseError(err, 'Không thể thêm tộc nhân vào sổ gia phả.');
+      const msg = toFriendlyVietnameseError(err, 'Không thể thêm thành viên vào sổ gia phả.');
       if (status === 409) {
         setDuplicateWarning(msg);
       } else {
@@ -181,19 +188,17 @@ export function AddMemberSheet({
           positionType === 'SPOUSE' && marriageStartYear ? Number(marriageStartYear) : undefined,
       }),
     onSuccess: (created) => {
-      toast.success('Đã thêm tộc nhân vào sổ phả và cập nhật cây gia phả');
+      toast.success('Đã thêm thành viên và cập nhật cây gia phả');
       void queryClient.invalidateQueries({ queryKey: ['genealogy', genealogyId] });
       void queryClient.invalidateQueries({ queryKey: ['genealogy-persons', genealogyId] });
       void queryClient.invalidateQueries({ queryKey: ['tree', genealogyId] });
       resetForm();
       onOpenChange(false);
-      onAdded?.(created.personId);
+      onAdded?.(created.id);
     },
   });
 
-  // Compute live placement preview text
   let previewGeneration: null | number = null;
-  let previewBranchName: null | string = null;
   if (positionType === 'ROOT') {
     previewGeneration = 1;
   } else if (positionType === 'CHILD' && selectedParent) {
@@ -217,11 +222,11 @@ export function AddMemberSheet({
       <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-2xl">
         <SheetHeader className="border-b px-5 py-4 pr-10">
           <SheetTitle className="text-base font-semibold">
-            Thêm tộc nhân mới vào sổ gia phả
+            Thêm thành viên mới vào sổ gia phả
           </SheetTitle>
           <SheetDescription className="text-xs sm:text-sm">
-            Nhập thông tin cá nhân và chọn đúng vị trí trên cây gia phả để hệ thống tự động xếp đời,
-            chi phái và hiển thị ngay lên phả đồ.
+            Chọn vị trí trên cây gia phả và nhập thông tin cơ bản để hệ thống tự động xếp đời và
+            hiển thị ngay lên phả đồ.
           </SheetDescription>
         </SheetHeader>
 
@@ -242,7 +247,7 @@ export function AddMemberSheet({
                   <span className="text-destructive">*</span>
                 </h3>
                 <p className="text-muted-foreground text-xs">
-                  Bắt buộc chọn quan hệ để người này xuất hiện đúng chỗ trên phả đồ.
+                  Chọn đúng mối quan hệ để người này xuất hiện chính xác trên phả đồ.
                 </p>
               </div>
 
@@ -287,32 +292,30 @@ export function AddMemberSheet({
                     Vợ / Chồng
                   </span>
                   <span className="text-muted-foreground text-xs">
-                    Phối ngẫu (dâu / rể) kết hôn với tộc nhân đã có
+                    Phối ngẫu (dâu / rể) kết hôn với thành viên đã có
                   </span>
                 </button>
 
-                {true && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPositionType('ROOT');
-                      setDuplicateWarning(null);
-                    }}
-                    className={`flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition-colors ${
-                      positionType === 'ROOT'
-                        ? 'border-primary bg-primary/8 text-foreground ring-primary/30 ring-1'
-                        : 'border-border hover:bg-muted/50'
-                    }`}
-                  >
-                    <span className="flex items-center gap-1.5 text-sm font-semibold">
-                      <Crown className="size-4 text-amber-500" />
-                      Thủy Tổ gốc
-                    </span>
-                    <span className="text-muted-foreground text-xs">
-                      Đời thứ 1 — người khởi đầu cây gia phả
-                    </span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPositionType('ROOT');
+                    setDuplicateWarning(null);
+                  }}
+                  className={`flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition-colors ${
+                    positionType === 'ROOT'
+                      ? 'border-primary bg-primary/8 text-foreground ring-primary/30 ring-1'
+                      : 'border-border hover:bg-muted/50'
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5 text-sm font-semibold">
+                    <Crown className="size-4 text-amber-500" />
+                    Thủy Tổ gốc
+                  </span>
+                  <span className="text-muted-foreground text-xs">
+                    Đời thứ 1 — người khởi đầu cây gia phả
+                  </span>
+                </button>
               </div>
 
               {positionType === 'CHILD' && (
@@ -329,11 +332,11 @@ export function AddMemberSheet({
                       }}
                     >
                       <option value="">-- Chọn Cha hoặc Mẹ đang có trong sổ --</option>
-                      {roster.map((gp) => (
-                        <option key={gp.personId} value={gp.personId}>
-                          {gp.localName || gp.person.fullName}
-                          {gp.generationIndex ? ` (Đời ${gp.generationIndex})` : ''}
-                          {gp.person.birthYear ? ` — Sinh ${gp.person.birthYear}` : ''}
+                      {roster.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.fullName}
+                          {p.generationIndex ? ` (Đời ${p.generationIndex})` : ''}
+                          {p.birthYear ? ` — Sinh ${p.birthYear}` : ''}
                         </option>
                       ))}
                     </select>
@@ -407,12 +410,12 @@ export function AddMemberSheet({
                       className={SELECT_CLASS_NAME}
                       onChange={(e) => setSpouseId(e.target.value)}
                     >
-                      <option value="">-- Chọn tộc nhân đang có trong sổ --</option>
-                      {roster.map((gp) => (
-                        <option key={gp.personId} value={gp.personId}>
-                          {gp.localName || gp.person.fullName}
-                          {gp.generationIndex ? ` (Đời ${gp.generationIndex})` : ''}
-                          {gp.person.birthYear ? ` — Sinh ${gp.person.birthYear}` : ''}
+                      <option value="">-- Chọn thành viên đang có trong sổ --</option>
+                      {roster.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.fullName}
+                          {p.generationIndex ? ` (Đời ${p.generationIndex})` : ''}
+                          {p.birthYear ? ` — Sinh ${p.birthYear}` : ''}
                         </option>
                       ))}
                     </select>
@@ -447,7 +450,6 @@ export function AddMemberSheet({
                 </div>
               )}
 
-              {/* Live preview banner */}
               {isPositionValid && (
                 <div className="flex items-start gap-2 rounded-lg border border-emerald-500/35 bg-emerald-500/10 p-3 text-xs text-emerald-900 dark:text-emerald-200">
                   <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
@@ -456,19 +458,10 @@ export function AddMemberSheet({
                       'Sau khi lưu, người này sẽ được đặt làm Thủy Tổ gốc (Đời thứ 1) của cây gia phả.'}
                     {positionType === 'CHILD' && selectedParent && (
                       <>
-                        Hệ thống sẽ nối làm con của{' '}
-                        <strong>
-                          {selectedParent.localName || selectedParent.person.fullName}
-                        </strong>
+                        Hệ thống sẽ nối làm con của <strong>{selectedParent.fullName}</strong>
                         {previewGeneration !== null ? (
                           <>
                             , tự động xếp vào <strong>Đời thứ {previewGeneration}</strong>
-                          </>
-                        ) : null}
-                        {previewBranchName ? (
-                          <>
-                            {' '}
-                            thuộc <strong>{previewBranchName}</strong>
                           </>
                         ) : null}
                         .
@@ -477,9 +470,7 @@ export function AddMemberSheet({
                     {positionType === 'SPOUSE' && selectedSpouse && (
                       <>
                         Hệ thống sẽ ghi nhận là phối ngẫu (Dâu/Rể) của{' '}
-                        <strong>
-                          {selectedSpouse.localName || selectedSpouse.person.fullName}
-                        </strong>
+                        <strong>{selectedSpouse.fullName}</strong>
                         {previewGeneration !== null ? (
                           <>
                             , cùng <strong>Đời thứ {previewGeneration}</strong>
@@ -643,7 +634,6 @@ export function AddMemberSheet({
               </FormField>
             </section>
 
-            {/* Cảnh báo trùng tên */}
             {duplicateWarning && (
               <div className="space-y-2 rounded-xl border border-amber-500/45 bg-amber-500/10 p-3.5 text-sm">
                 <div className="flex items-start gap-2 font-medium text-amber-900 dark:text-amber-200">
@@ -664,17 +654,11 @@ export function AddMemberSheet({
           </div>
 
           <SheetFooter className="flex-row justify-end gap-2 border-t px-5 py-3.5">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                onOpenChange(false);
-              }}
-            >
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Hủy bỏ
             </Button>
             <Button type="submit" disabled={!canSubmit}>
-              {addMutation.isPending ? 'Đang lưu & cập nhật cây...' : 'Lưu tộc nhân vào sổ phả'}
+              {addMutation.isPending ? 'Đang lưu & cập nhật cây...' : 'Lưu thành viên vào sổ phả'}
             </Button>
           </SheetFooter>
         </form>
