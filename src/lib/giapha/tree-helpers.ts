@@ -78,28 +78,25 @@ export function groupChildrenByMarriage(node: TraditionalTreeNode): MarriageChil
 }
 
 /**
- * Global RBAC UI action visibility helper for Genealogy pages.
+ * RBAC UI action visibility helper for Genealogy pages.
+ * Roles: system-admin (no genealogy access), admin (manages assigned genealogies), user (MEMBER).
  */
 export function computeGenealogyUiPermissions(
   permissions: string[] = [],
   membershipRole?: null | MembershipRole,
 ) {
-  const isMemberOnly = membershipRole === 'MEMBER';
-  const isBranchAdminOnly = membershipRole === 'BRANCH_ADMIN';
-
-  const canUpdateGenealogy = !isMemberOnly && hasPermission(permissions, 'genealogies', 'update');
-  const canDeleteGenealogy =
-    !isMemberOnly && !isBranchAdminOnly && hasPermission(permissions, 'genealogies', 'delete');
-  const canManageKinshipRules =
-    !isMemberOnly && !isBranchAdminOnly && hasPermission(permissions, 'kinship', 'manage_rules');
-  const canPropose = hasPermission(permissions, 'approvals', 'create');
+  const isAdmin = membershipRole === 'ADMIN';
+  const canUpdateGenealogy = isAdmin && hasPermission(permissions, 'genealogies', 'update');
+  const canDeleteGenealogy = isAdmin && hasPermission(permissions, 'genealogies', 'delete');
+  const canManageRelationships = isAdmin && hasPermission(permissions, 'relationships', 'create');
+  const canPropose = !isAdmin && hasPermission(permissions, 'approvals', 'create');
 
   return {
+    isAdmin,
     canPropose,
-    isBranchAdminOnly,
     canDeleteGenealogy,
     canUpdateGenealogy,
-    canManageKinshipRules,
-    isReadOnlyGuest: !canUpdateGenealogy && !canPropose,
+    canManageRelationships,
+    isReadOnlyMember: !isAdmin,
   };
 }

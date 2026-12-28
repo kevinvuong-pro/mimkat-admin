@@ -3,9 +3,15 @@
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { useState } from 'react';
-import { Plus, Users, MapPin, GitFork, BookOpen } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Plus, Users, MapPin, Pencil, Trash2, BookOpen, MoreVertical } from 'lucide-react';
 
+import {
+  createGenealogy,
+  deleteGenealogy,
+  listGenealogies,
+  updateGenealogy,
+} from '@/services/giapha';
 import {
   Sheet,
   SheetTitle,
@@ -15,22 +21,32 @@ import {
   SheetDescription,
 } from '@/components/ui/sheet';
 import {
-  slugifyVietnamese,
-  toFriendlyVietnameseError,
-  getGenealogyVisibilityLabel,
-} from '@/lib/giapha/vn-labels';
-import { Badge } from '@/components/ui/badge';
+  AlertDialog,
+  AlertDialogTitle,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogContent,
+  AlertDialogDescription,
+} from '@/components/ui/alert-dialog';
+import {
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import type { GenealogyItem } from '@/types/giapha';
 import { hasPermission } from '@/lib/auth/permissions';
 import { PageHeader } from '@/components/ui/page-header';
-import type { GenealogyVisibility } from '@/types/giapha';
 import { SearchInput } from '@/components/ui/search-input';
-import { createGenealogy, listGenealogies } from '@/services/giapha';
+import { toFriendlyVietnameseError } from '@/lib/giapha/vn-labels';
 import { EmptyState, ErrorState } from '@/components/ui/state-display';
+import { FormField, PaginationBar } from '@/components/giapha/giapha-shared';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
-import { FormField, PaginationBar, SELECT_CLASS_NAME } from '@/components/giapha/giapha-shared';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
 const PAGE_SIZE = 12;
@@ -42,12 +58,12 @@ export default function GenealogiesPage() {
   const [name, setName] = useState('');
   const [search, setSearch] = useState('');
   const [surname, setSurname] = useState('');
-  const [customSlug, setCustomSlug] = useState('');
   const [description, setDescription] = useState('');
   const [originPlace, setOriginPlace] = useState('');
   const [searchInput, setSearchInput] = useState('');
   const [showCreate, setShowCreate] = useState(false);
-  const [visibility, setVisibility] = useState<GenealogyVisibility>('PRIVATE');
+  const [editingGenealogy, setEditingGenealogy] = useState<null | GenealogyItem>(null);
+  const [deletingGenealogy, setDeletingGenealogy] = useState<null | GenealogyItem>(null);
 
   const { data, error, isError, refetch, isLoading } = useQuery({
     queryKey: ['genealogies', page, search],
@@ -59,32 +75,67 @@ export default function GenealogiesPage() {
       }),
   });
 
+  const deleteMutation = useMutation({
+    onError: (err: unknown) =>
+      toast.error(toFriendlyVietnameseError(err, 'Không thể xóa sổ gia phả.')),
+    mutationFn: (id: string) => deleteGenealogy(id),
+    onSuccess: () => {
+      toast.success('Đã xóa sổ gia phả');
+      setDeletingGenealogy(null);
+      void queryClient.invalidateQueries({ queryKey: ['genealogies'] });
+    },
+  });
+
   const permissions = useCurrentUserStore((s) => s.currentUser?.permissions) ?? [];
   const canCreateGenealogy = hasPermission(permissions, 'genealogies', 'create');
 
-  const computedSlug = customSlug.trim() || slugifyVietnamese(name);
+  const resetForm = () => {
+    setName('');
+    setSurname('');
+    setOriginPlace('');
+    setDescription('');
+  };
+
+  const openEditSheet = (g: GenealogyItem) => {
+    setEditingGenealogy(g);
+    setName(g.name);
+    setSurname(g.surname ?? '');
+    setOriginPlace(g.originPlace ?? '');
+    setDescription(g.description ?? '');
+  };
 
   const createMutation = useMutation({
     onError: (err: unknown) =>
       toast.error(toFriendlyVietnameseError(err, 'Không thể lập sổ gia phả mới.')),
     mutationFn: () =>
       createGenealogy({
-        visibility,
         name: name.trim(),
         surname: surname.trim() || undefined,
         description: description.trim() || undefined,
         originPlace: originPlace.trim() || undefined,
-        slug: computedSlug || `gia-pha-${Date.now()}`,
       }),
     onSuccess: () => {
       toast.success('Đã lập sổ gia phả mới thành công');
       setShowCreate(false);
-      setName('');
-      setCustomSlug('');
-      setSurname('');
-      setOriginPlace('');
-      setDescription('');
-      setVisibility('PRIVATE');
+      resetForm();
+      void queryClient.invalidateQueries({ queryKey: ['genealogies'] });
+    },
+  });
+
+  const updateMutation = useMutation({
+    onError: (err: unknown) =>
+      toast.error(toFriendlyVietnameseError(err, 'Không thể cập nhật sổ gia phả.')),
+    mutationFn: () =>
+      updateGenealogy(editingGenealogy!.id, {
+        name: name.trim(),
+        surname: surname.trim() || undefined,
+        description: description.trim() || undefined,
+        originPlace: originPlace.trim() || undefined,
+      }),
+    onSuccess: () => {
+      toast.success('Đã cập nhật thông tin sổ gia phả');
+      setEditingGenealogy(null);
+      resetForm();
       void queryClient.invalidateQueries({ queryKey: ['genealogies'] });
     },
   });
@@ -92,15 +143,25 @@ export default function GenealogiesPage() {
   const items = data?.items ?? [];
   const meta = data?.meta;
 
+  const isSheetOpen = showCreate || Boolean(editingGenealogy);
+  const isEditing = Boolean(editingGenealogy);
+  const isSaving = createMutation.isPending || updateMutation.isPending;
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Sổ gia phả các dòng họ"
         icon={<BookOpen className="size-5" />}
-        description="Quản lý sổ phả từng dòng họ, chi phái, tộc nhân và tra cứu phả đồ bên nội."
+        description="Danh sách các gia phả bạn đã tham gia. Chọn một gia phả để mở cây gia phả trực tiếp."
         actions={
           canCreateGenealogy ? (
-            <Button onClick={() => setShowCreate(true)}>
+            <Button
+              onClick={() => {
+                resetForm();
+                setEditingGenealogy(null);
+                setShowCreate(true);
+              }}
+            >
               <Plus className="size-4" />
               Lập sổ gia phả mới
             </Button>
@@ -108,7 +169,6 @@ export default function GenealogiesPage() {
         }
       />
 
-      {/* Bộ lọc tìm kiếm rõ ràng */}
       <Card className="py-4">
         <CardContent>
           <form
@@ -124,7 +184,7 @@ export default function GenealogiesPage() {
                 Tìm kiếm sổ gia phả
               </label>
               <p className="text-muted-foreground text-xs">
-                Nhập tên dòng họ, tên sổ hoặc nguyên quán rồi.
+                Nhập tên dòng họ, tên sổ hoặc nguyên quán.
               </p>
             </div>
             <SearchInput
@@ -134,7 +194,7 @@ export default function GenealogiesPage() {
               onChange={setSearchInput}
               showClear={Boolean(searchInput || search)}
               containerClassName="w-full sm:w-80 md:w-98"
-              placeholder="Ví dụ: Họ Nguyễn, Đông Ngạc, Nam Định..."
+              placeholder="Ví dụ: Họ Nguyễn, Nam Định..."
               onClear={() => {
                 setSearchInput('');
                 setSearch('');
@@ -145,7 +205,6 @@ export default function GenealogiesPage() {
         </CardContent>
       </Card>
 
-      {/* Danh sách sổ gia phả */}
       {isLoading ? (
         <Card>
           <CardContent className="text-muted-foreground py-10 text-center text-sm">
@@ -181,7 +240,13 @@ export default function GenealogiesPage() {
                     </Link>
                   </Button>
                   {canCreateGenealogy && (
-                    <Button size="sm" onClick={() => setShowCreate(true)}>
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        resetForm();
+                        setShowCreate(true);
+                      }}
+                    >
                       <Plus className="size-4" />
                       Lập sổ gia phả mới
                     </Button>
@@ -193,29 +258,59 @@ export default function GenealogiesPage() {
         </Card>
       ) : (
         <>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-2">
-            {items.map((g) => (
-              <Link
-                key={g.id}
-                href={`/genealogies/${g.id}`}
-                className="focus-visible:ring-ring block h-full rounded-xl focus-visible:ring-2 focus-visible:outline-none"
-              >
-                <Card className="border-t-primary flex h-full flex-col justify-between border-t-4 transition-shadow hover:shadow-md">
+          <div className="grid gap-4 md:grid-cols-2">
+            {items.map((g) => {
+              const isAdminOfGenealogy = g.myMembership?.role === 'ADMIN';
+              return (
+                <Card
+                  key={g.id}
+                  className="border-t-primary relative flex h-full flex-col justify-between border-t-4 transition-shadow hover:shadow-md"
+                >
                   <CardHeader className="space-y-1.5 pb-3">
                     <div className="flex items-start justify-between gap-2.5">
-                      <CardTitle className="text-base leading-snug font-semibold">
-                        {g.name}
-                      </CardTitle>
-                      <Badge variant="secondary" className="shrink-0 text-xs font-medium">
-                        {getGenealogyVisibilityLabel(g.visibility)}
-                      </Badge>
+                      <Link
+                        href={`/genealogies/${g.id}`}
+                        className="focus-visible:ring-ring min-w-0 flex-1 rounded-sm focus-visible:ring-2 focus-visible:outline-none"
+                      >
+                        <CardTitle className="hover:text-primary text-base leading-snug font-semibold transition-colors">
+                          {g.name}
+                        </CardTitle>
+                      </Link>
+                      {isAdminOfGenealogy && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              size="icon"
+                              type="button"
+                              variant="ghost"
+                              className="size-8 shrink-0"
+                              aria-label="Thao tác gia phả"
+                            >
+                              <MoreVertical className="size-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-fit min-w-0">
+                            <DropdownMenuItem onSelect={() => openEditSheet(g)}>
+                              <Pencil className="size-4" />
+                              Sửa
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              variant="destructive"
+                              onSelect={() => setDeletingGenealogy(g)}
+                            >
+                              <Trash2 className="size-4" />
+                              Xóa
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
                     </div>
 
-                    <CardDescription className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                      {g.surname && (
+                    {g.surname && (
+                      <CardDescription className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                         <span className="text-foreground/85 font-medium">Dòng họ: {g.surname}</span>
-                      )}
-                    </CardDescription>
+                      </CardDescription>
+                    )}
 
                     {g.description && (
                       <p className="text-muted-foreground line-clamp-2 text-xs leading-relaxed">
@@ -224,35 +319,34 @@ export default function GenealogiesPage() {
                     )}
                   </CardHeader>
 
-                  <CardContent className="flex flex-col gap-3.5 pt-0">
-                    <div className="bg-muted/45 flex flex-wrap items-center justify-evenly gap-2 rounded-lg border px-3 py-2 text-xs">
-                      {g.originPlace && (
+                  <Link
+                    href={`/genealogies/${g.id}`}
+                    className="focus-visible:ring-ring rounded-b-xl focus-visible:ring-2 focus-visible:outline-none"
+                  >
+                    <CardContent className="flex flex-col gap-3.5 pt-0">
+                      <div className="bg-muted/45 flex flex-wrap items-center justify-evenly gap-2 rounded-lg border px-3 py-2 text-xs">
+                        {g.originPlace && (
+                          <span className="inline-flex items-center gap-1.5 font-medium">
+                            <MapPin className="text-primary size-3.5 shrink-0" />
+                            {g.originPlace}
+                          </span>
+                        )}
                         <span className="inline-flex items-center gap-1.5 font-medium">
-                          <MapPin className="text-primary size-3.5 shrink-0" />
-                          {g.originPlace}
+                          <Users className="text-primary size-3.5 shrink-0" />
+                          {g._count?.persons ?? 0} thành viên
                         </span>
-                      )}{' '}
-                      <span className="inline-flex items-center gap-1.5 font-medium">
-                        <GitFork className="text-primary size-3.5 shrink-0" />
-                        {g._count?.branches ?? 0} chi / nhánh
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 font-medium">
-                        <Users className="text-primary size-3.5 shrink-0" />
-                        {g._count?.persons ?? 0} tộc nhân
-                      </span>
-                    </div>
-                  </CardContent>
+                      </div>
+                    </CardContent>
+                  </Link>
                 </Card>
-              </Link>
-            ))}
+              );
+            })}
           </div>
 
           {meta && (
             <PaginationBar
-              page={meta.page}
+              page={page}
               total={meta.total}
-              isLoading={isLoading}
-              itemLabel="sổ gia phả"
               onPageChange={setPage}
               totalPages={meta.totalPages}
             />
@@ -260,14 +354,26 @@ export default function GenealogiesPage() {
         </>
       )}
 
-      {/* Ngăn kéo lập sổ gia phả mới */}
-      <Sheet open={showCreate} onOpenChange={setShowCreate}>
-        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
+      {/* Sheet tạo mới / chỉnh sửa gia phả */}
+      <Sheet
+        open={isSheetOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            setShowCreate(false);
+            setEditingGenealogy(null);
+            resetForm();
+          }
+        }}
+      >
+        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
           <SheetHeader className="border-b px-5 py-4 pr-10">
-            <SheetTitle className="text-base font-semibold">Lập sổ gia phả mới</SheetTitle>
+            <SheetTitle className="text-base font-semibold">
+              {isEditing ? 'Chỉnh sửa sổ gia phả' : 'Lập sổ gia phả mới'}
+            </SheetTitle>
             <SheetDescription className="text-xs sm:text-sm">
-              Mỗi sổ gia phả quản lý độc lập danh sách tộc nhân, các chi nhánh và quyền truy cập của
-              dòng họ.
+              {isEditing
+                ? 'Cập nhật thông tin cơ bản của dòng họ.'
+                : 'Chỉ những tài khoản đã tham gia và được duyệt mới có thể xem cây gia phả.'}
             </SheetDescription>
           </SheetHeader>
 
@@ -276,111 +382,99 @@ export default function GenealogiesPage() {
             onSubmit={(e) => {
               e.preventDefault();
               if (!name.trim()) return;
-              createMutation.mutate();
+              if (isEditing) {
+                updateMutation.mutate();
+              } else {
+                createMutation.mutate();
+              }
             }}
           >
-            <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-5 py-4">
-              <FormField
-                required
-                htmlFor="g-name"
-                label="Tên sổ gia phả"
-                hint="Ví dụ: Gia phả Họ Nguyễn Đông Ngạc"
-              >
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+              <FormField required htmlFor="g-name" label="Tên sổ gia phả">
                 <Input
                   required
                   id="g-name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Nhập tên đầy đủ của sổ gia phả..."
+                  placeholder="Ví dụ: Gia phả họ Nguyễn (Nam Định)"
                 />
               </FormField>
 
-              <div className="grid gap-3.5 sm:grid-cols-2">
-                <FormField
-                  label="Họ chính"
-                  htmlFor="g-surname"
-                  hint="Ví dụ: Nguyễn, Trần, Lê, Đặng"
-                >
-                  <Input
-                    id="g-surname"
-                    value={surname}
-                    placeholder="Ví dụ: Nguyễn"
-                    onChange={(e) => setSurname(e.target.value)}
-                  />
-                </FormField>
+              <FormField label="Họ chính" htmlFor="g-surname">
+                <Input
+                  id="g-surname"
+                  value={surname}
+                  placeholder="Ví dụ: Nguyễn"
+                  onChange={(e) => setSurname(e.target.value)}
+                />
+              </FormField>
 
-                <FormField
-                  htmlFor="g-origin"
-                  label="Nguyên quán"
-                  hint="Làng, xã, huyện, tỉnh quê gốc"
-                >
-                  <Input
-                    id="g-origin"
-                    value={originPlace}
-                    placeholder="Ví dụ: Làng Đông Ngạc, Hà Nội"
-                    onChange={(e) => setOriginPlace(e.target.value)}
-                  />
-                </FormField>
-              </div>
+              <FormField htmlFor="g-origin" label="Nguyên quán / Quê gốc">
+                <Input
+                  id="g-origin"
+                  value={originPlace}
+                  placeholder="Ví dụ: Nam Định"
+                  onChange={(e) => setOriginPlace(e.target.value)}
+                />
+              </FormField>
 
-              <div className="grid gap-3.5 sm:grid-cols-2">
-                <FormField
-                  htmlFor="g-visibility"
-                  label="Phạm vi được xem"
-                  hint="Khuyên dùng “Nội bộ dòng họ” để bảo mật thông tin người còn sống."
-                >
-                  <select
-                    id="g-visibility"
-                    value={visibility}
-                    className={SELECT_CLASS_NAME}
-                    onChange={(e) => setVisibility(e.target.value as GenealogyVisibility)}
-                  >
-                    <option value="PRIVATE">Nội bộ dòng họ</option>
-                    <option value="UNLISTED">Chỉ người có liên kết dẫn chiếu</option>
-                    <option value="PUBLIC">Công khai thông tin cơ bản</option>
-                  </select>
-                </FormField>
-
-                <FormField
-                  htmlFor="g-slug"
-                  label="Mã đường dẫn sổ phả"
-                  hint="Tự động tạo từ tên sổ phả, không bắt buộc sửa."
-                >
-                  <Input
-                    id="g-slug"
-                    value={customSlug}
-                    placeholder={computedSlug || 'tu-dong-tao-tu-ten-so-pha'}
-                    onChange={(e) => setCustomSlug(slugifyVietnamese(e.target.value))}
-                  />
-                </FormField>
-              </div>
-
-              <FormField
-                htmlFor="g-desc"
-                label="Lời tựa / Giới thiệu khái quát"
-                hint="Ghi tóm tắt nguồn gốc dòng họ, năm lập phả hoặc lời dặn con cháu (tùy chọn)."
-              >
+              <FormField htmlFor="g-desc" label="Giới thiệu / Ghi chú dòng họ">
                 <Textarea
-                  rows={3}
+                  rows={4}
                   id="g-desc"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Nhập lời giới thiệu ngắn gọn về dòng họ..."
+                  placeholder="Mô tả lịch sử, nguồn gốc hoặc lưu ý của dòng họ..."
                 />
               </FormField>
             </div>
 
-            <SheetFooter className="flex-row justify-end gap-2 border-t px-5 py-3.5">
-              <Button type="button" variant="outline" onClick={() => setShowCreate(false)}>
-                Hủy bỏ
+            <SheetFooter className="border-t px-5 py-3">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isSaving}
+                onClick={() => {
+                  setShowCreate(false);
+                  setEditingGenealogy(null);
+                  resetForm();
+                }}
+              >
+                Hủy
               </Button>
-              <Button type="submit" disabled={!name.trim() || createMutation.isPending}>
-                {createMutation.isPending ? 'Đang lưu sổ phả...' : 'Lưu & Lập sổ gia phả'}
+              <Button type="submit" disabled={!name.trim() || isSaving}>
+                {isSaving ? 'Đang lưu...' : isEditing ? 'Lưu thay đổi' : 'Tạo sổ gia phả'}
               </Button>
             </SheetFooter>
           </form>
         </SheetContent>
       </Sheet>
+
+      {/* AlertDialog xác nhận xóa gia phả */}
+      <AlertDialog
+        open={Boolean(deletingGenealogy)}
+        onOpenChange={(open) => !open && setDeletingGenealogy(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Xác nhận xóa sổ gia phả?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Sổ gia phả <strong>{deletingGenealogy?.name}</strong> sẽ bị ẩn khỏi danh sách. Bạn có
+              chắc chắn muốn tiếp tục?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteMutation.isPending}>Hủy</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteMutation.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => deletingGenealogy && deleteMutation.mutate(deletingGenealogy.id)}
+            >
+              {deleteMutation.isPending ? 'Đang xóa...' : 'Xóa gia phả'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

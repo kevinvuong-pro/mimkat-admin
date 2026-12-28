@@ -2,7 +2,6 @@
 
 import {
   Bell,
-  Scale,
   Users,
   BookOpen,
   ArrowRight,
@@ -28,7 +27,6 @@ export default function HomePage() {
 
   const permissions = currentUser?.permissions ?? [];
   const canReadGenealogies = hasPermission(permissions, 'genealogies', 'read');
-  const canReadKinship = hasPermission(permissions, 'kinship', 'read');
   const canReadApprovals = hasPermission(permissions, 'approvals', 'read');
   const canReadContent = hasPermission(permissions, 'content', 'read');
   const canReadChat = hasPermission(permissions, 'chat', 'read');
@@ -83,18 +81,7 @@ export default function HomePage() {
             icon: BookOpen,
             href: '/genealogies',
             title: 'Sổ gia phả các dòng họ',
-            description: 'Mở sổ gia phả, xem phả đồ bên nội, quản lý các chi phái và tộc nhân.',
-          },
-        ]
-      : []),
-    ...(canReadKinship
-      ? [
-          {
-            icon: Scale,
-            href: '/kinship',
-            title: 'Tra cứu vai vế & Xưng hô',
-            description:
-              'Xác định nhanh quan hệ họ hàng, vai trên – vai dưới và cách gọi hai chiều.',
+            description: 'Mở sổ gia phả, xem cây gia phả và quản lý các thành viên trong họ.',
           },
         ]
       : []),
@@ -105,7 +92,7 @@ export default function HomePage() {
             href: '/memberships',
             title: 'Gia nhập dòng họ',
             description:
-              'Gửi yêu cầu tham gia dòng họ/chi họ hoặc xét duyệt thành viên trong phạm vi quản lý.',
+              'Gửi yêu cầu tham gia dòng họ để xem cây gia phả, hoặc xét duyệt thành viên.',
           },
         ]
       : []),
@@ -179,7 +166,7 @@ export default function HomePage() {
         description={
           isPlatformAdminOnly
             ? 'Bảng điều khiển dành cho Quản trị viên hệ thống: quản lý tài khoản, vai trò, danh mục quyền, tin nhắn và thông báo nền tảng.'
-            : 'Hệ thống gìn giữ phả hệ dòng họ nội, quản lý chi họ và tra cứu vai vế truyền thống Việt Nam.'
+            : 'Hệ thống gìn giữ phả hệ dòng họ nội và kết nối thành viên gia tộc.'
         }
       />
 
@@ -243,7 +230,7 @@ export default function HomePage() {
           <CardDescription className="text-xs sm:text-sm">
             {isPlatformAdminOnly
               ? 'Chọn mục bên dưới để quản trị phân quyền, theo dõi nhật ký hệ thống, tin nhắn hoặc thông báo.'
-              : 'Chọn mục bên dưới để mở nhanh sổ gia phả, tra cứu họ hàng hoặc xem lịch giỗ.'}
+              : 'Chọn mục bên dưới để mở nhanh sổ gia phả hoặc xem lịch giỗ.'}
           </CardDescription>
         </CardHeader>
         <CardContent className="p-4 sm:p-5">

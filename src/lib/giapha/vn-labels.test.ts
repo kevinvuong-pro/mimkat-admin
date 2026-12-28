@@ -10,14 +10,12 @@ import {
   formatTraditionalDate,
   toFriendlyVietnameseError,
   formatDataEntriesForDisplay,
-  getGenealogyVisibilityLabel,
 } from './vn-labels';
 
 describe('vn-labels Vietnamese genealogy helpers', () => {
   it('translates technical enum codes into natural Vietnamese labels', () => {
     expect(getGenderLabel('MALE')).toBe('Nam');
     expect(getGenderLabel('FEMALE')).toBe('Nữ');
-    expect(getGenealogyVisibilityLabel('PRIVATE')).toBe('Nội bộ dòng họ');
     expect(getParentChildLabel('BIOLOGICAL_MOTHER')).toBe('Mẹ ruột');
     expect(getEntityTypeLabel('ParentChildRelationship')).toBe('Quan hệ cha mẹ – con');
   });

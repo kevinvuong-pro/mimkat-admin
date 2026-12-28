@@ -5,7 +5,6 @@ import { Crown, Heart, Users, CheckCircle2, AlertTriangle } from 'lucide-react';
 
 import type {
   Gender,
-  BranchItem,
   CalendarType,
   LivingStatus,
   MarriageStatus,
@@ -35,10 +34,7 @@ import { FormField, SELECT_CLASS_NAME } from '@/components/giapha/giapha-shared'
 interface AddMemberSheetProps {
   open: boolean;
   genealogyId: string;
-  branches: BranchItem[];
-  isBranchAdminOnly: boolean;
   roster: GenealogyPersonItem[];
-  defaultBranchId?: null | string;
   onAdded?: (personId: string) => void;
   onOpenChange: (open: boolean) => void;
 }
@@ -53,11 +49,8 @@ export function AddMemberSheet({
   open,
   roster,
   onAdded,
-  branches,
   genealogyId,
   onOpenChange,
-  defaultBranchId,
-  isBranchAdminOnly,
 }: AddMemberSheetProps) {
   const queryClient = useQueryClient();
 
@@ -70,7 +63,6 @@ export function AddMemberSheet({
   const [birthYear, setBirthYear] = useState('');
   const [deathYear, setDeathYear] = useState('');
   const [birthOrder, setBirthOrder] = useState('');
-  const [branchRole, setBranchRole] = useState('');
   const [commonName, setCommonName] = useState('');
   const [marriageId, setMarriageId] = useState('');
   const [occupation, setOccupation] = useState('');
@@ -79,8 +71,6 @@ export function AddMemberSheet({
   const [birthDateText, setBirthDateText] = useState('');
   const [allowDuplicate, setAllowDuplicate] = useState(false);
   const [marriageStartYear, setMarriageStartYear] = useState('');
-  // Genealogy placement state
-  const [branchId, setBranchId] = useState(defaultBranchId ?? '');
   const [birthCalendar, setBirthCalendar] = useState<CalendarType>('SOLAR');
   const [livingStatus, setLivingStatus] = useState<LivingStatus>('UNKNOWN');
   // Duplicate warning state
@@ -89,20 +79,18 @@ export function AddMemberSheet({
   const [relationType, setRelationType] = useState<ParentChildType>('BIOLOGICAL_FATHER');
 
   const hasExistingMembers = roster.length > 0;
-  const initialPosition: MemberPositionType =
-    !hasExistingMembers && !isBranchAdminOnly ? 'ROOT' : 'CHILD';
+  const initialPosition: MemberPositionType = !hasExistingMembers ? 'ROOT' : 'CHILD';
 
   // Position state
   const [positionType, setPositionType] = useState<MemberPositionType>(initialPosition);
   // Sync defaults when opening
   useEffect(() => {
     if (open) {
-      setPositionType(!hasExistingMembers && !isBranchAdminOnly ? 'ROOT' : 'CHILD');
-      setBranchId(defaultBranchId ?? '');
+      setPositionType(!hasExistingMembers ? 'ROOT' : 'CHILD');
       setDuplicateWarning(null);
       setAllowDuplicate(false);
     }
-  }, [open, hasExistingMembers, isBranchAdminOnly, defaultBranchId]);
+  }, [open, hasExistingMembers]);
 
   // Fetch selected parent details to load their marriages
   const parentDetailQuery = useQuery({
@@ -125,10 +113,7 @@ export function AddMemberSheet({
     } else {
       setRelationType('UNKNOWN_PARENT');
     }
-    if (!isBranchAdminOnly && selectedParent.branchId) {
-      setBranchId(selectedParent.branchId);
-    }
-  }, [selectedParent, isBranchAdminOnly]);
+  }, [selectedParent]);
 
   // Auto-select single marriage when parent has exactly 1 marriage
   useEffect(() => {
@@ -156,7 +141,6 @@ export function AddMemberSheet({
     setMarriageStartYear('');
     setMarriageStatus('CURRENT');
     setBirthOrder('');
-    setBranchRole('');
     setDuplicateWarning(null);
     setAllowDuplicate(false);
   };
@@ -181,7 +165,6 @@ export function AddMemberSheet({
         fullName: fullName.trim(),
         hometown: hometown.trim() || undefined,
         biography: biography.trim() || undefined,
-        branchRole: branchRole.trim() || undefined,
         commonName: commonName.trim() || undefined,
         occupation: occupation.trim() || undefined,
         courtesyName: courtesyName.trim() || undefined,
@@ -193,7 +176,6 @@ export function AddMemberSheet({
         birthOrderInFamily: birthOrder ? Number(birthOrder) : undefined,
         relationType: positionType === 'CHILD' ? relationType : undefined,
         marriageStatus: positionType === 'SPOUSE' ? marriageStatus : undefined,
-        branchId: (isBranchAdminOnly ? defaultBranchId : branchId) || undefined,
         marriageId: positionType === 'CHILD' && marriageId ? marriageId : undefined,
         marriageStartYear:
           positionType === 'SPOUSE' && marriageStartYear ? Number(marriageStartYear) : undefined,
@@ -219,16 +201,8 @@ export function AddMemberSheet({
       selectedParent.generationIndex !== null && selectedParent.generationIndex !== undefined
         ? selectedParent.generationIndex + 1
         : null;
-    previewBranchName =
-      branches.find((b) => b.id === (branchId || selectedParent.branchId))?.name ??
-      selectedParent.branch?.name ??
-      null;
   } else if (positionType === 'SPOUSE' && selectedSpouse) {
     previewGeneration = selectedSpouse.generationIndex ?? null;
-    previewBranchName =
-      branches.find((b) => b.id === (branchId || selectedSpouse.branchId))?.name ??
-      selectedSpouse.branch?.name ??
-      null;
   }
 
   const isPositionValid =
@@ -317,7 +291,7 @@ export function AddMemberSheet({
                   </span>
                 </button>
 
-                {!isBranchAdminOnly && (
+                {true && (
                   <button
                     type="button"
                     onClick={() => {
@@ -635,33 +609,6 @@ export function AddMemberSheet({
                     value={birthDateText}
                     placeholder="Ví dụ: Khoảng năm Ất Tỵ"
                     onChange={(e) => setBirthDateText(e.target.value)}
-                  />
-                </FormField>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <FormField htmlFor="am-branch" label="Chi / nhánh">
-                  <select
-                    id="am-branch"
-                    disabled={isBranchAdminOnly}
-                    className={SELECT_CLASS_NAME}
-                    onChange={(e) => setBranchId(e.target.value)}
-                    value={isBranchAdminOnly ? (defaultBranchId ?? '') : branchId}
-                  >
-                    {!isBranchAdminOnly && <option value="">Theo cha/mẹ hoặc chưa phân chi</option>}
-                    {branches.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.name}
-                      </option>
-                    ))}
-                  </select>
-                </FormField>
-                <FormField htmlFor="am-role" label="Vai trò trong chi (tùy chọn)">
-                  <Input
-                    id="am-role"
-                    value={branchRole}
-                    placeholder="Ví dụ: Trưởng chi, Thành viên..."
-                    onChange={(e) => setBranchRole(e.target.value)}
                   />
                 </FormField>
               </div>

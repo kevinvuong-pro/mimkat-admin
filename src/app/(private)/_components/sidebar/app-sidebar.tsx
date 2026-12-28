@@ -3,7 +3,6 @@
 import {
   Bell,
   Clock,
-  Scale,
   BookOpen,
   Calendar,
   UserPlus,
@@ -94,9 +93,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     ...(hasPermission(permissions, 'memberships', 'request') ||
     hasPermission(permissions, 'memberships', 'read')
       ? [{ icon: UserPlus, url: '/memberships', title: 'Gia nhập dòng họ' }]
-      : []),
-    ...(hasPermission(permissions, 'kinship', 'read')
-      ? [{ icon: Scale, url: '/kinship', title: 'Tra cứu vai vế' }]
       : []),
     ...(hasPermission(permissions, 'approvals', 'read')
       ? [{ url: '/approvals', title: 'Phê duyệt', icon: ClipboardCheck }]

@@ -11,8 +11,7 @@ export type DatePrecision =
   | 'UNKNOWN'
   | 'APPROXIMATE';
 export type VerificationStatus = 'UNKNOWN' | 'INFERRED' | 'POSSIBLE' | 'CONFIRMED' | 'CONFLICTED';
-export type GenealogyVisibility = 'PUBLIC' | 'PRIVATE' | 'UNLISTED';
-export type MediaVisibility = 'BRANCH' | 'PUBLIC' | 'PRIVATE' | 'GENEALOGY' | 'ADMIN_ONLY';
+export type MediaVisibility = 'PUBLIC' | 'PRIVATE' | 'GENEALOGY' | 'ADMIN_ONLY';
 export type ParentChildType =
   | 'OTHER'
   | 'STEP_FATHER'
@@ -24,13 +23,7 @@ export type ParentChildType =
   | 'BIOLOGICAL_MOTHER';
 export type MarriageStatus = 'ENDED' | 'CURRENT' | 'UNKNOWN' | 'WIDOWED';
 export type SiblingType = 'FULL' | 'UNKNOWN' | 'ADOPTIVE' | 'MATERNAL_HALF' | 'PATERNAL_HALF';
-export type ApprovalActionType =
-  | 'CREATE'
-  | 'DELETE'
-  | 'UPDATE'
-  | 'MOVE_BRANCH'
-  | 'CHANGE_GENERATION';
-export type RegionCode = 'vi-north' | 'vi-south' | 'vi-central';
+export type ApprovalActionType = 'CREATE' | 'DELETE' | 'UPDATE' | 'CHANGE_GENERATION';
 
 export interface PaginatedResult<T> {
   items: T[];
@@ -43,7 +36,7 @@ export interface PaginatedResult<T> {
 }
 
 export type MembershipStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
-export type MembershipRole = 'MEMBER' | 'BRANCH_ADMIN' | 'GENEALOGY_ADMIN';
+export type MembershipRole = 'ADMIN' | 'MEMBER';
 
 export interface GenealogyMembershipItem {
   id: string;
@@ -52,14 +45,18 @@ export interface GenealogyMembershipItem {
   updatedAt: string;
   genealogyId: string;
   role: MembershipRole;
-  branchId: null | string;
   status: MembershipStatus;
   reviewedAt: null | string;
   reviewNote: null | string;
   requestNote: null | string;
   reviewedById: null | string;
-  branch?: null | { id: string; name: string; code?: null | string };
   reviewedBy?: null | { id: string; email: string; fullName: null | string };
+  genealogy?: {
+    id: string;
+    name: string;
+    surname: null | string;
+    originPlace: null | string;
+  };
   user?: {
     id: string;
     email: string;
@@ -67,30 +64,18 @@ export interface GenealogyMembershipItem {
     fullName: null | string;
     username: null | string;
   };
-  genealogy?: {
-    id: string;
-    name: string;
-    slug: string;
-    surname: null | string;
-    originPlace: null | string;
-    visibility: GenealogyVisibility;
-  };
 }
 
 export interface DiscoverGenealogyItem {
   id: string;
   name: string;
-  slug: string;
   surname: null | string;
   description: null | string;
   originPlace: null | string;
-  _count: { branches: number };
-  visibility: GenealogyVisibility;
-  branches: Array<{ id: string; name: string; code: null | string }>;
+  _count: { persons: number };
   myMembership: null | {
     id: string;
     role: MembershipRole;
-    branchId: null | string;
     status: MembershipStatus;
     reviewNote: null | string;
   };
@@ -126,39 +111,19 @@ export interface PersonItem {
   verificationStatus: VerificationStatus;
 }
 
-export interface BranchItem {
-  id: string;
-  name: string;
-  orderIndex: number;
-  genealogyId: string;
-  code?: null | string;
-  description?: null | string;
-  _count?: { persons: number };
-  headPersonId?: null | string;
-  historyNotes?: null | string;
-  parentBranchId?: null | string;
-  headPerson?: null | { id: string; fullName: string; commonName?: null | string };
-}
-
 export interface GenealogyItem {
   id: string;
   name: string;
-  slug: string;
-  branches?: BranchItem[];
   surname?: null | string;
   description?: null | string;
   originPlace?: null | string;
-  visibility: GenealogyVisibility;
-  defaultRuleSet?: null | { id: string; code: string; name: string; scope: string };
   myMembership?: null | {
     id: string;
     role: MembershipRole;
-    branchId: null | string;
     status: MembershipStatus;
   };
   _count?: {
     persons?: number;
-    branches?: number;
     marriages?: number;
     memberships?: number;
     parentChildren?: number;
@@ -172,15 +137,12 @@ export interface GenealogyPersonItem {
   genealogyId: string;
   notes?: null | string;
   isPatrilineal: boolean;
-  branchId?: null | string;
   localName?: null | string;
-  branchRole?: null | string;
   isPrimaryAncestor: boolean;
   privacyLevel: MediaVisibility;
   generationIndex?: null | number;
   birthOrderInFamily?: null | number;
   verificationStatus: VerificationStatus;
-  branch?: null | { id: string; name: string; code?: null | string };
 }
 
 export interface ParentChildEdgeItem {
@@ -214,12 +176,6 @@ export interface MarriageItem {
   verificationStatus: VerificationStatus;
   personA: { id: string; gender: Gender; fullName: string };
   personB: { id: string; gender: Gender; fullName: string };
-  children?: Array<{
-    id: string;
-    childId: string;
-    birthOrder?: null | number;
-    child: { id: string; fullName: string };
-  }>;
 }
 
 export interface SiblingEdgeItem {
@@ -251,6 +207,8 @@ export interface GenealogyPersonDetailItem extends GenealogyPersonItem {
   }>;
   children: Array<{
     id: string;
+    notes?: null | string;
+    source?: null | string;
     birthOrder?: null | number;
     marriageId?: null | string;
     relationType: ParentChildType;
@@ -265,6 +223,8 @@ export interface GenealogyPersonDetailItem extends GenealogyPersonItem {
   }>;
   parents: Array<{
     id: string;
+    notes?: null | string;
+    source?: null | string;
     birthOrder?: null | number;
     marriageId?: null | string;
     relationType: ParentChildType;
@@ -280,10 +240,14 @@ export interface GenealogyPersonDetailItem extends GenealogyPersonItem {
   marriages: Array<{
     id: string;
     childrenCount: number;
+    notes?: null | string;
+    source?: null | string;
     status: MarriageStatus;
     endYear?: null | number;
     startYear?: null | number;
     marriageOrder?: null | number;
+    marriageOrderA?: null | number;
+    marriageOrderB?: null | number;
     spouse: {
       id: string;
       gender: Gender;
@@ -299,7 +263,6 @@ export interface AddGenealogyMemberPayload {
   notes?: string;
   gender?: Gender;
   fullName: string;
-  branchId?: string;
   hometown?: string;
   parentId?: string;
   spouseId?: string;
@@ -308,7 +271,6 @@ export interface AddGenealogyMemberPayload {
   deathYear?: number;
   localName?: string;
   birthPlace?: string;
-  branchRole?: string;
   commonName?: string;
   marriageId?: string;
   occupation?: string;
@@ -344,7 +306,6 @@ export interface UpdateGenealogyMemberPayload {
   deathYear?: number;
   localName?: string;
   birthPlace?: string;
-  branchRole?: string;
   commonName?: string;
   occupation?: string;
   burialPlace?: string;
@@ -353,7 +314,6 @@ export interface UpdateGenealogyMemberPayload {
   deathDateText?: string;
   genealogyNotes?: string;
   isPatrilineal?: boolean;
-  branchId?: null | string;
   generationIndex?: number;
   historicalNotes?: string;
   birthOrderInFamily?: number;
@@ -364,10 +324,54 @@ export interface UpdateGenealogyMemberPayload {
   privacyLevel?: MediaVisibility;
 }
 
-export interface GenealogyRelationshipsResponse {
-  marriages: MarriageItem[];
-  siblings: SiblingEdgeItem[];
-  parentChildren: ParentChildEdgeItem[];
+export interface CreateMarriagePayload {
+  notes?: string;
+  source?: string;
+  endYear?: number;
+  personAId: string;
+  personBId?: string;
+  startYear?: number;
+  spouseName?: string;
+  endDateText?: string;
+  spouseGender?: Gender;
+  startDateText?: string;
+  marriageOrderA?: number;
+  marriageOrderB?: number;
+  status?: MarriageStatus;
+  spouseBirthYear?: number;
+}
+
+export interface UpdateMarriagePayload {
+  notes?: null | string;
+  source?: null | string;
+  endYear?: null | number;
+  marriageOrderA?: number;
+  marriageOrderB?: number;
+  status?: MarriageStatus;
+  startYear?: null | number;
+  endDateText?: null | string;
+  startDateText?: null | string;
+}
+
+export interface CreateParentChildPayload {
+  notes?: string;
+  source?: string;
+  childId?: string;
+  parentId?: string;
+  birthOrder?: number;
+  marriageId?: string;
+  newPersonName?: string;
+  newPersonGender?: Gender;
+  newPersonBirthYear?: number;
+  relationType?: ParentChildType;
+}
+
+export interface UpdateParentChildPayload {
+  notes?: null | string;
+  source?: null | string;
+  birthOrder?: null | number;
+  marriageId?: null | string;
+  relationType?: ParentChildType;
 }
 
 export interface TreeSpouseView {
@@ -389,12 +393,9 @@ export interface TraditionalTreeNode {
   fullName: string;
   personId: string;
   livingStatus: string;
-  branchId: null | string;
   avatarUrl: null | string;
   birthYear: null | number;
   deathYear: null | number;
-  branchName: null | string;
-  branchRole: null | string;
   commonName: null | string;
   motherName: null | string;
   spouses: TreeSpouseView[];
@@ -415,44 +416,6 @@ export interface TraditionalTreeResponse {
   roots: TraditionalTreeNode[];
 }
 
-export interface KinshipStepItem {
-  toId: string;
-  fromId: string;
-  stepLabel: string;
-}
-
-export interface KinshipResolutionResult {
-  aCallsB: string;
-  bCallsA: string;
-  ruleKey: string;
-  aSelfToB: string;
-  bSelfToA: string;
-  pathText: string;
-  personAId: string;
-  personBId: string;
-  ruleSource: string;
-  explanation: string;
-  lineageSide: string;
-  relationAOfB: string;
-  relationBOfA: string;
-  missingData: string[];
-  generationDelta: number;
-  path?: KinshipStepItem[];
-  genealogiesUsed: string[];
-  isCrossGenealogy: boolean;
-  candidatePathCount: number;
-  confidence: VerificationStatus;
-  intermediatePersonIds: string[];
-  seniorityA: 'EQUAL' | 'LOWER' | 'HIGHER' | 'UNKNOWN';
-  seniorityB: 'EQUAL' | 'LOWER' | 'HIGHER' | 'UNKNOWN';
-  possibleAlternatives: Array<{
-    reason: string;
-    aCallsB: string;
-    bCallsA: string;
-    relationLabel: string;
-  }>;
-}
-
 export interface ApprovalRequestItem {
   id: string;
   createdAt: string;
@@ -461,14 +424,12 @@ export interface ApprovalRequestItem {
   canReview?: boolean;
   requesterId: string;
   reason?: null | string;
-  branchId?: null | string;
   entityId?: null | string;
   reviewNote?: null | string;
   genealogyId?: null | string;
   proposedData: Record<string, unknown>;
+  genealogy?: null | { id: string; name: string };
   status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
-  genealogy?: null | { id: string; name: string; slug: string };
-  branch?: null | { id: string; name: string; code?: null | string };
   requester?: { id: string; email: string; fullName?: null | string };
   reviewer?: null | { id: string; email: string; fullName?: null | string };
 }
@@ -526,17 +487,4 @@ export interface MediaItem {
   visibility: MediaVisibility;
   album?: null | { id: string; title: string };
   person?: null | { id: string; fullName: string };
-}
-
-export interface KinshipCustomRuleItem {
-  id: string;
-  ruleKey: string;
-  callSelf: string;
-  callTarget: string;
-  lineageSide: string;
-  relationLabel: string;
-  generationDelta: number;
-  reverseCallSelf: string;
-  reverseCallTarget: string;
-  reverseRelationLabel: string;
 }

@@ -12,13 +12,10 @@ const makeNode = (
   personId,
   spouses: [],
   children: [],
-  branchId: null,
   gender: 'MALE',
   avatarUrl: null,
   birthYear: 1980,
   deathYear: null,
-  branchName: null,
-  branchRole: null,
   commonName: null,
   motherName: null,
   generationIndex: 2,
@@ -32,7 +29,7 @@ const makeNode = (
   ...extra,
 });
 
-describe('Frontend GiaPha Tree, Maternal Navigation & Global RBAC UI Permissions', () => {
+describe('Frontend GiaPha Tree & RBAC UI Permissions', () => {
   it('separates children of Father X with Wife Y (Y1) and Wife Z (Z1, Z2) into distinct marriage groups', () => {
     const y1 = makeNode('y1', 'Con Y1', { motherName: 'Bà Y', parentMarriageId: 'm-xy' });
     const z1 = makeNode('z1', 'Con Z1', { motherName: 'Bà Z', parentMarriageId: 'm-xz' });
@@ -88,31 +85,34 @@ describe('Frontend GiaPha Tree, Maternal Navigation & Global RBAC UI Permissions
     expect(groups[1].title).toContain('Ông X – Bà Z');
   });
 
-  it('computes Global RBAC action visibility for guest, standard user, Biên tập viên gia phả, admin, and isolated system-admin', () => {
-    const guest = computeGenealogyUiPermissions(['genealogies/read']);
-    expect(guest.isReadOnlyGuest).toBe(true);
-    expect(guest.canUpdateGenealogy).toBe(false);
-    expect(guest.canPropose).toBe(false);
+  it('computes RBAC action visibility for MEMBER, ADMIN, and isolated system-admin', () => {
+    const member = computeGenealogyUiPermissions(
+      ['genealogies/read', 'approvals/create'],
+      'MEMBER',
+    );
+    expect(member.isAdmin).toBe(false);
+    expect(member.isReadOnlyMember).toBe(true);
+    expect(member.canPropose).toBe(true);
+    expect(member.canUpdateGenealogy).toBe(false);
+    expect(member.canDeleteGenealogy).toBe(false);
 
-    const standardUser = computeGenealogyUiPermissions([
-      'genealogies/read',
-      'approvals/read',
-      'approvals/create',
-    ]);
-    expect(standardUser.isReadOnlyGuest).toBe(false);
-    expect(standardUser.canPropose).toBe(true);
-    expect(standardUser.canUpdateGenealogy).toBe(false);
+    const admin = computeGenealogyUiPermissions(
+      [
+        'genealogies/read',
+        'genealogies/update',
+        'genealogies/delete',
+        'relationships/create',
+        'approvals/read',
+        'approvals/review',
+      ],
+      'ADMIN',
+    );
+    expect(admin.isAdmin).toBe(true);
+    expect(admin.canUpdateGenealogy).toBe(true);
+    expect(admin.canDeleteGenealogy).toBe(true);
+    expect(admin.canManageRelationships).toBe(true);
+    expect(admin.canPropose).toBe(false);
 
-    const editor = computeGenealogyUiPermissions([
-      'genealogies/read',
-      'genealogies/update',
-      'kinship/manage_rules',
-    ]);
-    expect(editor.canUpdateGenealogy).toBe(true);
-    expect(editor.canDeleteGenealogy).toBe(false);
-    expect(editor.canManageKinshipRules).toBe(true);
-
-    // system-admin holds only platform/chat/notifications/audit permissions — zero genealogy intervention
     const sysAdmin = computeGenealogyUiPermissions([
       'roles/read',
       'roles/update',
@@ -120,56 +120,10 @@ describe('Frontend GiaPha Tree, Maternal Navigation & Global RBAC UI Permissions
       'users/assign_roles',
       'chat/manage_groups',
       'notifications/create',
-      'audit/read',
     ]);
+    expect(sysAdmin.isAdmin).toBe(false);
     expect(sysAdmin.canUpdateGenealogy).toBe(false);
     expect(sysAdmin.canDeleteGenealogy).toBe(false);
-    expect(sysAdmin.canManageKinshipRules).toBe(false);
     expect(sysAdmin.canPropose).toBe(false);
-
-    // Clan admin holds explicit genealogy management permissions
-    const clanAdmin = computeGenealogyUiPermissions([
-      'genealogies/read',
-      'genealogies/update',
-      'genealogies/delete',
-      'kinship/manage_rules',
-      'approvals/create',
-    ]);
-    expect(clanAdmin.canUpdateGenealogy).toBe(true);
-    expect(clanAdmin.canDeleteGenealogy).toBe(true);
-    expect(clanAdmin.canManageKinshipRules).toBe(true);
-    expect(clanAdmin.canPropose).toBe(true);
-
-    // When a Clan A admin views Clan B where they are only a regular MEMBER, edit actions are hidden!
-    const clanAAdminViewingClanBAsMember = computeGenealogyUiPermissions(
-      [
-        'genealogies/read',
-        'genealogies/update',
-        'genealogies/delete',
-        'kinship/manage_rules',
-        'approvals/create',
-      ],
-      'MEMBER',
-    );
-    expect(clanAAdminViewingClanBAsMember.canUpdateGenealogy).toBe(false);
-    expect(clanAAdminViewingClanBAsMember.canDeleteGenealogy).toBe(false);
-    expect(clanAAdminViewingClanBAsMember.canManageKinshipRules).toBe(false);
-    expect(clanAAdminViewingClanBAsMember.canPropose).toBe(true);
-
-    // BRANCH_ADMIN cannot delete genealogy or manage clan-wide kinship rules
-    const branchAdminOnClan = computeGenealogyUiPermissions(
-      [
-        'genealogies/read',
-        'genealogies/update',
-        'genealogies/delete',
-        'kinship/manage_rules',
-        'approvals/create',
-      ],
-      'BRANCH_ADMIN',
-    );
-    expect(branchAdminOnClan.canUpdateGenealogy).toBe(true);
-    expect(branchAdminOnClan.isBranchAdminOnly).toBe(true);
-    expect(branchAdminOnClan.canDeleteGenealogy).toBe(false);
-    expect(branchAdminOnClan.canManageKinshipRules).toBe(false);
   });
 });

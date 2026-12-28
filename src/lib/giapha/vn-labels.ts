@@ -8,7 +8,6 @@ import type {
   ParentChildType,
   ApprovalActionType,
   VerificationStatus,
-  GenealogyVisibility,
 } from '@/types/giapha';
 
 export const GENDER_LABELS: Record<Gender, string> = {
@@ -37,16 +36,9 @@ export const VERIFICATION_LABELS: Record<VerificationStatus, string> = {
   CONFLICTED: 'Đang mâu thuẫn tư liệu',
 };
 
-export const GENEALOGY_VISIBILITY_LABELS: Record<GenealogyVisibility, string> = {
-  PUBLIC: 'Công khai',
-  PRIVATE: 'Nội bộ dòng họ',
-  UNLISTED: 'Chỉ người có liên kết',
-};
-
 export const MEDIA_VISIBILITY_LABELS: Record<MediaVisibility, string> = {
   PRIVATE: 'Riêng tư cá nhân',
   PUBLIC: 'Công khai cho mọi người',
-  BRANCH: 'Trong phạm vi chi / nhánh',
   GENEALOGY: 'Thành viên trong dòng họ',
   ADMIN_ONLY: 'Chỉ Ban quản trị dòng họ',
 };
@@ -251,11 +243,6 @@ export function getVerificationLabel(value?: null | string): string {
   return VERIFICATION_LABELS[value as VerificationStatus] ?? value;
 }
 
-export function getGenealogyVisibilityLabel(value?: null | string): string {
-  if (!value) return 'Nội bộ dòng họ';
-  return GENEALOGY_VISIBILITY_LABELS[value as GenealogyVisibility] ?? value;
-}
-
 export function getMediaVisibilityLabel(value?: null | string): string {
   if (!value) return 'Thành viên trong dòng họ';
   return MEDIA_VISIBILITY_LABELS[value as MediaVisibility] ?? value;
@@ -403,9 +390,7 @@ function formatSingleFieldValue(key: string, val: unknown): string {
       return getCalendarLabel(val);
     }
     if (key === 'visibility' || key === 'privacyLevel') {
-      return (
-        GENEALOGY_VISIBILITY_LABELS[val as GenealogyVisibility] ?? getMediaVisibilityLabel(val)
-      );
+      return getMediaVisibilityLabel(val);
     }
     if (key === 'relationType') return getParentChildLabel(val);
     if (key === 'siblingType') return getSiblingTypeLabel(val);
