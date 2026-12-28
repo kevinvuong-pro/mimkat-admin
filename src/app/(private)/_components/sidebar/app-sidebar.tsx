@@ -92,7 +92,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       : []),
     ...(hasPermission(permissions, 'memberships', 'request') ||
     hasPermission(permissions, 'memberships', 'read')
-      ? [{ icon: UserPlus, url: '/memberships', title: 'Gia nhập' }]
+      ? [{ icon: UserPlus, title: 'Gia nhập', url: '/memberships' }]
       : []),
     ...(hasPermission(permissions, 'approvals', 'read')
       ? [{ url: '/approvals', title: 'Phê duyệt', icon: ClipboardCheck }]

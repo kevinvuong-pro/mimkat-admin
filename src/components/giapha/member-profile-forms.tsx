@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { AlertTriangle } from 'lucide-react';
 
 import type {
   Gender,
@@ -40,9 +41,6 @@ export function MemberEditForm({
   const [biography, setBiography] = useState(data.biography ?? '');
   const [birthPlace, setBirthPlace] = useState(data.birthPlace ?? '');
   const [commonName, setCommonName] = useState(data.commonName ?? '');
-  const [generationIndex, setGenerationIndex] = useState(
-    data.generationIndex != null ? String(data.generationIndex) : '',
-  );
   const [occupation, setOccupation] = useState(data.occupation ?? '');
   const [burialPlace, setBurialPlace] = useState(data.burialPlace ?? '');
   const [birthOrderInFamily, setBirthOrderInFamily] = useState(
@@ -74,7 +72,6 @@ export function MemberEditForm({
             courtesyName: courtesyName.trim() || null,
             birthYear: birthYear ? Number(birthYear) : null,
             deathYear: deathYear ? Number(deathYear) : null,
-            generationIndex: generationIndex ? Number(generationIndex) : null,
             birthOrderInFamily: birthOrderInFamily ? Number(birthOrderInFamily) : null,
           },
           reason.trim() || 'Đề xuất chỉnh sửa thông tin cá nhân',
@@ -154,25 +151,15 @@ export function MemberEditForm({
           </FormField>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <FormField label="Đời thứ" htmlFor="mp-gen">
-            <Input
-              id="mp-gen"
-              type="number"
-              value={generationIndex}
-              onChange={(e) => setGenerationIndex(e.target.value)}
-            />
-          </FormField>
-          <FormField htmlFor="mp-order" label="Thứ tự sinh (con thứ)">
-            <Input
-              min={1}
-              id="mp-order"
-              type="number"
-              value={birthOrderInFamily}
-              onChange={(e) => setBirthOrderInFamily(e.target.value)}
-            />
-          </FormField>
-        </div>
+        <FormField htmlFor="mp-order" label="Thứ tự sinh (con thứ)">
+          <Input
+            min={1}
+            id="mp-order"
+            type="number"
+            value={birthOrderInFamily}
+            onChange={(e) => setBirthOrderInFamily(e.target.value)}
+          />
+        </FormField>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <FormField label="Quê quán" htmlFor="mp-hometown">
@@ -249,8 +236,9 @@ interface MarriageFormProps {
   isPending: boolean;
   mode: 'add' | 'edit';
   onCancel: () => void;
-  roster: PersonItem[];
   person: PersonDetailItem;
+  duplicateWarning?: null | string;
+  onClearDuplicateWarning?: () => void;
   editingMarriage?: PersonDetailItem['marriages'][number];
   onSubmit: (payload: Record<string, unknown>, reason: string) => void;
 }
@@ -258,17 +246,18 @@ interface MarriageFormProps {
 export function MarriageForm({
   mode,
   person,
-  roster,
   isAdmin,
   onCancel,
   onSubmit,
   isPending,
   editingMarriage,
+  duplicateWarning,
+  onClearDuplicateWarning,
 }: MarriageFormProps) {
   const [reason, setReason] = useState('');
   const [spouseName, setSpouseName] = useState('');
+  const [allowDuplicate, setAllowDuplicate] = useState(false);
   const [spouseBirthYear, setSpouseBirthYear] = useState('');
-  const [selectedSpouseId, setSelectedSpouseId] = useState('');
   const [notes, setNotes] = useState(editingMarriage?.notes ?? '');
   const [endYear, setEndYear] = useState(
     editingMarriage?.endYear ? String(editingMarriage.endYear) : '',
@@ -276,7 +265,6 @@ export function MarriageForm({
   const [startYear, setStartYear] = useState(
     editingMarriage?.startYear ? String(editingMarriage.startYear) : '',
   );
-  const [sourceMode, setSourceMode] = useState<'new' | 'existing'>('new');
   const [order, setOrder] = useState(
     editingMarriage?.marriageOrder ? String(editingMarriage.marriageOrder) : '',
   );
@@ -285,10 +273,9 @@ export function MarriageForm({
   );
   const [status, setStatus] = useState<MarriageStatus>(editingMarriage?.status ?? 'CURRENT');
 
-  const availableSpouses = roster.filter((p) => p.id !== person.id);
-  const canSubmit =
-    mode === 'edit' ||
-    (sourceMode === 'existing' ? Boolean(selectedSpouseId) : Boolean(spouseName.trim()));
+  const spouseRoleLabel =
+    person.gender === 'MALE' ? 'vợ' : person.gender === 'FEMALE' ? 'chồng' : 'vợ/chồng';
+  const canSubmit = mode === 'edit' || Boolean(spouseName.trim());
 
   return (
     <form
@@ -300,20 +287,17 @@ export function MarriageForm({
           onSubmit(
             {
               status,
+              spouseGender,
+              allowDuplicate,
               personAId: person.id,
+              spouseName: spouseName.trim(),
               notes: notes.trim() || undefined,
               endYear: endYear ? Number(endYear) : undefined,
               marriageOrderA: order ? Number(order) : undefined,
               startYear: startYear ? Number(startYear) : undefined,
-              ...(sourceMode === 'existing'
-                ? { personBId: selectedSpouseId }
-                : {
-                    spouseGender,
-                    spouseName: spouseName.trim(),
-                    spouseBirthYear: spouseBirthYear ? Number(spouseBirthYear) : undefined,
-                  }),
+              spouseBirthYear: spouseBirthYear ? Number(spouseBirthYear) : undefined,
             },
-            reason.trim() || 'Đề xuất thêm mới hôn nhân',
+            reason.trim() || `Đề xuất thêm mới ${spouseRoleLabel}`,
           );
         } else {
           onSubmit(
@@ -332,81 +316,54 @@ export function MarriageForm({
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
         {mode === 'add' && (
           <>
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                size="sm"
-                type="button"
-                onClick={() => setSourceMode('new')}
-                variant={sourceMode === 'new' ? 'default' : 'outline'}
-              >
-                Nhập người mới
-              </Button>
-              <Button
-                size="sm"
-                type="button"
-                onClick={() => setSourceMode('existing')}
-                variant={sourceMode === 'existing' ? 'default' : 'outline'}
-              >
-                Chọn người đã có
-              </Button>
-            </div>
-
-            {sourceMode === 'existing' ? (
-              <FormField required htmlFor="m-existing-spouse" label="Chọn vợ/chồng đã có trong sổ">
+            <p className="bg-muted/50 text-foreground rounded-lg border px-3 py-2 text-xs font-medium">
+              Thêm mới {spouseRoleLabel} cho {person.fullName}
+            </p>
+            <FormField required htmlFor="m-spouse-name" label={`Họ và tên ${spouseRoleLabel}`}>
+              <Input
+                required
+                id="m-spouse-name"
+                value={spouseName}
+                onChange={(e) => {
+                  setSpouseName(e.target.value);
+                  if (duplicateWarning) {
+                    setAllowDuplicate(false);
+                    onClearDuplicateWarning?.();
+                  }
+                }}
+                placeholder="Nhập họ và tên người phối ngẫu..."
+              />
+            </FormField>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <FormField label="Giới tính" htmlFor="m-spouse-gender">
                 <select
-                  required
-                  id="m-existing-spouse"
-                  value={selectedSpouseId}
+                  id="m-spouse-gender"
+                  value={spouseGender}
                   className={SELECT_CLASS_NAME}
-                  onChange={(e) => setSelectedSpouseId(e.target.value)}
+                  onChange={(e) => setSpouseGender(e.target.value as Gender)}
                 >
-                  <option value="">-- Chọn thành viên --</option>
-                  {availableSpouses.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.fullName}
-                      {p.generationIndex ? ` (Đời ${p.generationIndex})` : ''}
-                      {p.birthYear ? ` — Sinh ${p.birthYear}` : ''}
-                    </option>
-                  ))}
+                  <option value="MALE">Nam</option>
+                  <option value="FEMALE">Nữ</option>
+                  <option value="OTHER">Khác</option>
+                  <option value="UNKNOWN">Chưa rõ</option>
                 </select>
               </FormField>
-            ) : (
-              <>
-                <FormField required htmlFor="m-spouse-name" label="Họ và tên vợ/chồng">
-                  <Input
-                    required
-                    id="m-spouse-name"
-                    value={spouseName}
-                    onChange={(e) => setSpouseName(e.target.value)}
-                    placeholder="Nhập họ và tên người phối ngẫu..."
-                  />
-                </FormField>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <FormField label="Giới tính" htmlFor="m-spouse-gender">
-                    <select
-                      id="m-spouse-gender"
-                      value={spouseGender}
-                      className={SELECT_CLASS_NAME}
-                      onChange={(e) => setSpouseGender(e.target.value as Gender)}
-                    >
-                      <option value="MALE">Nam</option>
-                      <option value="FEMALE">Nữ</option>
-                      <option value="OTHER">Khác</option>
-                      <option value="UNKNOWN">Chưa rõ</option>
-                    </select>
-                  </FormField>
-                  <FormField htmlFor="m-spouse-byear" label="Năm sinh (tùy chọn)">
-                    <Input
-                      type="number"
-                      id="m-spouse-byear"
-                      value={spouseBirthYear}
-                      placeholder="Ví dụ: 1965"
-                      onChange={(e) => setSpouseBirthYear(e.target.value)}
-                    />
-                  </FormField>
-                </div>
-              </>
-            )}
+              <FormField htmlFor="m-spouse-byear" label="Năm sinh (tùy chọn)">
+                <Input
+                  type="number"
+                  id="m-spouse-byear"
+                  value={spouseBirthYear}
+                  placeholder="Ví dụ: 1965"
+                  onChange={(e) => {
+                    setSpouseBirthYear(e.target.value);
+                    if (duplicateWarning) {
+                      setAllowDuplicate(false);
+                      onClearDuplicateWarning?.();
+                    }
+                  }}
+                />
+              </FormField>
+            </div>
           </>
         )}
 
@@ -471,6 +428,24 @@ export function MarriageForm({
             />
           </FormField>
         )}
+
+        {duplicateWarning && (
+          <div className="space-y-2 rounded-xl border border-amber-500/45 bg-amber-500/10 p-3.5 text-sm">
+            <div className="flex items-start gap-2 font-medium text-amber-900 dark:text-amber-200">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" />
+              <span>{duplicateWarning}</span>
+            </div>
+            <label className="flex cursor-pointer items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={allowDuplicate}
+                className="accent-primary size-4"
+                onChange={(e) => setAllowDuplicate(e.target.checked)}
+              />
+              Tôi xác nhận đây là người khác trùng tên và vẫn muốn thêm vào sổ gia phả.
+            </label>
+          </div>
+        )}
       </div>
 
       <SheetFooter className="border-t px-5 py-3">
@@ -492,6 +467,7 @@ interface ParentChildFormProps {
   onCancel: () => void;
   roster: PersonItem[];
   person: PersonDetailItem;
+  direction?: 'CHILD' | 'PARENT';
   onSubmit: (payload: Record<string, unknown>, reason: string) => void;
   editingRel?: {
     id: string;
@@ -511,28 +487,26 @@ export function ParentChildForm({
   onSubmit,
   isPending,
   editingRel,
+  direction = 'CHILD',
 }: ParentChildFormProps) {
   const [reason, setReason] = useState('');
-  const [newName, setNewName] = useState('');
-  const [newBirthYear, setNewBirthYear] = useState('');
   const [notes, setNotes] = useState(editingRel?.notes ?? '');
   const [existingTargetId, setExistingTargetId] = useState('');
-  const [newGender, setNewGender] = useState<Gender>('UNKNOWN');
   const [birthOrder, setBirthOrder] = useState(
     editingRel?.birthOrder != null ? String(editingRel.birthOrder) : '',
   );
-  const [direction, setDirection] = useState<'CHILD' | 'PARENT'>('CHILD');
-  const [sourceMode, setSourceMode] = useState<'new' | 'existing'>('new');
   const [marriageId, setMarriageId] = useState(editingRel?.marriageId ?? '');
   const [relType, setRelType] = useState<ParentChildType>(
     editingRel?.relationType ??
-      (person.gender === 'FEMALE' ? 'BIOLOGICAL_MOTHER' : 'BIOLOGICAL_FATHER'),
+      (direction === 'CHILD'
+        ? person.gender === 'FEMALE'
+          ? 'BIOLOGICAL_MOTHER'
+          : 'BIOLOGICAL_FATHER'
+        : 'BIOLOGICAL_FATHER'),
   );
 
   const availableTargets = roster.filter((p) => p.id !== person.id);
-  const canSubmit =
-    mode === 'edit' ||
-    (sourceMode === 'existing' ? Boolean(existingTargetId) : Boolean(newName.trim()));
+  const canSubmit = mode === 'edit' || Boolean(existingTargetId);
 
   return (
     <form
@@ -548,23 +522,13 @@ export function ParentChildForm({
               marriageId: marriageId || undefined,
               birthOrder: birthOrder ? Number(birthOrder) : undefined,
               ...(direction === 'CHILD'
-                ? {
-                    parentId: person.id,
-                    ...(sourceMode === 'existing' ? { childId: existingTargetId } : {}),
-                  }
-                : {
-                    childId: person.id,
-                    ...(sourceMode === 'existing' ? { parentId: existingTargetId } : {}),
-                  }),
-              ...(sourceMode === 'new'
-                ? {
-                    newPersonGender: newGender,
-                    newPersonName: newName.trim(),
-                    newPersonBirthYear: newBirthYear ? Number(newBirthYear) : undefined,
-                  }
-                : {}),
+                ? { parentId: person.id, childId: existingTargetId }
+                : { childId: person.id, parentId: existingTargetId }),
             },
-            reason.trim() || 'Đề xuất thêm mới quan hệ huyết thống',
+            reason.trim() ||
+              (direction === 'CHILD'
+                ? 'Đề xuất thêm quan hệ con cái'
+                : 'Đề xuất thêm quan hệ cha/mẹ'),
           );
         } else {
           onSubmit(
@@ -582,101 +546,38 @@ export function ParentChildForm({
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
         {mode === 'add' && (
           <>
-            <FormField htmlFor="pc-dir" label="Vai trò của người hiện tại">
+            <p className="bg-muted/50 text-foreground rounded-lg border px-3 py-2 text-xs font-medium">
+              {direction === 'CHILD'
+                ? `Chọn người Con đã có trong sổ để nối với ${person.fullName}`
+                : `Chọn người Cha / Mẹ đã có trong sổ để nối với ${person.fullName}`}
+            </p>
+
+            <FormField
+              required
+              htmlFor="pc-existing-target"
+              label={direction === 'CHILD' ? 'Chọn người Con' : 'Chọn Cha / Mẹ'}
+              hint={
+                availableTargets.length === 0
+                  ? 'Chưa có thành viên nào khác trong sổ. Hãy bấm "Thêm thành viên" ngoài cây gia phả trước.'
+                  : undefined
+              }
+            >
               <select
-                id="pc-dir"
-                value={direction}
+                required
+                id="pc-existing-target"
+                value={existingTargetId}
                 className={SELECT_CLASS_NAME}
-                onChange={(e) => setDirection(e.target.value as 'CHILD' | 'PARENT')}
+                onChange={(e) => setExistingTargetId(e.target.value)}
               >
-                <option value="CHILD">{person.fullName} là CHA/MẸ của người được thêm</option>
-                <option value="PARENT">{person.fullName} là CON của người được thêm</option>
+                <option value="">-- Chọn thành viên đã có trong sổ --</option>
+                {availableTargets.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.fullName}
+                    {p.birthYear ? ` — Sinh ${p.birthYear}` : ''}
+                  </option>
+                ))}
               </select>
             </FormField>
-
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                size="sm"
-                type="button"
-                onClick={() => setSourceMode('new')}
-                variant={sourceMode === 'new' ? 'default' : 'outline'}
-              >
-                Nhập người mới
-              </Button>
-              <Button
-                size="sm"
-                type="button"
-                onClick={() => setSourceMode('existing')}
-                variant={sourceMode === 'existing' ? 'default' : 'outline'}
-              >
-                Chọn người đã có
-              </Button>
-            </div>
-
-            {sourceMode === 'existing' ? (
-              <FormField
-                required
-                htmlFor="pc-existing-target"
-                label={direction === 'CHILD' ? 'Chọn người Con đã có' : 'Chọn Cha/Mẹ đã có'}
-              >
-                <select
-                  required
-                  id="pc-existing-target"
-                  value={existingTargetId}
-                  className={SELECT_CLASS_NAME}
-                  onChange={(e) => setExistingTargetId(e.target.value)}
-                >
-                  <option value="">-- Chọn thành viên --</option>
-                  {availableTargets.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.fullName}
-                      {p.generationIndex ? ` (Đời ${p.generationIndex})` : ''}
-                      {p.birthYear ? ` — Sinh ${p.birthYear}` : ''}
-                    </option>
-                  ))}
-                </select>
-              </FormField>
-            ) : (
-              <>
-                <FormField
-                  required
-                  htmlFor="pc-target-name"
-                  label={direction === 'CHILD' ? 'Họ và tên người Con' : 'Họ và tên Cha/Mẹ'}
-                >
-                  <Input
-                    required
-                    value={newName}
-                    id="pc-target-name"
-                    placeholder="Nhập họ và tên..."
-                    onChange={(e) => setNewName(e.target.value)}
-                  />
-                </FormField>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <FormField label="Giới tính" htmlFor="pc-target-gender">
-                    <select
-                      value={newGender}
-                      id="pc-target-gender"
-                      className={SELECT_CLASS_NAME}
-                      onChange={(e) => setNewGender(e.target.value as Gender)}
-                    >
-                      <option value="MALE">Nam</option>
-                      <option value="FEMALE">Nữ</option>
-                      <option value="OTHER">Khác</option>
-                      <option value="UNKNOWN">Chưa rõ</option>
-                    </select>
-                  </FormField>
-                  <FormField htmlFor="pc-target-byear" label="Năm sinh (tùy chọn)">
-                    <Input
-                      type="number"
-                      id="pc-target-byear"
-                      value={newBirthYear}
-                      placeholder="Ví dụ: 1995"
-                      onChange={(e) => setNewBirthYear(e.target.value)}
-                    />
-                  </FormField>
-                </div>
-              </>
-            )}
           </>
         )}
 
@@ -695,8 +596,12 @@ export function ParentChildForm({
           </select>
         </FormField>
 
-        {person.marriages.length > 0 && (
-          <FormField htmlFor="pc-marriage" label="Thuộc cuộc hôn nhân (tùy chọn)">
+        {person.marriages.length > 0 && direction === 'CHILD' && (
+          <FormField
+            htmlFor="pc-marriage"
+            label="Thuộc cuộc hôn nhân (tùy chọn)"
+            hint="Nếu chọn, hệ thống sẽ tự động nối cả Cha lẫn Mẹ trong cuộc hôn nhân này."
+          >
             <select
               id="pc-marriage"
               value={marriageId}

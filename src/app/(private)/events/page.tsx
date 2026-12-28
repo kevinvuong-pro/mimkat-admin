@@ -1,10 +1,28 @@
 'use client';
 
+import {
+  Plus,
+  Check,
+  Users,
+  MapPin,
+  Pencil,
+  Trash2,
+  XCircle,
+  Calendar,
+  HelpCircle,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Check, Users, MapPin, XCircle, Calendar, HelpCircle } from 'lucide-react';
 
+import {
+  rsvpEvent,
+  listEvents,
+  createEvent,
+  deleteEvent,
+  updateEvent,
+  listGenealogies,
+} from '@/services/giapha';
 import {
   Sheet,
   SheetTitle,
@@ -19,18 +37,21 @@ import {
   formatTraditionalDate,
   toFriendlyVietnameseError,
 } from '@/lib/giapha/vn-labels';
+import {
+  FormField,
+  SELECT_CLASS_NAME,
+  ConfirmActionButton,
+} from '@/components/giapha/giapha-shared';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import type { CalendarType } from '@/types/giapha';
 import { Textarea } from '@/components/ui/textarea';
 import { hasPermission } from '@/lib/auth/permissions';
 import { PageHeader } from '@/components/ui/page-header';
+import type { CalendarType, ClanEventItem } from '@/types/giapha';
 import { EmptyState, ErrorState } from '@/components/ui/state-display';
-import { FormField, SELECT_CLASS_NAME } from '@/components/giapha/giapha-shared';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
-import { rsvpEvent, listEvents, createEvent, listGenealogies } from '@/services/giapha';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
 export default function EventsPage() {
@@ -40,12 +61,13 @@ export default function EventsPage() {
   const [eventDay, setEventDay] = useState('');
   const [location, setLocation] = useState('');
   const [eventMonth, setEventMonth] = useState('');
+  const [openSheet, setOpenSheet] = useState(false);
   const [description, setDescription] = useState('');
   const [genealogyId, setGenealogyId] = useState('');
-  const [openCreate, setOpenCreate] = useState(false);
   const [isRecurring, setIsRecurring] = useState(true);
   const [eventType, setEventType] = useState('ANCESTOR_WORSHIP');
   const [calendar, setCalendar] = useState<CalendarType>('LUNAR');
+  const [editingItem, setEditingItem] = useState<null | ClanEventItem>(null);
 
   const { data: genealogies } = useQuery({
     queryKey: ['genealogies', 'events'],
@@ -53,10 +75,13 @@ export default function EventsPage() {
   });
 
   const permissions = useCurrentUserStore((s) => s.currentUser?.permissions) ?? [];
-  const canEdit = hasPermission(permissions, 'content', 'manage');
+  const clanList = genealogies?.items ?? [];
+  const activeId = genealogyId || clanList[0]?.id || '';
+  const activeGenealogy = clanList.find((g) => g.id === activeId);
+  const canEdit =
+    activeGenealogy?.myMembership?.role === 'ADMIN' &&
+    hasPermission(permissions, 'content', 'manage');
   const canRsvp = hasPermission(permissions, 'content', 'rsvp');
-
-  const activeId = genealogyId || genealogies?.items[0]?.id || '';
 
   const {
     error,
@@ -70,11 +95,53 @@ export default function EventsPage() {
     queryFn: () => listEvents(activeId),
   });
 
-  const createMutation = useMutation({
+  const resetForm = () => {
+    setTitle('');
+    setLocation('');
+    setEventDay('');
+    setEventMonth('');
+    setDescription('');
+    setIsRecurring(true);
+    setCalendar('LUNAR');
+    setEventType('ANCESTOR_WORSHIP');
+    setEditingItem(null);
+  };
+
+  const openCreateSheet = () => {
+    resetForm();
+    setOpenSheet(true);
+  };
+
+  const openEditSheet = (ev: ClanEventItem) => {
+    setEditingItem(ev);
+    setTitle(ev.title);
+    setEventType(ev.type);
+    setCalendar(ev.calendar);
+    setEventDay(ev.eventDay != null ? String(ev.eventDay) : '');
+    setEventMonth(ev.eventMonth != null ? String(ev.eventMonth) : '');
+    setLocation(ev.location ?? '');
+    setIsRecurring(ev.isRecurring);
+    setDescription(ev.description ?? '');
+    setOpenSheet(true);
+  };
+
+  const saveMutation = useMutation({
     onError: (err: unknown) =>
-      toast.error(toFriendlyVietnameseError(err, 'Không thể lập lịch Giỗ / Sự kiện mới.')),
-    mutationFn: () =>
-      createEvent({
+      toast.error(toFriendlyVietnameseError(err, 'Không thể lưu lịch Giỗ / Sự kiện.')),
+    mutationFn: () => {
+      if (editingItem) {
+        return updateEvent(editingItem.id, {
+          calendar,
+          isRecurring,
+          type: eventType,
+          title: title.trim(),
+          location: location.trim() || null,
+          description: description.trim() || null,
+          eventDay: eventDay ? Number(eventDay) : null,
+          eventMonth: eventMonth ? Number(eventMonth) : null,
+        });
+      }
+      return createEvent({
         calendar,
         isRecurring,
         type: eventType,
@@ -84,15 +151,26 @@ export default function EventsPage() {
         description: description.trim() || undefined,
         eventDay: eventDay ? Number(eventDay) : undefined,
         eventMonth: eventMonth ? Number(eventMonth) : undefined,
-      }),
+      });
+    },
     onSuccess: () => {
-      toast.success('Đã ghi lịch Giỗ / Sự kiện dòng họ');
-      setOpenCreate(false);
-      setTitle('');
-      setLocation('');
-      setEventDay('');
-      setEventMonth('');
-      setDescription('');
+      toast.success(
+        editingItem
+          ? 'Đã cập nhật lịch Giỗ / Sự kiện dòng họ'
+          : 'Đã ghi lịch Giỗ / Sự kiện dòng họ',
+      );
+      setOpenSheet(false);
+      resetForm();
+      void queryClient.invalidateQueries({ queryKey: ['events', activeId] });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    onError: (err: unknown) =>
+      toast.error(toFriendlyVietnameseError(err, 'Không thể xóa sự kiện.')),
+    mutationFn: (id: string) => deleteEvent(id),
+    onSuccess: () => {
+      toast.success('Đã xóa sự kiện dòng họ');
       void queryClient.invalidateQueries({ queryKey: ['events', activeId] });
     },
   });
@@ -108,7 +186,6 @@ export default function EventsPage() {
     },
   });
 
-  const clanList = genealogies?.items ?? [];
   const selectableEventTypes = Object.entries(EVENT_TYPE_LABELS);
 
   return (
@@ -119,7 +196,7 @@ export default function EventsPage() {
         description="Tra cứu các ngày Giỗ Tổ, ngày kỵ (ngày giỗ cá nhân), lễ tảo mộ Thanh minh, mừng thọ và họp họ hằng năm theo Âm lịch hoặc Dương lịch."
         actions={
           canEdit ? (
-            <Button onClick={() => setOpenCreate(true)}>
+            <Button onClick={openCreateSheet}>
               <Plus className="size-4" />
               Lập lịch Giỗ / Việc họ
             </Button>
@@ -205,7 +282,7 @@ export default function EventsPage() {
                       calendar: ev.calendar,
                     })}
                   </Badge>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1">
                     <Badge className="text-xs" variant="secondary">
                       {getEventTypeLabel(ev.type)}
                     </Badge>
@@ -213,6 +290,31 @@ export default function EventsPage() {
                       <Badge variant="outline" className="text-xs">
                         Hằng năm
                       </Badge>
+                    )}
+                    {canEdit && (
+                      <>
+                        <Button
+                          size="icon"
+                          type="button"
+                          variant="ghost"
+                          className="size-7"
+                          aria-label="Sửa sự kiện"
+                          onClick={() => openEditSheet(ev)}
+                        >
+                          <Pencil className="size-3.5" />
+                        </Button>
+                        <ConfirmActionButton
+                          label=""
+                          variant="ghost"
+                          className="size-7 px-0"
+                          confirmLabel="Xóa sự kiện"
+                          title="Xác nhận xóa sự kiện?"
+                          disabled={deleteMutation.isPending}
+                          icon={<Trash2 className="size-3.5" />}
+                          onConfirm={() => deleteMutation.mutate(ev.id)}
+                          description={`Sự kiện "${ev.title}" sẽ bị xóa khỏi lịch dòng họ.`}
+                        />
+                      </>
                     )}
                   </div>
                 </div>
@@ -278,12 +380,18 @@ export default function EventsPage() {
         </div>
       )}
 
-      {/* Ngăn kéo Lập lịch Giỗ / Sự kiện mới */}
-      <Sheet open={openCreate} onOpenChange={setOpenCreate}>
+      {/* Ngăn kéo Thêm / Sửa lịch Giỗ / Sự kiện */}
+      <Sheet
+        open={openSheet}
+        onOpenChange={(open) => {
+          setOpenSheet(open);
+          if (!open) resetForm();
+        }}
+      >
         <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
           <SheetHeader className="border-b px-5 py-4 pr-10">
             <SheetTitle className="text-base font-semibold">
-              Lập lịch Giỗ Tổ / Sự kiện dòng họ
+              {editingItem ? 'Chỉnh sửa lịch Giỗ / Sự kiện' : 'Lập lịch Giỗ Tổ / Sự kiện dòng họ'}
             </SheetTitle>
             <SheetDescription className="text-xs sm:text-sm">
               Hỗ trợ ghi lịch theo ngày Âm lịch truyền thống để nhắc nhở con cháu sum họp đúng ngày.
@@ -295,7 +403,7 @@ export default function EventsPage() {
             onSubmit={(e) => {
               e.preventDefault();
               if (!activeId || !title.trim()) return;
-              createMutation.mutate();
+              saveMutation.mutate();
             }}
           >
             <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-5 py-4">
@@ -395,14 +503,22 @@ export default function EventsPage() {
             </div>
 
             <SheetFooter className="flex-row justify-end gap-2 border-t px-5 py-3.5">
-              <Button type="button" variant="outline" onClick={() => setOpenCreate(false)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setOpenSheet(false);
+                  resetForm();
+                }}
+              >
                 Hủy bỏ
               </Button>
-              <Button
-                type="submit"
-                disabled={!activeId || !title.trim() || createMutation.isPending}
-              >
-                {createMutation.isPending ? 'Đang lưu lịch...' : 'Lưu lịch việc họ'}
+              <Button type="submit" disabled={!activeId || !title.trim() || saveMutation.isPending}>
+                {saveMutation.isPending
+                  ? 'Đang lưu...'
+                  : editingItem
+                    ? 'Lưu thay đổi'
+                    : 'Lưu lịch việc họ'}
               </Button>
             </SheetFooter>
           </form>

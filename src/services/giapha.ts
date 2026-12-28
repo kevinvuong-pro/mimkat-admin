@@ -322,6 +322,33 @@ export const createMediaItem = (data: {
   visibility?: MediaVisibility;
 }) => executeRequest<MediaItem>(() => apiClient.post('/content/media', data));
 
+export const uploadMediaItem = (data: {
+  file: File;
+  title: string;
+  albumId?: string;
+  personId?: string;
+  genealogyId: string;
+  description?: string;
+  isDocument?: boolean;
+  visibility?: MediaVisibility;
+}) => {
+  const formData = new FormData();
+  formData.append('file', data.file);
+  formData.append('genealogyId', data.genealogyId);
+  formData.append('title', data.title);
+  if (data.albumId) formData.append('albumId', data.albumId);
+  if (data.personId) formData.append('personId', data.personId);
+  if (data.description) formData.append('description', data.description);
+  if (data.visibility) formData.append('visibility', data.visibility);
+  if (data.isDocument !== undefined) formData.append('isDocument', String(data.isDocument));
+
+  return executeRequest<MediaItem>(() =>
+    apiClient.post('/content/media/upload', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
+  );
+};
+
 export const updateMediaItem = (
   id: string,
   data: {

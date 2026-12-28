@@ -2,9 +2,16 @@
 
 import { toast } from 'sonner';
 import { useState } from 'react';
-import { Plus, Clock } from 'lucide-react';
+import { Plus, Clock, Pencil, Trash2 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
+import {
+  listTimeline,
+  listGenealogies,
+  createTimelineEvent,
+  deleteTimelineEvent,
+  updateTimelineEvent,
+} from '@/services/giapha';
 import {
   Sheet,
   SheetTitle,
@@ -19,18 +26,21 @@ import {
   TIMELINE_CATEGORY_LABELS,
   toFriendlyVietnameseError,
 } from '@/lib/giapha/vn-labels';
+import {
+  FormField,
+  SELECT_CLASS_NAME,
+  ConfirmActionButton,
+} from '@/components/giapha/giapha-shared';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import type { CalendarType } from '@/types/giapha';
 import { Textarea } from '@/components/ui/textarea';
 import { hasPermission } from '@/lib/auth/permissions';
 import { PageHeader } from '@/components/ui/page-header';
+import type { CalendarType, TimelineEventItem } from '@/types/giapha';
 import { EmptyState, ErrorState } from '@/components/ui/state-display';
-import { FormField, SELECT_CLASS_NAME } from '@/components/giapha/giapha-shared';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
-import { listTimeline, listGenealogies, createTimelineEvent } from '@/services/giapha';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
 export default function TimelinePage() {
@@ -39,11 +49,12 @@ export default function TimelinePage() {
   const [title, setTitle] = useState('');
   const [dateText, setDateText] = useState('');
   const [eventYear, setEventYear] = useState('');
+  const [openSheet, setOpenSheet] = useState(false);
   const [description, setDescription] = useState('');
   const [genealogyId, setGenealogyId] = useState('');
-  const [openCreate, setOpenCreate] = useState(false);
   const [category, setCategory] = useState('CLAN_EVENT');
   const [calendar, setCalendar] = useState<CalendarType>('LUNAR');
+  const [editingItem, setEditingItem] = useState<null | TimelineEventItem>(null);
 
   const { data: genealogies } = useQuery({
     queryKey: ['genealogies', 'content'],
@@ -51,9 +62,12 @@ export default function TimelinePage() {
   });
 
   const permissions = useCurrentUserStore((s) => s.currentUser?.permissions) ?? [];
-  const canEdit = hasPermission(permissions, 'content', 'manage');
-
-  const activeId = genealogyId || genealogies?.items[0]?.id || '';
+  const clanList = genealogies?.items ?? [];
+  const activeId = genealogyId || clanList[0]?.id || '';
+  const activeGenealogy = clanList.find((g) => g.id === activeId);
+  const canEdit =
+    activeGenealogy?.myMembership?.role === 'ADMIN' &&
+    hasPermission(permissions, 'content', 'manage');
 
   const {
     error,
@@ -67,11 +81,47 @@ export default function TimelinePage() {
     queryFn: () => listTimeline(activeId),
   });
 
-  const addMutation = useMutation({
+  const resetForm = () => {
+    setTitle('');
+    setEventYear('');
+    setDateText('');
+    setDescription('');
+    setCategory('CLAN_EVENT');
+    setCalendar('LUNAR');
+    setEditingItem(null);
+  };
+
+  const openCreateSheet = () => {
+    resetForm();
+    setOpenSheet(true);
+  };
+
+  const openEditSheet = (item: TimelineEventItem) => {
+    setEditingItem(item);
+    setTitle(item.title);
+    setCategory(item.category || 'CLAN_EVENT');
+    setCalendar(item.calendar);
+    setEventYear(item.eventYear != null ? String(item.eventYear) : '');
+    setDateText(item.dateText ?? '');
+    setDescription(item.description ?? '');
+    setOpenSheet(true);
+  };
+
+  const saveMutation = useMutation({
     onError: (err: unknown) =>
-      toast.error(toFriendlyVietnameseError(err, 'Không thể ghi thêm mốc lịch sử.')),
-    mutationFn: () =>
-      createTimelineEvent({
+      toast.error(toFriendlyVietnameseError(err, 'Không thể lưu mốc lịch sử.')),
+    mutationFn: () => {
+      if (editingItem) {
+        return updateTimelineEvent(editingItem.id, {
+          calendar,
+          category,
+          title: title.trim(),
+          dateText: dateText.trim() || null,
+          description: description.trim() || null,
+          eventYear: eventYear ? Number(eventYear) : null,
+        });
+      }
+      return createTimelineEvent({
         calendar,
         category,
         title: title.trim(),
@@ -79,19 +129,29 @@ export default function TimelinePage() {
         dateText: dateText.trim() || undefined,
         description: description.trim() || undefined,
         eventYear: eventYear ? Number(eventYear) : undefined,
-      }),
+      });
+    },
     onSuccess: () => {
-      toast.success('Đã ghi thêm mốc lịch sử vào biên niên sử dòng họ');
-      setOpenCreate(false);
-      setTitle('');
-      setEventYear('');
-      setDateText('');
-      setDescription('');
+      toast.success(
+        editingItem
+          ? 'Đã cập nhật mốc lịch sử dòng họ'
+          : 'Đã ghi thêm mốc lịch sử vào biên niên sử dòng họ',
+      );
+      setOpenSheet(false);
+      resetForm();
       void queryClient.invalidateQueries({ queryKey: ['timeline', activeId] });
     },
   });
 
-  const clanList = genealogies?.items ?? [];
+  const deleteMutation = useMutation({
+    onError: (err: unknown) =>
+      toast.error(toFriendlyVietnameseError(err, 'Không thể xóa mốc lịch sử.')),
+    mutationFn: (id: string) => deleteTimelineEvent(id),
+    onSuccess: () => {
+      toast.success('Đã xóa mốc lịch sử');
+      void queryClient.invalidateQueries({ queryKey: ['timeline', activeId] });
+    },
+  });
 
   return (
     <div className="flex flex-col gap-6">
@@ -101,7 +161,7 @@ export default function TimelinePage() {
         description="Ghi chép theo trình tự thời gian những dấu mốc đáng nhớ: Thủy Tổ khai cơ lập nghiệp, xây dựng và trùng tu từ đường, khoa bảng vinh danh và các sự kiện trọng đại qua các đời."
         actions={
           canEdit ? (
-            <Button onClick={() => setOpenCreate(true)}>
+            <Button onClick={openCreateSheet}>
               <Plus className="size-4" />
               Ghi thêm mốc lịch sử
             </Button>
@@ -196,6 +256,29 @@ export default function TimelinePage() {
                         </Badge>
                       )}
                     </div>
+                    {canEdit && (
+                      <div className="flex items-center gap-1">
+                        <Button
+                          size="sm"
+                          type="button"
+                          variant="ghost"
+                          onClick={() => openEditSheet(item)}
+                        >
+                          <Pencil className="size-3.5" />
+                          Sửa
+                        </Button>
+                        <ConfirmActionButton
+                          label="Xóa"
+                          variant="ghost"
+                          confirmLabel="Xóa mốc"
+                          title="Xác nhận xóa mốc lịch sử?"
+                          disabled={deleteMutation.isPending}
+                          icon={<Trash2 className="size-3.5" />}
+                          onConfirm={() => deleteMutation.mutate(item.id)}
+                          description={`Mốc "${item.title}" sẽ bị gỡ khỏi biên niên sử dòng họ.`}
+                        />
+                      </div>
+                    )}
                   </div>
                   <CardTitle className="text-base leading-snug font-semibold">
                     {item.title}
@@ -212,12 +295,18 @@ export default function TimelinePage() {
         </div>
       )}
 
-      {/* Ngăn kéo Ghi thêm mốc lịch sử */}
-      <Sheet open={openCreate} onOpenChange={setOpenCreate}>
+      {/* Ngăn kéo Thêm / Sửa mốc lịch sử */}
+      <Sheet
+        open={openSheet}
+        onOpenChange={(open) => {
+          setOpenSheet(open);
+          if (!open) resetForm();
+        }}
+      >
         <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
           <SheetHeader className="border-b px-5 py-4 pr-10">
             <SheetTitle className="text-base font-semibold">
-              Ghi thêm mốc lịch sử dòng họ
+              {editingItem ? 'Chỉnh sửa mốc lịch sử dòng họ' : 'Ghi thêm mốc lịch sử dòng họ'}
             </SheetTitle>
             <SheetDescription className="text-xs sm:text-sm">
               Lưu lại năm diễn ra và câu chuyện lịch sử để thế hệ con cháu mai sau tra cứu.
@@ -229,7 +318,7 @@ export default function TimelinePage() {
             onSubmit={(e) => {
               e.preventDefault();
               if (!activeId || !title.trim()) return;
-              addMutation.mutate();
+              saveMutation.mutate();
             }}
           >
             <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-5 py-4">
@@ -303,11 +392,22 @@ export default function TimelinePage() {
             </div>
 
             <SheetFooter className="flex-row justify-end gap-2 border-t px-5 py-3.5">
-              <Button type="button" variant="outline" onClick={() => setOpenCreate(false)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setOpenSheet(false);
+                  resetForm();
+                }}
+              >
                 Hủy bỏ
               </Button>
-              <Button type="submit" disabled={!activeId || !title.trim() || addMutation.isPending}>
-                {addMutation.isPending ? 'Đang lưu...' : 'Lưu mốc lịch sử'}
+              <Button type="submit" disabled={!activeId || !title.trim() || saveMutation.isPending}>
+                {saveMutation.isPending
+                  ? 'Đang lưu...'
+                  : editingItem
+                    ? 'Lưu thay đổi'
+                    : 'Lưu mốc lịch sử'}
               </Button>
             </SheetFooter>
           </form>

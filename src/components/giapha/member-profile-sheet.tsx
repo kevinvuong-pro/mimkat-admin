@@ -1,9 +1,9 @@
 'use client';
 
 import { toast } from 'sonner';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Send, User, Edit3, Heart, Users, Trash2, GitFork } from 'lucide-react';
+import { Plus, Send, User, Edit3, Heart, Users, Trash2 } from 'lucide-react';
 
 import type {
   PersonItem,
@@ -54,10 +54,11 @@ import { ConfirmActionButton } from '@/components/giapha/giapha-shared';
 
 type SheetMode =
   | 'view'
+  | 'add-child'
+  | 'add-parent'
   | 'edit-person'
   | 'add-marriage'
   | 'edit-marriage'
-  | 'add-parent-child'
   | 'edit-parent-child';
 
 interface MemberProfileSheetProps {
@@ -67,8 +68,12 @@ interface MemberProfileSheetProps {
   roster: PersonItem[];
   personId: null | string;
   onSelectPerson?: (personId: string) => void;
-  onQuickAddChild?: (parentId: string) => void;
-  onQuickAddSpouse?: (spouseId: string) => void;
+}
+
+function getApiErrorStatus(err: unknown): number | undefined {
+  if (!err || typeof err !== 'object') return undefined;
+  const e = err as { status?: number; statusCode?: number; response?: { status?: number } };
+  return e.statusCode ?? e.status ?? e.response?.status;
 }
 
 export function MemberProfileSheet({
@@ -78,8 +83,6 @@ export function MemberProfileSheet({
   personId,
   genealogyId,
   onSelectPerson,
-  onQuickAddChild,
-  onQuickAddSpouse,
 }: MemberProfileSheetProps) {
   const queryClient = useQueryClient();
 
@@ -94,15 +97,24 @@ export function MemberProfileSheet({
       }
   >();
   const [mode, setMode] = useState<SheetMode>('view');
+  const [prevPersonId, setPrevPersonId] = useState<null | string>(personId);
+  const [duplicateWarning, setDuplicateWarning] = useState<null | string>(null);
   const [editingMarriage, setEditingMarriage] = useState<
     undefined | PersonDetailItem['marriages'][number]
   >();
 
-  useEffect(() => {
+  if (prevPersonId !== personId) {
+    setPrevPersonId(personId);
     setMode('view');
     setEditingMarriage(undefined);
     setEditingRel(undefined);
-  }, [personId]);
+    setDuplicateWarning(null);
+  }
+
+  const switchMode = (nextMode: SheetMode) => {
+    setDuplicateWarning(null);
+    setMode(nextMode);
+  };
 
   const query = useQuery({
     enabled: Boolean(genealogyId && personId),
@@ -152,7 +164,7 @@ export function MemberProfileSheet({
           ? 'Đã cập nhật thông tin thành viên'
           : 'Đã gửi đề xuất chỉnh sửa để Quản trị viên phê duyệt',
       );
-      setMode('view');
+      switchMode('view');
       invalidate();
     },
   });
@@ -169,8 +181,14 @@ export function MemberProfileSheet({
   });
 
   const saveMarriageMutation = useMutation({
-    onError: (err: unknown) =>
-      toast.error(toFriendlyVietnameseError(err, 'Không thể lưu quan hệ hôn nhân.')),
+    onError: (err: unknown) => {
+      const msg = toFriendlyVietnameseError(err, 'Không thể lưu quan hệ hôn nhân.');
+      if (getApiErrorStatus(err) === 409) {
+        setDuplicateWarning(msg);
+      } else {
+        toast.error(msg);
+      }
+    },
     mutationFn: async ({
       reason,
       payload,
@@ -179,8 +197,9 @@ export function MemberProfileSheet({
       payload: Record<string, unknown>;
     }) => {
       if (mode === 'add-marriage') {
-        if (isAdmin)
+        if (isAdmin) {
           return createMarriage(genealogyId, payload as unknown as CreateMarriagePayload);
+        }
         return createApprovalRequest({
           reason,
           genealogyId,
@@ -209,11 +228,11 @@ export function MemberProfileSheet({
       toast.success(
         isAdmin
           ? mode === 'add-marriage'
-            ? 'Đã thêm quan hệ hôn nhân'
+            ? 'Đã thêm vợ/chồng'
             : 'Đã cập nhật quan hệ hôn nhân'
           : 'Đã gửi đề xuất hôn nhân để Quản trị viên phê duyệt',
       );
-      setMode('view');
+      switchMode('view');
       invalidate();
     },
   });
@@ -229,8 +248,14 @@ export function MemberProfileSheet({
   });
 
   const saveParentChildMutation = useMutation({
-    onError: (err: unknown) =>
-      toast.error(toFriendlyVietnameseError(err, 'Không thể lưu quan hệ huyết thống.')),
+    onError: (err: unknown) => {
+      const msg = toFriendlyVietnameseError(err, 'Không thể lưu quan hệ gia đình.');
+      if (getApiErrorStatus(err) === 409) {
+        setDuplicateWarning(msg);
+      } else {
+        toast.error(msg);
+      }
+    },
     mutationFn: async ({
       reason,
       payload,
@@ -238,7 +263,7 @@ export function MemberProfileSheet({
       reason: string;
       payload: Record<string, unknown>;
     }) => {
-      if (mode === 'add-parent-child') {
+      if (mode === 'add-child' || mode === 'add-parent') {
         if (isAdmin) {
           return createParentChild(genealogyId, payload as unknown as CreateParentChildPayload);
         }
@@ -269,28 +294,39 @@ export function MemberProfileSheet({
     onSuccess: () => {
       toast.success(
         isAdmin
-          ? mode === 'add-parent-child'
-            ? 'Đã thêm quan hệ huyết thống'
-            : 'Đã cập nhật quan hệ huyết thống'
-          : 'Đã gửi đề xuất quan hệ huyết thống để Quản trị viên phê duyệt',
+          ? mode === 'add-child'
+            ? 'Đã thêm con'
+            : mode === 'add-parent'
+              ? 'Đã thêm cha/mẹ'
+              : 'Đã cập nhật quan hệ'
+          : 'Đã gửi đề xuất để Quản trị viên phê duyệt',
       );
-      setMode('view');
+      switchMode('view');
       invalidate();
     },
   });
 
   const deleteParentChildMutation = useMutation({
     onError: (err: unknown) =>
-      toast.error(toFriendlyVietnameseError(err, 'Không thể xóa quan hệ huyết thống.')),
+      toast.error(toFriendlyVietnameseError(err, 'Không thể xóa quan hệ.')),
     mutationFn: (relId: string) => deleteParentChild(genealogyId, relId),
     onSuccess: () => {
-      toast.success('Đã xóa quan hệ huyết thống');
+      toast.success('Đã xóa quan hệ');
       invalidate();
     },
   });
 
   const displayName = data ? data.fullName : 'Thông tin thành viên';
-  const actionPrefix = isAdmin ? '' : 'Đề xuất ';
+  const spouseSectionLabel =
+    data?.gender === 'MALE' ? 'Vợ' : data?.gender === 'FEMALE' ? 'Chồng' : 'Vợ / Chồng';
+  const spouseEmptyLabel =
+    data?.gender === 'MALE'
+      ? 'Chưa ghi nhận vợ.'
+      : data?.gender === 'FEMALE'
+        ? 'Chưa ghi nhận chồng.'
+        : 'Chưa ghi nhận vợ / chồng.';
+  const addLabel = isAdmin ? 'Thêm' : 'Đề xuất thêm';
+  const editPrefix = isAdmin ? '' : 'Đề xuất ';
 
   return (
     <Sheet open={Boolean(personId)} onOpenChange={(open) => !open && onClose()}>
@@ -302,12 +338,11 @@ export function MemberProfileSheet({
           </SheetTitle>
           <SheetDescription className="text-xs sm:text-sm">
             {data
-              ? [
-                  data.generationIndex ? `Đời thứ ${data.generationIndex}` : 'Chưa ghi đời',
-                  data.isPrimaryAncestor ? 'Thủy Tổ gốc' : !data.isPatrilineal ? 'Dâu / Rể' : null,
-                ]
-                  .filter(Boolean)
-                  .join(' • ')
+              ? data.isPrimaryAncestor
+                ? 'Thủy Tổ gốc'
+                : !data.isPatrilineal
+                  ? 'Dâu / Rể'
+                  : 'Thành viên họ nội'
               : 'Đang tải thông tin...'}
           </SheetDescription>
         </SheetHeader>
@@ -324,61 +359,37 @@ export function MemberProfileSheet({
           <MemberEditForm
             data={data}
             isAdmin={isAdmin}
-            onCancel={() => setMode('view')}
+            onCancel={() => switchMode('view')}
             isPending={savePersonMutation.isPending}
             onSubmit={(payload, reason) => savePersonMutation.mutate({ reason, payload })}
           />
         ) : mode === 'add-marriage' || mode === 'edit-marriage' ? (
           <MarriageForm
             person={data}
-            roster={roster}
             isAdmin={isAdmin}
-            onCancel={() => setMode('view')}
+            onCancel={() => switchMode('view')}
             editingMarriage={editingMarriage}
+            duplicateWarning={duplicateWarning}
             isPending={saveMarriageMutation.isPending}
             mode={mode === 'add-marriage' ? 'add' : 'edit'}
+            onClearDuplicateWarning={() => setDuplicateWarning(null)}
             onSubmit={(payload, reason) => saveMarriageMutation.mutate({ reason, payload })}
           />
-        ) : mode === 'add-parent-child' || mode === 'edit-parent-child' ? (
+        ) : mode === 'add-child' || mode === 'add-parent' || mode === 'edit-parent-child' ? (
           <ParentChildForm
             person={data}
             roster={roster}
             isAdmin={isAdmin}
             editingRel={editingRel}
-            onCancel={() => setMode('view')}
+            onCancel={() => switchMode('view')}
             isPending={saveParentChildMutation.isPending}
-            mode={mode === 'add-parent-child' ? 'add' : 'edit'}
+            direction={mode === 'add-parent' ? 'PARENT' : 'CHILD'}
+            mode={mode === 'edit-parent-child' ? 'edit' : 'add'}
             onSubmit={(payload, reason) => saveParentChildMutation.mutate({ reason, payload })}
           />
         ) : (
           <>
             <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4 text-sm">
-              {/* Quick add shortcuts for Admin */}
-              {isAdmin && (onQuickAddChild || onQuickAddSpouse) && (
-                <div className="flex flex-wrap gap-2">
-                  {onQuickAddChild && (
-                    <Button
-                      size="sm"
-                      type="button"
-                      variant="outline"
-                      onClick={() => onQuickAddChild(data.id)}
-                    >
-                      <Users className="size-3.5" />+ Thêm con nhanh
-                    </Button>
-                  )}
-                  {onQuickAddSpouse && (
-                    <Button
-                      size="sm"
-                      type="button"
-                      variant="outline"
-                      onClick={() => onQuickAddSpouse(data.id)}
-                    >
-                      <Heart className="size-3.5 text-rose-500" />+ Thêm vợ/chồng nhanh
-                    </Button>
-                  )}
-                </div>
-              )}
-
               {/* Basic info */}
               <div className="grid grid-cols-2 gap-3 rounded-lg border p-3.5 text-xs">
                 <div>
@@ -439,27 +450,27 @@ export function MemberProfileSheet({
                 )}
               </div>
 
-              {/* Marriages */}
-              <div className="space-y-2.5">
+              {/* Section 1: Vợ hoặc Chồng */}
+              <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <h4 className="flex items-center gap-1.5 text-sm font-semibold">
                     <Heart className="size-4 text-rose-500" />
-                    Hôn nhân ({data.marriages.length})
+                    {spouseSectionLabel} ({data.marriages.length})
                   </h4>
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => {
                       setEditingMarriage(undefined);
-                      setMode('add-marriage');
+                      switchMode('add-marriage');
                     }}
                   >
                     <Plus className="size-3.5" />
-                    {actionPrefix}Thêm hôn nhân
+                    {addLabel}
                   </Button>
                 </div>
                 {data.marriages.length === 0 ? (
-                  <p className="text-muted-foreground text-xs">Chưa ghi nhận quan hệ hôn nhân.</p>
+                  <p className="text-muted-foreground text-xs">{spouseEmptyLabel}</p>
                 ) : (
                   <div className="space-y-2">
                     {data.marriages.map((m) => (
@@ -485,11 +496,11 @@ export function MemberProfileSheet({
                             variant="ghost"
                             onClick={() => {
                               setEditingMarriage(m);
-                              setMode('edit-marriage');
+                              switchMode('edit-marriage');
                             }}
                           >
                             <Edit3 className="size-3.5" />
-                            {actionPrefix}Sửa
+                            {editPrefix}Sửa
                           </Button>
                           {isAdmin && (
                             <ConfirmActionButton
@@ -509,29 +520,29 @@ export function MemberProfileSheet({
                 )}
               </div>
 
-              {/* Bloodline relationships (Parents & Children) */}
-              <div className="space-y-2.5">
+              {/* Section 2: Cha / Mẹ */}
+              <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <h4 className="flex items-center gap-1.5 text-sm font-semibold">
-                    <GitFork className="text-primary size-4" />
-                    Quan hệ huyết thống
+                    <Users className="text-primary size-4" />
+                    Cha / Mẹ ({data.parents.length})
                   </h4>
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => {
                       setEditingRel(undefined);
-                      setMode('add-parent-child');
+                      switchMode('add-parent');
                     }}
                   >
                     <Plus className="size-3.5" />
-                    {actionPrefix}Thêm huyết thống
+                    {addLabel}
                   </Button>
                 </div>
-
-                {data.parents.length > 0 && (
+                {data.parents.length === 0 ? (
+                  <p className="text-muted-foreground text-xs">Chưa ghi nhận cha / mẹ.</p>
+                ) : (
                   <div className="space-y-1.5">
-                    <span className="text-muted-foreground text-xs font-medium">Cha / Mẹ</span>
                     {data.parents.map((p) => (
                       <div
                         key={p.id}
@@ -553,11 +564,11 @@ export function MemberProfileSheet({
                             variant="ghost"
                             onClick={() => {
                               setEditingRel(p);
-                              setMode('edit-parent-child');
+                              switchMode('edit-parent-child');
                             }}
                           >
                             <Edit3 className="size-3.5" />
-                            {actionPrefix}Sửa
+                            {editPrefix}Sửa
                           </Button>
                           {isAdmin && (
                             <ConfirmActionButton
@@ -575,12 +586,31 @@ export function MemberProfileSheet({
                     ))}
                   </div>
                 )}
+              </div>
 
-                {data.children.length > 0 && (
+              {/* Section 3: Con */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="flex items-center gap-1.5 text-sm font-semibold">
+                    <Users className="text-primary size-4" />
+                    Con ({data.children.length})
+                  </h4>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setEditingRel(undefined);
+                      switchMode('add-child');
+                    }}
+                  >
+                    <Plus className="size-3.5" />
+                    {addLabel}
+                  </Button>
+                </div>
+                {data.children.length === 0 ? (
+                  <p className="text-muted-foreground text-xs">Chưa ghi nhận người con.</p>
+                ) : (
                   <div className="space-y-1.5">
-                    <span className="text-muted-foreground flex items-center gap-1 text-xs font-medium">
-                      <Users className="size-3.5" /> Con ({data.children.length})
-                    </span>
                     {data.children.map((c) => (
                       <div
                         key={c.id}
@@ -602,11 +632,11 @@ export function MemberProfileSheet({
                             variant="ghost"
                             onClick={() => {
                               setEditingRel(c);
-                              setMode('edit-parent-child');
+                              switchMode('edit-parent-child');
                             }}
                           >
                             <Edit3 className="size-3.5" />
-                            {actionPrefix}Sửa
+                            {editPrefix}Sửa
                           </Button>
                           {isAdmin && (
                             <ConfirmActionButton
@@ -624,12 +654,6 @@ export function MemberProfileSheet({
                     ))}
                   </div>
                 )}
-
-                {data.parents.length === 0 && data.children.length === 0 && (
-                  <p className="text-muted-foreground text-xs">
-                    Chưa ghi nhận quan hệ cha/mẹ – con.
-                  </p>
-                )}
               </div>
             </div>
 
@@ -645,13 +669,13 @@ export function MemberProfileSheet({
                     title={`Gỡ "${displayName}" khỏi sổ gia phả?`}
                     description="Các quan hệ huyết thống và hôn nhân gắn với người này trong gia phả cũng sẽ được gỡ bỏ an toàn."
                   />
-                  <Button size="sm" onClick={() => setMode('edit-person')}>
+                  <Button size="sm" onClick={() => switchMode('edit-person')}>
                     <Edit3 className="size-4" />
                     Chỉnh sửa
                   </Button>
                 </>
               ) : (
-                <Button size="sm" className="ml-auto" onClick={() => setMode('edit-person')}>
+                <Button size="sm" className="ml-auto" onClick={() => switchMode('edit-person')}>
                   <Send className="size-4" />
                   Đề xuất chỉnh sửa thông tin
                 </Button>

@@ -135,7 +135,7 @@ export interface GenealogyItem {
   };
 }
 
-export type MemberPositionType = 'ROOT' | 'CHILD' | 'SPOUSE';
+export type MemberPositionType = 'ROOT' | 'CHILD' | 'SPOUSE' | 'STANDALONE';
 
 export interface PersonDetailItem extends PersonItem {
   canEdit: boolean;
@@ -269,6 +269,7 @@ export interface CreateMarriagePayload {
   marriageOrderA?: number;
   marriageOrderB?: number;
   status?: MarriageStatus;
+  allowDuplicate?: boolean;
   spouseBirthYear?: number;
 }
 
@@ -294,6 +295,7 @@ export interface CreateParentChildPayload {
   newPersonName?: string;
   newPersonGender?: Gender;
   newPersonBirthYear?: number;
+  allowDuplicate?: boolean;
   relationType?: ParentChildType;
 }
 

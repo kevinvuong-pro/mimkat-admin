@@ -1,16 +1,29 @@
 'use client';
 
+import {
+  Plus,
+  Images,
+  Pencil,
+  Trash2,
+  Upload,
+  FileText,
+  FolderOpen,
+  ExternalLink,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Images, FileText, FolderOpen, ExternalLink } from 'lucide-react';
 
 import {
   listAlbums,
   createAlbum,
+  deleteAlbum,
+  updateAlbum,
   listMediaItems,
-  createMediaItem,
+  deleteMediaItem,
   listGenealogies,
+  updateMediaItem,
+  uploadMediaItem,
   buildSignedMediaUrl,
   createMediaSignedUrl,
 } from '@/services/giapha';
@@ -30,35 +43,47 @@ import {
   TableHead,
   TableHeader,
 } from '@/components/ui/table';
+import {
+  FormField,
+  SELECT_CLASS_NAME,
+  ConfirmActionButton,
+} from '@/components/giapha/giapha-shared';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import type { MediaVisibility } from '@/types/giapha';
 import { hasPermission } from '@/lib/auth/permissions';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState } from '@/components/ui/state-display';
-import { FormField, SELECT_CLASS_NAME } from '@/components/giapha/giapha-shared';
+import type { AlbumItem, MediaItem, MediaVisibility } from '@/types/giapha';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 import { getMediaVisibilityLabel, toFriendlyVietnameseError } from '@/lib/giapha/vn-labels';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
+
+function formatFileSize(bytes: number): string {
+  if (!bytes || bytes <= 0) return '—';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export default function ArchivePage() {
   const queryClient = useQueryClient();
 
   // Album form
   const [title, setTitle] = useState('');
-  const [docKey, setDocKey] = useState('');
+  // Document / Media form
   const [docDesc, setDocDesc] = useState('');
-
-  // Document form
   const [docTitle, setDocTitle] = useState('');
   const [docAlbumId, setDocAlbumId] = useState('');
   const [description, setDescription] = useState('');
   const [genealogyId, setGenealogyId] = useState('');
-  const [openDocModal, setOpenDocModal] = useState(false);
-  const [openAlbumModal, setOpenAlbumModal] = useState(false);
+  const [openDocSheet, setOpenDocSheet] = useState(false);
+  const [docFile, setDocFile] = useState<File | null>(null);
+  const [openAlbumSheet, setOpenAlbumSheet] = useState(false);
+  const [editingAlbum, setEditingAlbum] = useState<null | AlbumItem>(null);
+  const [editingMedia, setEditingMedia] = useState<null | MediaItem>(null);
   const [visibility, setVisibility] = useState<MediaVisibility>('GENEALOGY');
   const [docVisibility, setDocVisibility] = useState<MediaVisibility>('GENEALOGY');
 
@@ -68,9 +93,12 @@ export default function ArchivePage() {
   });
 
   const permissions = useCurrentUserStore((s) => s.currentUser?.permissions) ?? [];
-  const canEdit = hasPermission(permissions, 'content', 'manage');
-
-  const activeId = genealogyId || genealogies?.items[0]?.id || '';
+  const clanList = genealogies?.items ?? [];
+  const activeId = genealogyId || clanList[0]?.id || '';
+  const activeGenealogy = clanList.find((g) => g.id === activeId);
+  const canEdit =
+    activeGenealogy?.myMembership?.role === 'ADMIN' &&
+    hasPermission(permissions, 'content', 'manage');
 
   const {
     error,
@@ -90,47 +118,122 @@ export default function ArchivePage() {
     queryFn: () => listMediaItems(activeId),
   });
 
-  const addAlbumMutation = useMutation({
+  const resetAlbumForm = () => {
+    setTitle('');
+    setDescription('');
+    setVisibility('GENEALOGY');
+    setEditingAlbum(null);
+  };
+
+  const resetDocForm = () => {
+    setDocTitle('');
+    setDocAlbumId('');
+    setDocDesc('');
+    setDocFile(null);
+    setDocVisibility('GENEALOGY');
+    setEditingMedia(null);
+  };
+
+  const openEditAlbum = (album: AlbumItem) => {
+    setEditingAlbum(album);
+    setTitle(album.title);
+    setDescription(album.description ?? '');
+    setVisibility(album.visibility);
+    setOpenAlbumSheet(true);
+  };
+
+  const openEditMedia = (item: MediaItem) => {
+    setEditingMedia(item);
+    setDocTitle(item.title ?? '');
+    setDocAlbumId(item.album?.id ?? '');
+    setDocDesc(item.description ?? '');
+    setDocVisibility(item.visibility);
+    setDocFile(null);
+    setOpenDocSheet(true);
+  };
+
+  const saveAlbumMutation = useMutation({
     onError: (err: unknown) =>
-      toast.error(toFriendlyVietnameseError(err, 'Không thể tạo bộ sưu tập mới.')),
-    mutationFn: () =>
-      createAlbum({
+      toast.error(toFriendlyVietnameseError(err, 'Không thể lưu bộ sưu tập.')),
+    mutationFn: () => {
+      if (editingAlbum) {
+        return updateAlbum(editingAlbum.id, {
+          visibility,
+          title: title.trim(),
+          description: description.trim() || null,
+        });
+      }
+      return createAlbum({
         visibility,
         title: title.trim(),
         genealogyId: activeId,
         description: description.trim() || undefined,
-      }),
+      });
+    },
     onSuccess: () => {
-      toast.success('Đã tạo bộ sưu tập tư liệu mới');
-      setOpenAlbumModal(false);
-      setTitle('');
-      setDescription('');
+      toast.success(
+        editingAlbum ? 'Đã cập nhật bộ sưu tập tư liệu' : 'Đã tạo bộ sưu tập tư liệu mới',
+      );
+      setOpenAlbumSheet(false);
+      resetAlbumForm();
       void queryClient.invalidateQueries({ queryKey: ['albums', activeId] });
     },
   });
 
-  const addDocMutation = useMutation({
+  const deleteAlbumMutation = useMutation({
     onError: (err: unknown) =>
-      toast.error(toFriendlyVietnameseError(err, 'Không thể lưu tư liệu mới.')),
-    mutationFn: () =>
-      createMediaItem({
-        sizeBytes: 0,
-        isDocument: true,
+      toast.error(toFriendlyVietnameseError(err, 'Không thể xóa bộ sưu tập.')),
+    mutationFn: (id: string) => deleteAlbum(id),
+    onSuccess: () => {
+      toast.success('Đã xóa bộ sưu tập');
+      void queryClient.invalidateQueries({ queryKey: ['albums', activeId] });
+      void queryClient.invalidateQueries({ queryKey: ['media-items', activeId] });
+    },
+  });
+
+  const saveDocMutation = useMutation({
+    onError: (err: unknown) =>
+      toast.error(toFriendlyVietnameseError(err, 'Không thể lưu tư liệu.')),
+    mutationFn: () => {
+      if (editingMedia) {
+        return updateMediaItem(editingMedia.id, {
+          title: docTitle.trim(),
+          visibility: docVisibility,
+          albumId: docAlbumId || null,
+          description: docDesc.trim() || null,
+        });
+      }
+      if (!docFile) {
+        throw new Error('Vui lòng chọn tệp tài liệu hoặc hình ảnh để tải lên.');
+      }
+      return uploadMediaItem({
+        file: docFile,
         genealogyId: activeId,
         title: docTitle.trim(),
-        storageKey: docKey.trim(),
         visibility: docVisibility,
-        mimeType: 'application/pdf',
         albumId: docAlbumId || undefined,
         description: docDesc.trim() || undefined,
-      }),
+      });
+    },
     onSuccess: () => {
-      toast.success('Đã lưu tài liệu vào kho lưu trữ dòng họ');
-      setOpenDocModal(false);
-      setDocTitle('');
-      setDocKey('');
-      setDocAlbumId('');
-      setDocDesc('');
+      toast.success(
+        editingMedia
+          ? 'Đã cập nhật thông tin tài liệu'
+          : 'Đã tải lên và lưu tài liệu vào kho lưu trữ dòng họ',
+      );
+      setOpenDocSheet(false);
+      resetDocForm();
+      void queryClient.invalidateQueries({ queryKey: ['media-items', activeId] });
+      void queryClient.invalidateQueries({ queryKey: ['albums', activeId] });
+    },
+  });
+
+  const deleteMediaMutation = useMutation({
+    onError: (err: unknown) =>
+      toast.error(toFriendlyVietnameseError(err, 'Không thể xóa tài liệu.')),
+    mutationFn: (id: string) => deleteMediaItem(id),
+    onSuccess: () => {
+      toast.success('Đã xóa tài liệu khỏi kho lưu trữ');
       void queryClient.invalidateQueries({ queryKey: ['media-items', activeId] });
       void queryClient.invalidateQueries({ queryKey: ['albums', activeId] });
     },
@@ -145,8 +248,6 @@ export default function ArchivePage() {
     }
   };
 
-  const clanList = genealogies?.items ?? [];
-
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -156,13 +257,24 @@ export default function ArchivePage() {
         actions={
           canEdit ? (
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={() => setOpenAlbumModal(true)}>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  resetAlbumForm();
+                  setOpenAlbumSheet(true);
+                }}
+              >
                 <Images className="size-4" />
                 Tạo bộ sưu tập
               </Button>
-              <Button onClick={() => setOpenDocModal(true)}>
+              <Button
+                onClick={() => {
+                  resetDocForm();
+                  setOpenDocSheet(true);
+                }}
+              >
                 <Plus className="size-4" />
-                Thêm tài liệu lưu trữ
+                Tải lên tài liệu
               </Button>
             </div>
           ) : undefined
@@ -225,7 +337,7 @@ export default function ArchivePage() {
             title="Kho lưu trữ của dòng họ chưa có tài liệu nào"
             description={
               canEdit
-                ? 'Nhấn “Tạo bộ sưu tập” hoặc “Thêm tài liệu lưu trữ” để đưa bản chụp gia phả cũ, sắc phong và hình ảnh từ đường vào lưu giữ.'
+                ? 'Nhấn “Tạo bộ sưu tập” hoặc “Tải lên tài liệu” để đưa bản chụp gia phả cũ, sắc phong và hình ảnh từ đường vào lưu giữ.'
                 : 'Ban quản trị dòng họ hiện chưa đăng tải tư liệu nào trong phạm vi bạn được xem.'
             }
           />
@@ -246,9 +358,36 @@ export default function ArchivePage() {
                           <Images className="text-primary size-4 shrink-0" />
                           {album.title}
                         </CardTitle>
-                        <Badge variant="secondary" className="shrink-0 text-xs">
-                          {album._count?.media ?? 0} tư liệu
-                        </Badge>
+                        <div className="flex items-center gap-1">
+                          <Badge variant="secondary" className="shrink-0 text-xs">
+                            {album._count?.media ?? 0} tư liệu
+                          </Badge>
+                          {canEdit && (
+                            <>
+                              <Button
+                                size="icon"
+                                type="button"
+                                variant="ghost"
+                                className="size-7"
+                                aria-label="Sửa bộ sưu tập"
+                                onClick={() => openEditAlbum(album)}
+                              >
+                                <Pencil className="size-3.5" />
+                              </Button>
+                              <ConfirmActionButton
+                                label=""
+                                variant="ghost"
+                                confirmLabel="Xóa"
+                                className="size-7 px-0"
+                                title="Xác nhận xóa bộ sưu tập?"
+                                icon={<Trash2 className="size-3.5" />}
+                                disabled={deleteAlbumMutation.isPending}
+                                onConfirm={() => deleteAlbumMutation.mutate(album.id)}
+                                description={`Bộ sưu tập "${album.title}" sẽ bị xóa. Các tài liệu bên trong vẫn được giữ lại.`}
+                              />
+                            </>
+                          )}
+                        </div>
                       </div>
                       <CardDescription className="text-xs leading-relaxed">
                         {album.description || 'Bộ sưu tập tư liệu của dòng họ'}
@@ -282,6 +421,7 @@ export default function ArchivePage() {
                     <TableRow>
                       <TableHead className="px-4">Tên tư liệu / Tài liệu</TableHead>
                       <TableHead className="px-4">Bộ sưu tập & Cá nhân liên quan</TableHead>
+                      <TableHead className="px-4">Dung lượng</TableHead>
                       <TableHead className="px-4">Phạm vi được xem</TableHead>
                       <TableHead className="px-4 text-right">Thao tác</TableHead>
                     </TableRow>
@@ -308,6 +448,10 @@ export default function ArchivePage() {
                             .join(' • ') || 'Tư liệu chung của dòng họ'}
                         </TableCell>
 
+                        <TableCell className="text-muted-foreground px-4 text-xs">
+                          {formatFileSize(m.sizeBytes)}
+                        </TableCell>
+
                         <TableCell className="px-4">
                           <Badge variant="outline" className="text-xs">
                             {getMediaVisibilityLabel(m.visibility)}
@@ -315,14 +459,41 @@ export default function ArchivePage() {
                         </TableCell>
 
                         <TableCell className="px-4 text-right">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => void handleOpenSigned(m.id)}
-                          >
-                            <ExternalLink className="size-3.5" />
-                            Mở xem tư liệu
-                          </Button>
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => void handleOpenSigned(m.id)}
+                            >
+                              <ExternalLink className="size-3.5" />
+                              Mở xem
+                            </Button>
+                            {canEdit && (
+                              <>
+                                <Button
+                                  size="icon"
+                                  type="button"
+                                  variant="ghost"
+                                  className="size-8"
+                                  aria-label="Sửa tài liệu"
+                                  onClick={() => openEditMedia(m)}
+                                >
+                                  <Pencil className="size-3.5" />
+                                </Button>
+                                <ConfirmActionButton
+                                  label=""
+                                  variant="ghost"
+                                  confirmLabel="Xóa"
+                                  className="size-8 px-0"
+                                  title="Xác nhận xóa tài liệu?"
+                                  icon={<Trash2 className="size-3.5" />}
+                                  disabled={deleteMediaMutation.isPending}
+                                  onConfirm={() => deleteMediaMutation.mutate(m.id)}
+                                  description={`Tài liệu "${m.title || 'Tài liệu dòng họ'}" sẽ bị gỡ khỏi kho lưu trữ.`}
+                                />
+                              </>
+                            )}
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -334,12 +505,18 @@ export default function ArchivePage() {
         </div>
       )}
 
-      {/* Ngăn kéo Tạo bộ sưu tập */}
-      <Sheet open={openAlbumModal} onOpenChange={setOpenAlbumModal}>
+      {/* Ngăn kéo Thêm / Sửa bộ sưu tập */}
+      <Sheet
+        open={openAlbumSheet}
+        onOpenChange={(open) => {
+          setOpenAlbumSheet(open);
+          if (!open) resetAlbumForm();
+        }}
+      >
         <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
           <SheetHeader className="border-b px-5 py-4 pr-10">
             <SheetTitle className="text-base font-semibold">
-              Tạo bộ sưu tập ảnh / tư liệu mới
+              {editingAlbum ? 'Chỉnh sửa bộ sưu tập' : 'Tạo bộ sưu tập ảnh / tư liệu mới'}
             </SheetTitle>
             <SheetDescription className="text-xs sm:text-sm">
               Phân nhóm các tư liệu theo chủ đề (ví dụ: Sắc phong cổ, Ảnh lễ Giỗ Tổ, Từ đường dòng
@@ -351,7 +528,7 @@ export default function ArchivePage() {
             onSubmit={(e) => {
               e.preventDefault();
               if (!activeId || !title.trim()) return;
-              addAlbumMutation.mutate();
+              saveAlbumMutation.mutate();
             }}
           >
             <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-5 py-4">
@@ -390,40 +567,100 @@ export default function ArchivePage() {
             </div>
 
             <SheetFooter className="flex-row justify-end gap-2 border-t px-5 py-3.5">
-              <Button type="button" variant="outline" onClick={() => setOpenAlbumModal(false)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setOpenAlbumSheet(false);
+                  resetAlbumForm();
+                }}
+              >
                 Hủy bỏ
               </Button>
               <Button
                 type="submit"
-                disabled={!activeId || !title.trim() || addAlbumMutation.isPending}
+                disabled={!activeId || !title.trim() || saveAlbumMutation.isPending}
               >
-                {addAlbumMutation.isPending ? 'Đang tạo...' : 'Lưu bộ sưu tập'}
+                {saveAlbumMutation.isPending
+                  ? 'Đang lưu...'
+                  : editingAlbum
+                    ? 'Lưu thay đổi'
+                    : 'Lưu bộ sưu tập'}
               </Button>
             </SheetFooter>
           </form>
         </SheetContent>
       </Sheet>
 
-      {/* Ngăn kéo Thêm tài liệu lưu trữ */}
-      <Sheet open={openDocModal} onOpenChange={setOpenDocModal}>
+      {/* Ngăn kéo Tải lên / Chỉnh sửa tài liệu lưu trữ */}
+      <Sheet
+        open={openDocSheet}
+        onOpenChange={(open) => {
+          setOpenDocSheet(open);
+          if (!open) resetDocForm();
+        }}
+      >
         <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
           <SheetHeader className="border-b px-5 py-4 pr-10">
             <SheetTitle className="text-base font-semibold">
-              Thêm tài liệu lịch sử / gia phả số hóa
+              {editingMedia
+                ? 'Chỉnh sửa thông tin tài liệu'
+                : 'Tải lên tài liệu / hình ảnh tư liệu'}
             </SheetTitle>
             <SheetDescription className="text-xs sm:text-sm">
-              Đăng ký tệp tài liệu, bản chụp phả cũ hoặc hình ảnh vào kho lưu trữ của dòng họ.
+              {editingMedia
+                ? 'Cập nhật tiêu đề, bộ sưu tập và phạm vi được phép xem của tài liệu.'
+                : 'Chọn tệp ảnh (JPG, PNG, WebP, GIF) hoặc tài liệu (PDF, DOC, DOCX), tối đa 20MB.'}
             </SheetDescription>
           </SheetHeader>
           <form
             className="flex min-h-0 flex-1 flex-col"
             onSubmit={(e) => {
               e.preventDefault();
-              if (!activeId || !docTitle.trim() || !docKey.trim()) return;
-              addDocMutation.mutate();
+              if (!activeId || !docTitle.trim()) return;
+              if (!editingMedia && !docFile) return;
+              saveDocMutation.mutate();
             }}
           >
             <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-5 py-4">
+              {!editingMedia && (
+                <FormField
+                  required
+                  htmlFor="doc-file"
+                  label="Chọn tệp từ thiết bị"
+                  hint="Hỗ trợ ảnh JPG/PNG/WebP/GIF, PDF hoặc Word (.doc, .docx) tối đa 20MB."
+                >
+                  <label
+                    htmlFor="doc-file"
+                    className="border-input hover:bg-muted/40 flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed px-4 py-5 text-center transition-colors"
+                  >
+                    <Upload className="text-primary size-5" />
+                    <span className="text-sm font-medium">
+                      {docFile ? docFile.name : 'Nhấn để chọn tệp tài liệu hoặc hình ảnh'}
+                    </span>
+                    {docFile && (
+                      <span className="text-muted-foreground text-xs">
+                        {formatFileSize(docFile.size)}
+                      </span>
+                    )}
+                    <input
+                      required
+                      type="file"
+                      id="doc-file"
+                      className="sr-only"
+                      accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,.doc,.docx"
+                      onChange={(e) => {
+                        const selected = e.target.files?.[0] ?? null;
+                        setDocFile(selected);
+                        if (selected && !docTitle.trim()) {
+                          setDocTitle(selected.name.replace(/\.[^.]+$/, ''));
+                        }
+                      }}
+                    />
+                  </label>
+                </FormField>
+              )}
+
               <FormField required htmlFor="doc-title" label="Tên tài liệu / tư liệu">
                 <Input
                   required
@@ -431,21 +668,6 @@ export default function ArchivePage() {
                   value={docTitle}
                   onChange={(e) => setDocTitle(e.target.value)}
                   placeholder="Ví dụ: Bản dịch Phả ký Họ Nguyễn năm Cảnh Hưng"
-                />
-              </FormField>
-
-              <FormField
-                required
-                htmlFor="doc-key"
-                label="Mã tệp hoặc đường dẫn lưu trữ"
-                hint="Nhập tên tệp đã số hóa trong kho lưu trữ (ví dụ: sac-phong-1890.pdf)."
-              >
-                <Input
-                  required
-                  id="doc-key"
-                  value={docKey}
-                  placeholder="Ví dụ: pha-ky-1920.pdf"
-                  onChange={(e) => setDocKey(e.target.value)}
                 />
               </FormField>
 
@@ -492,16 +714,32 @@ export default function ArchivePage() {
             </div>
 
             <SheetFooter className="flex-row justify-end gap-2 border-t px-5 py-3.5">
-              <Button type="button" variant="outline" onClick={() => setOpenDocModal(false)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setOpenDocSheet(false);
+                  resetDocForm();
+                }}
+              >
                 Hủy bỏ
               </Button>
               <Button
                 type="submit"
                 disabled={
-                  !activeId || !docTitle.trim() || !docKey.trim() || addDocMutation.isPending
+                  !activeId ||
+                  !docTitle.trim() ||
+                  (!editingMedia && !docFile) ||
+                  saveDocMutation.isPending
                 }
               >
-                {addDocMutation.isPending ? 'Đang lưu...' : 'Lưu vào kho tư liệu'}
+                {saveDocMutation.isPending
+                  ? editingMedia
+                    ? 'Đang lưu...'
+                    : 'Đang tải lên...'
+                  : editingMedia
+                    ? 'Lưu thay đổi'
+                    : 'Tải lên kho tư liệu'}
               </Button>
             </SheetFooter>
           </form>

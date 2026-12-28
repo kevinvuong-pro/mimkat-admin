@@ -188,14 +188,16 @@ function ApprovalsPageContent() {
   const items = data?.items ?? [];
   const meta = data?.meta;
   const genealogies = genealogiesData?.items ?? [];
+  const isClanAdminAnywhere =
+    canReviewApprovals && genealogies.some((g) => g.myMembership?.role === 'ADMIN');
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         icon={<ClipboardCheck className="size-5" />}
-        title={canReviewApprovals ? 'Phê duyệt đề xuất thay đổi' : 'Đề xuất của tôi'}
+        title={isClanAdminAnywhere ? 'Phê duyệt đề xuất thay đổi' : 'Đề xuất của tôi'}
         description={
-          canReviewApprovals
+          isClanAdminAnywhere
             ? 'Xét duyệt các đề xuất chỉnh sửa thông tin cá nhân, hôn nhân và quan hệ huyết thống từ thành viên trong gia phả bạn quản lý.'
             : 'Theo dõi các đề xuất bạn đã gửi. Với đề xuất đang chờ duyệt, bạn có thể chỉnh sửa hoặc xóa.'
         }

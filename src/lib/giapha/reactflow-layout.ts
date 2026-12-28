@@ -1,6 +1,6 @@
 import { type Edge, type Node } from '@xyflow/react';
 
-import type { TraditionalTreeNode } from '@/types/giapha';
+import type { TraditionalTreeNode, UnlinkedTreeMember } from '@/types/giapha';
 
 export interface FamilyFlowNodeData extends Record<string, unknown> {
   depth: number;
@@ -29,6 +29,7 @@ function estimateNodeHeight(node: TraditionalTreeNode): number {
 interface LayoutOptions {
   collapsedIds: Set<string>;
   highlightedIds?: Set<string>;
+  unlinkedMembers?: UnlinkedTreeMember[];
   onToggleCollapse: (personId: string) => void;
   onSelectPerson: (node: TraditionalTreeNode) => void;
 }
@@ -169,6 +170,57 @@ export function buildPatrilinealFlowGraph(
     const rw = computeSubtreeWidth(root);
     placeNode(root, 0, rootCursorX);
     rootCursorX += rw + HORIZONTAL_GAP * 2;
+  }
+
+  // Place unlinked/standalone members as isolated nodes (no edges) next to the main tree
+  const unlinked = options.unlinkedMembers ?? [];
+  if (unlinked.length > 0) {
+    const cols = Math.min(unlinked.length, Math.max(1, Math.ceil(Math.sqrt(unlinked.length))));
+    const startX = roots.length > 0 ? rootCursorX + HORIZONTAL_GAP : 0;
+    const rowStep = NODE_BASE_HEIGHT + 44;
+
+    unlinked.forEach((m, index) => {
+      const col = index % cols;
+      const row = Math.floor(index / cols);
+      const standaloneNode: TraditionalTreeNode = {
+        spouses: [],
+        children: [],
+        avatarUrl: null,
+        commonName: null,
+        motherName: null,
+        gender: m.gender,
+        fullName: m.fullName,
+        personId: m.personId,
+        birthYear: m.birthYear,
+        deathYear: m.deathYear,
+        parentMarriageId: null,
+        birthOrderInFamily: null,
+        recordedChildrenCount: 0,
+        unassignedChildrenCount: 0,
+        livingStatus: m.livingStatus,
+        verificationStatus: 'CONFIRMED',
+        generationIndex: m.generationIndex,
+        isLeafInTraditionalView: false,
+      };
+
+      nodes.push({
+        id: m.personId,
+        type: 'familyPerson',
+        position: {
+          y: row * rowStep,
+          x: startX + col * (NODE_WIDTH + HORIZONTAL_GAP),
+        },
+        data: {
+          depth: 0,
+          hasChildren: false,
+          isCollapsed: false,
+          node: standaloneNode,
+          onSelectPerson: options.onSelectPerson,
+          onToggleCollapse: options.onToggleCollapse,
+          isHighlighted: options.highlightedIds?.has(m.personId) ?? false,
+        },
+      });
+    });
   }
 
   return { edges, nodes };
