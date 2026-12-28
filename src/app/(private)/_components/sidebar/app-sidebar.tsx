@@ -1,20 +1,9 @@
 'use client';
 
-import {
-  Bell,
-  Clock,
-  BookOpen,
-  Calendar,
-  UserPlus,
-  FolderOpen,
-  ShieldCheck,
-  MessageCircle,
-  ClipboardCheck,
-  LayoutDashboard,
-} from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useShallow } from 'zustand/react/shallow';
+import { Bell, ShieldCheck, MessageCircle, LayoutDashboard } from 'lucide-react';
 
 import {
   Sidebar,
@@ -86,36 +75,17 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       : []),
   ];
 
-  const giaphaItems = [
-    ...(hasPermission(permissions, 'genealogies', 'read')
-      ? [{ icon: BookOpen, title: 'Gia phả', url: '/genealogies' }]
-      : []),
-    ...(hasPermission(permissions, 'memberships', 'request') ||
-    hasPermission(permissions, 'memberships', 'read')
-      ? [{ icon: UserPlus, title: 'Gia nhập', url: '/memberships' }]
-      : []),
-    ...(hasPermission(permissions, 'approvals', 'read')
-      ? [{ url: '/approvals', title: 'Phê duyệt', icon: ClipboardCheck }]
+  const adminItems = [
+    ...(canAccessControl
+      ? [
+          {
+            icon: ShieldCheck,
+            url: '/access-control',
+            title: t.sidebar.accessControl,
+          },
+        ]
       : []),
   ];
-
-  const archiveAndEventItems = hasPermission(permissions, 'content', 'read')
-    ? [
-        { url: '/archive', icon: FolderOpen, title: 'Tài liệu & Lưu trữ' },
-        { icon: Clock, url: '/timeline', title: 'Mốc lịch sử' },
-        { icon: Calendar, url: '/events', title: 'Sự kiện & Giỗ tổ' },
-      ]
-    : [];
-
-  const adminItems = canAccessControl
-    ? [
-        {
-          icon: ShieldCheck,
-          url: '/access-control',
-          title: t.sidebar.accessControl,
-        },
-      ]
-    : [];
 
   return (
     <Sidebar {...props} variant={sidebarVariant} collapsible={sidebarCollapsible}>
@@ -151,28 +121,10 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               items: workspaceItems,
               label: t.shell.workspace,
             },
-            ...(giaphaItems.length > 0
-              ? [
-                  {
-                    id: 2,
-                    items: giaphaItems,
-                    label: 'Quản lý gia phả',
-                  },
-                ]
-              : []),
-            ...(archiveAndEventItems.length > 0
-              ? [
-                  {
-                    id: 3,
-                    label: 'Tư liệu & Sự kiện',
-                    items: archiveAndEventItems,
-                  },
-                ]
-              : []),
             ...(adminItems.length > 0
               ? [
                   {
-                    id: 4,
+                    id: 2,
                     items: adminItems,
                     label: t.shell.administration,
                   },

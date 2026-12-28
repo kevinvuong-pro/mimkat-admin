@@ -265,12 +265,15 @@ export function RoleEditor({
 
             <div className="space-y-2.5">
               {permissionsByResource.map(([resource, resourcePermissions]) => {
+                const selectablePerms = resourcePermissions.filter(
+                  (p) => !(p.resource === '*' && p.action === '*'),
+                );
                 const selectedInGroup = resourcePermissions.filter(({ id }) =>
                   permissionIdSet.has(id),
                 ).length;
                 const allSelectableSelected =
-                  resourcePermissions.length > 0 &&
-                  resourcePermissions.every(({ id }) => permissionIdSet.has(id));
+                  selectablePerms.length > 0 &&
+                  selectablePerms.every(({ id }) => permissionIdSet.has(id));
                 const isOpen = !collapsedGroups[resource];
 
                 return (
@@ -304,19 +307,17 @@ export function RoleEditor({
                           </Badge>
                         </button>
                       </CollapsibleTrigger>
-                      {isEditable && resourcePermissions.length > 0 && (
+                      {isEditable && selectablePerms.length > 0 && (
                         <button
                           type="button"
                           className="text-primary shrink-0 text-xs font-medium hover:underline"
                           onClick={() =>
                             setPermissionIds((current) => {
-                              const selectableIds = new Set(
-                                resourcePermissions.map(({ id }) => id),
-                              );
+                              const selectableIds = new Set(selectablePerms.map(({ id }) => id));
                               const withoutGroup = current.filter((id) => !selectableIds.has(id));
                               return allSelectableSelected
                                 ? withoutGroup
-                                : [...withoutGroup, ...resourcePermissions.map(({ id }) => id)];
+                                : [...withoutGroup, ...selectablePerms.map(({ id }) => id)];
                             })
                           }
                         >
@@ -330,8 +331,10 @@ export function RoleEditor({
                     <CollapsibleContent>
                       <div className="grid gap-1.5 border-t p-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                         {resourcePermissions.map((permission) => {
+                          const isReserved =
+                            permission.resource === '*' && permission.action === '*';
                           const checked = permissionIdSet.has(permission.id);
-                          const disabled = !isEditable;
+                          const disabled = isReserved || !isEditable;
                           return (
                             <label
                               key={permission.id}
@@ -363,6 +366,11 @@ export function RoleEditor({
                                 {permission.description && (
                                   <span className="text-muted-foreground mt-0.5 line-clamp-2 block text-xs">
                                     {permission.description}
+                                  </span>
+                                )}
+                                {isReserved && (
+                                  <span className="text-muted-foreground mt-0.5 block text-[11px]">
+                                    {t.accessControl.reservedSystemAdmin}
                                   </span>
                                 )}
                               </span>

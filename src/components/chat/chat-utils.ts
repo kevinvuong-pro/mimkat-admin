@@ -7,7 +7,7 @@ import { prependChatMessageToCache } from '@/lib/chat/chat-cache';
 export const CHAT_PAGE_SIZE = 20;
 
 export function displayUser(user: ChatUser, fallback?: string): string {
-  return user.fullName || user.username || fallback || `Thành viên #${user.id.slice(0, 6)}`;
+  return user.fullName || user.username || fallback || `User #${user.id.slice(0, 6)}`;
 }
 
 export function addMessageToCache(

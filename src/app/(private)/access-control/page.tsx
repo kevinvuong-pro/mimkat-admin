@@ -15,6 +15,7 @@ import {
 } from '@/services/rbac';
 import {
   errorMessage,
+  formatRoleName,
   type DeleteTarget,
   RBAC_CATALOG_PAGE_SIZE,
   type PermissionFormValues,
@@ -34,10 +35,10 @@ import { RolesTab } from './_components/roles-tab';
 import { UsersTab } from './_components/users-tab';
 import type { RbacPermission } from '@/types/rbac';
 import { useI18n } from '@/providers/i18n-provider';
+import { hasPermission } from '@/lib/auth/permissions';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/ui/state-display';
 import { PermissionsTab } from './_components/permissions-tab';
-import { hasPermission, hasSystemAdminRole } from '@/lib/auth/permissions';
 import { Tabs, TabsList, TabsContent, TabsTrigger } from '@/components/ui/tabs';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 
@@ -56,7 +57,7 @@ export default function AccessControlPage() {
   const [selectedTab, setSelectedTab] = useState<null | AccessControlTab>(null);
 
   const permissions = currentUser?.permissions ?? [];
-  const isSystemAdmin = hasSystemAdminRole(currentUser?.roles);
+  const isSystemAdmin = hasPermission(permissions, '*', '*');
   const canReadRoles = hasPermission(permissions, 'roles', 'read');
   const canReadUsers = hasPermission(permissions, 'users', 'read');
   const canCreateRoles = hasPermission(permissions, 'roles', 'create');
@@ -276,8 +277,8 @@ export default function AccessControlPage() {
                 setDeleteTarget({
                   id: role.id,
                   type: 'role',
-                  label: role.name,
                   userCount: role._count.users,
+                  label: formatRoleName(role.name, t.accessControl),
                 })
               }
             />

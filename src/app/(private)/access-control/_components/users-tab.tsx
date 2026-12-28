@@ -29,7 +29,6 @@ import {
   TableHead,
   TableHeader,
 } from '@/components/ui/table';
-import { errorMessage } from './shared';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { getUserInitials } from '@/lib/utils';
@@ -40,6 +39,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
 import { listRoles, listUsers } from '@/services/rbac';
 import type { RbacRole, RbacUser } from '@/types/rbac';
+import { errorMessage, formatRoleName } from './shared';
 import { ErrorState } from '@/components/ui/state-display';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
@@ -227,7 +227,7 @@ export function UsersTab({ isSaving, isSystemAdmin, onAssignRoles }: UsersTabPro
                                         className="font-normal"
                                         variant={role.isSystem ? 'secondary' : 'outline'}
                                       >
-                                        {role.name}
+                                        {formatRoleName(role.name, t.accessControl)}
                                       </Badge>
                                     ))}
                                     {extraCount > 0 && (
@@ -311,7 +311,7 @@ export function UsersTab({ isSaving, isSystemAdmin, onAssignRoles }: UsersTabPro
                                     className="px-1.5 py-0 text-[11px] font-normal"
                                     variant={role.isSystem ? 'secondary' : 'outline'}
                                   >
-                                    {role.name}
+                                    {formatRoleName(role.name, t.accessControl)}
                                   </Badge>
                                 ))}
                                 {extraCount > 0 && (
@@ -524,83 +524,55 @@ function UserRoleSheet({
             />
           ) : (
             <div className="space-y-2">
-              {(() => {
-                const systemAdminRole = availableRoles.find((r) => r.name === 'system-admin');
-                const isSystemAdminChecked = systemAdminRole
-                  ? roleIds.includes(systemAdminRole.id)
-                  : false;
-
-                return availableRoles.map((role) => {
-                  const checked = roleIds.includes(role.id);
-                  const isSysAdminOption = role.name === 'system-admin';
-                  const blockedByPersonLink = isSysAdminOption && Boolean(user?.hasPersonLink);
-                  const blockedByExclusiveSysAdmin = !isSysAdminOption && isSystemAdminChecked;
-                  const disabled = blockedByPersonLink || blockedByExclusiveSysAdmin;
-
-                  return (
-                    <label
-                      key={role.id}
-                      className={`flex items-start gap-3 rounded-lg border p-3 transition-colors ${
-                        disabled
-                          ? 'bg-muted/30 cursor-not-allowed opacity-70'
-                          : checked
-                            ? 'border-primary/50 bg-primary/5 cursor-pointer'
-                            : 'hover:bg-muted/50 cursor-pointer'
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        disabled={disabled}
-                        className="accent-primary mt-0.5 size-4 shrink-0"
-                        onChange={(event) =>
-                          setRoleIds((current) => {
-                            if (event.target.checked) {
-                              if (isSysAdminOption) return [role.id];
-                              return systemAdminRole
-                                ? [...current.filter((id) => id !== systemAdminRole.id), role.id]
-                                : [...current, role.id];
-                            }
-                            return current.filter((id) => id !== role.id);
-                          })
-                        }
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-2 text-sm font-medium">
-                          <span className="truncate">{role.name}</span>
-                          {role.isSystem && (
-                            <Badge variant="outline" className="ml-auto shrink-0 text-[11px]">
-                              {t.accessControl.systemBadge}
-                            </Badge>
-                          )}
+              {availableRoles.map((role) => {
+                const checked = roleIds.includes(role.id);
+                return (
+                  <label
+                    key={role.id}
+                    className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors ${
+                      checked ? 'border-primary/50 bg-primary/5' : 'hover:bg-muted/50'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      className="accent-primary mt-0.5 size-4 shrink-0"
+                      onChange={(event) =>
+                        setRoleIds((current) =>
+                          event.target.checked
+                            ? [...current, role.id]
+                            : current.filter((id) => id !== role.id),
+                        )
+                      }
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2 text-sm font-medium">
+                        <span className="truncate">
+                          {formatRoleName(role.name, t.accessControl)}
                         </span>
-                        {role.description && (
-                          <span className="text-muted-foreground mt-0.5 line-clamp-2 block text-xs">
-                            {role.description}
-                          </span>
-                        )}
-                        {blockedByPersonLink ? (
-                          <span className="text-destructive mt-1 block text-[11px]">
-                            {t.accessControl.systemAdminBlockedByPersonLink}
-                          </span>
-                        ) : isSysAdminOption ? (
-                          <span className="text-muted-foreground mt-1 block text-[11px]">
-                            {t.accessControl.systemAdminExclusiveHint}
-                          </span>
-                        ) : null}
-                        {!role.isFallback && (
-                          <span className="text-muted-foreground mt-1 block text-[11px]">
-                            {role.permissions.length}{' '}
-                            {role.permissions.length === 1
-                              ? t.accessControl.permissionSingular
-                              : t.accessControl.permissionPlural}
-                          </span>
+                        {role.isSystem && (
+                          <Badge variant="outline" className="ml-auto shrink-0 text-[11px]">
+                            {t.accessControl.systemBadge}
+                          </Badge>
                         )}
                       </span>
-                    </label>
-                  );
-                });
-              })()}
+                      {role.description && (
+                        <span className="text-muted-foreground mt-0.5 line-clamp-2 block text-xs">
+                          {role.description}
+                        </span>
+                      )}
+                      {!role.isFallback && (
+                        <span className="text-muted-foreground mt-1 block text-[11px]">
+                          {role.permissions.length}{' '}
+                          {role.permissions.length === 1
+                            ? t.accessControl.permissionSingular
+                            : t.accessControl.permissionPlural}
+                        </span>
+                      )}
+                    </span>
+                  </label>
+                );
+              })}
 
               {!availableRoles.length && (
                 <p className="text-muted-foreground py-8 text-center text-sm">

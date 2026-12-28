@@ -11,6 +11,7 @@ import { User, ErrorResponse } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
+import { hasPermission } from '@/lib/auth/permissions';
 import { PageHeader } from '@/components/ui/page-header';
 import { ErrorState } from '@/components/ui/state-display';
 import { getIntlLocale } from '@/lib/formatting/formatters';
@@ -65,7 +66,11 @@ export default function ProfilePage() {
   });
 
   const accessLabel =
-    (currentUser?.roles ?? []).map(({ name }: { name: string }) => name).join(' & ') || '—';
+    (hasPermission(currentUser?.permissions ?? [], '*', '*')
+      ? t.profile.systemAdmin
+      : (currentUser?.roles ?? [])
+          .map(({ name }: { name: string }) => name.charAt(0).toUpperCase() + name.slice(1))
+          .join(' & ')) || '—';
 
   const isOwnProfile =
     currentUser?.id === identifier ||
