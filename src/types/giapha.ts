@@ -21,7 +21,7 @@ export type ParentChildType =
   | 'ADOPTIVE_MOTHER'
   | 'BIOLOGICAL_FATHER'
   | 'BIOLOGICAL_MOTHER';
-export type MarriageStatus = 'ENDED' | 'CURRENT' | 'UNKNOWN' | 'WIDOWED';
+export type MarriageStatus = 'ENDED' | 'CURRENT';
 export type ApprovalActionType = 'CREATE' | 'DELETE' | 'UPDATE' | 'CHANGE_GENERATION';
 
 export interface PaginatedResult<T> {
@@ -85,6 +85,8 @@ export interface PersonItem {
   gender: Gender;
   fullName: string;
   genealogyId: string;
+  hasFather?: boolean;
+  hasMother?: boolean;
   notes?: null | string;
   isPatrilineal: boolean;
   birthDay?: null | number;
@@ -293,9 +295,9 @@ export interface CreateParentChildPayload {
   birthOrder?: number;
   marriageId?: string;
   newPersonName?: string;
+  allowDuplicate?: boolean;
   newPersonGender?: Gender;
   newPersonBirthYear?: number;
-  allowDuplicate?: boolean;
   relationType?: ParentChildType;
 }
 

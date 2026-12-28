@@ -1,7 +1,5 @@
 'use client';
 
-import { User, Plus, Heart, ChevronDown, ChevronRight, AlertTriangle } from 'lucide-react';
-import '@xyflow/react/dist/style.css';
 import {
   Handle,
   MiniMap,
@@ -12,10 +10,17 @@ import {
   type NodeProps,
   BackgroundVariant,
 } from '@xyflow/react';
+import '@xyflow/react/dist/style.css';
 import { useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState, useCallback } from 'react';
+import { Plus, User, Heart, ChevronDown, ChevronRight, AlertTriangle } from 'lucide-react';
 
+import {
+  formatPersonLifespan,
+  getMarriageStatusLabel,
+  toFriendlyVietnameseError,
+} from '@/lib/giapha/vn-labels';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
@@ -26,11 +31,6 @@ import { MemberProfileSheet } from '@/components/giapha/member-profile-sheet';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 import { getGenealogy, getTraditionalTree, listGenealogyPersons } from '@/services/giapha';
 import { type FamilyFlowNode, buildPatrilinealFlowGraph } from '@/lib/giapha/reactflow-layout';
-import {
-  formatPersonLifespan,
-  getMarriageStatusLabel,
-  toFriendlyVietnameseError,
-} from '@/lib/giapha/vn-labels';
 
 function FamilyPersonNodeCard({ data }: NodeProps<FamilyFlowNode>) {
   const { node, hasChildren, isCollapsed, onSelectPerson, onToggleCollapse } = data;
@@ -173,15 +173,16 @@ export default function GenealogyTreePage() {
     });
   }, []);
 
+  const unlinkedMembers = useMemo(
+    () => treeQuery.data?.unlinkedMembers ?? [],
+    [treeQuery.data?.unlinkedMembers],
+  );
+
   const permissions = useCurrentUserStore((s) => s.currentUser?.permissions) ?? [];
   const genealogy = genealogyQuery.data;
   const { isAdmin } = computeGenealogyUiPermissions(permissions, genealogy?.myMembership?.role);
 
   const treeRoots = treeQuery.data?.roots;
-  const unlinkedMembers = useMemo(
-    () => treeQuery.data?.unlinkedMembers ?? [],
-    [treeQuery.data?.unlinkedMembers],
-  );
   const roster = rosterQuery.data?.items ?? [];
 
   const flowGraph = useMemo(() => {
@@ -200,11 +201,6 @@ export default function GenealogyTreePage() {
     <div data-viewport-fit="true" className="flex min-h-0 flex-1 flex-col gap-3">
       <PageHeader
         title={genealogy?.name ?? 'Cây gia phả'}
-        description={
-          isAdmin
-            ? 'Nhấn vào từng thành viên để xem chi tiết, chỉnh sửa hoặc quản lý quan hệ gia đình.'
-            : 'Nhấn vào từng thành viên để xem chi tiết hoặc gửi đề xuất chỉnh sửa lên Quản trị viên gia phả.'
-        }
         actions={
           isAdmin ? (
             <Button size="sm" onClick={() => setOpenAddMember(true)}>
@@ -212,6 +208,11 @@ export default function GenealogyTreePage() {
               Thêm thành viên
             </Button>
           ) : undefined
+        }
+        description={
+          isAdmin
+            ? 'Nhấn vào từng thành viên để xem chi tiết, chỉnh sửa hoặc quản lý quan hệ gia đình.'
+            : 'Nhấn vào từng thành viên để xem chi tiết hoặc gửi đề xuất chỉnh sửa lên Quản trị viên gia phả.'
         }
       />
 

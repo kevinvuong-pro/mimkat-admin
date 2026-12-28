@@ -78,8 +78,8 @@ export function AddMemberSheet({ open, onAdded, genealogyId, onOpenChange }: Add
         gender,
         livingStatus,
         allowDuplicate,
-        positionType: 'STANDALONE',
         fullName: fullName.trim(),
+        positionType: 'STANDALONE',
         hometown: hometown.trim() || undefined,
         biography: biography.trim() || undefined,
         occupation: occupation.trim() || undefined,
@@ -172,6 +172,7 @@ export function AddMemberSheet({ open, onAdded, genealogyId, onOpenChange }: Add
                 >
                   <option value="ALIVE">Còn sống</option>
                   <option value="DECEASED">Đã mất</option>
+                  <option value="UNKNOWN">Chưa rõ</option>
                 </select>
               </FormField>
               <FormField label="Năm sinh" htmlFor="am-byear">
@@ -189,14 +190,14 @@ export function AddMemberSheet({ open, onAdded, genealogyId, onOpenChange }: Add
                   }}
                 />
               </FormField>
-              <FormField htmlFor="am-dyear" label="Năm mất">
+              <FormField label="Năm mất" htmlFor="am-dyear">
                 <Input
                   id="am-dyear"
                   type="number"
-                  disabled={isAlive}
                   value={deathYear}
-                  placeholder={isAlive ? 'Đang còn sống' : 'Ví dụ: 2020'}
+                  disabled={isAlive}
                   onChange={(e) => setDeathYear(e.target.value)}
+                  placeholder={isAlive ? 'Đang còn sống' : 'Ví dụ: 2020'}
                 />
               </FormField>
             </div>
@@ -210,7 +211,7 @@ export function AddMemberSheet({ open, onAdded, genealogyId, onOpenChange }: Add
                   onChange={(e) => setHometown(e.target.value)}
                 />
               </FormField>
-              <FormField htmlFor="am-occ" label="Nghề nghiệp / Chức vụ">
+              <FormField htmlFor="am-occ" label="Nghề nghiệp">
                 <Input
                   id="am-occ"
                   value={occupation}
@@ -220,7 +221,7 @@ export function AddMemberSheet({ open, onAdded, genealogyId, onOpenChange }: Add
               </FormField>
             </div>
 
-            <FormField htmlFor="am-bio" label="Tiểu sử / Ghi chú ngắn">
+            <FormField htmlFor="am-bio" label="Tiểu sử">
               <Textarea
                 rows={3}
                 id="am-bio"

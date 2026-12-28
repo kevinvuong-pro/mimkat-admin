@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Users, MapPin, Pencil, Trash2, BookOpen, MoreVertical } from 'lucide-react';
 
@@ -52,6 +53,7 @@ import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/com
 const PAGE_SIZE = 12;
 
 export default function GenealogiesPage() {
+  const router = useRouter();
   const queryClient = useQueryClient();
 
   const [page, setPage] = useState(1);
@@ -264,45 +266,51 @@ export default function GenealogiesPage() {
               return (
                 <Card
                   key={g.id}
-                  className="border-t-primary relative flex h-full flex-col justify-between border-t-4 transition-shadow hover:shadow-md"
+                  role="link"
+                  tabIndex={0}
+                  onClick={() => router.push(`/genealogies/${g.id}`)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      router.push(`/genealogies/${g.id}`);
+                    }
+                  }}
+                  className="border-t-primary focus-visible:ring-ring relative flex h-full cursor-pointer flex-col justify-between border-t-4 transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:outline-none"
                 >
                   <CardHeader className="space-y-1.5 pb-3">
                     <div className="flex items-start justify-between gap-2.5">
-                      <Link
-                        href={`/genealogies/${g.id}`}
-                        className="focus-visible:ring-ring min-w-0 flex-1 rounded-sm focus-visible:ring-2 focus-visible:outline-none"
-                      >
-                        <CardTitle className="hover:text-primary text-base leading-snug font-semibold transition-colors">
-                          {g.name}
-                        </CardTitle>
-                      </Link>
+                      <CardTitle className="hover:text-primary min-w-0 flex-1 text-base leading-snug font-semibold transition-colors">
+                        {g.name}
+                      </CardTitle>
                       {isAdminOfGenealogy && (
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              size="icon"
-                              type="button"
-                              variant="ghost"
-                              className="size-8 shrink-0"
-                              aria-label="Thao tác gia phả"
-                            >
-                              <MoreVertical className="size-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-fit min-w-0">
-                            <DropdownMenuItem onSelect={() => openEditSheet(g)}>
-                              <Pencil className="size-4" />
-                              Sửa
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              variant="destructive"
-                              onSelect={() => setDeletingGenealogy(g)}
-                            >
-                              <Trash2 className="size-4" />
-                              Xóa
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                        <div onClick={(e) => e.stopPropagation()}>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                size="icon"
+                                type="button"
+                                variant="ghost"
+                                className="size-8 shrink-0"
+                                aria-label="Thao tác gia phả"
+                              >
+                                <MoreVertical className="size-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-fit min-w-0">
+                              <DropdownMenuItem onSelect={() => openEditSheet(g)}>
+                                <Pencil className="size-4" />
+                                Sửa
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                variant="destructive"
+                                onSelect={() => setDeletingGenealogy(g)}
+                              >
+                                <Trash2 className="size-4" />
+                                Xóa
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
                       )}
                     </div>
 
@@ -319,25 +327,20 @@ export default function GenealogiesPage() {
                     )}
                   </CardHeader>
 
-                  <Link
-                    href={`/genealogies/${g.id}`}
-                    className="focus-visible:ring-ring rounded-b-xl focus-visible:ring-2 focus-visible:outline-none"
-                  >
-                    <CardContent className="flex flex-col gap-3.5 pt-0">
-                      <div className="bg-muted/45 flex flex-wrap items-center justify-evenly gap-2 rounded-lg border px-3 py-2 text-xs">
-                        {g.originPlace && (
-                          <span className="inline-flex items-center gap-1.5 font-medium">
-                            <MapPin className="text-primary size-3.5 shrink-0" />
-                            {g.originPlace}
-                          </span>
-                        )}
+                  <CardContent className="flex flex-col gap-3.5 pt-0">
+                    <div className="bg-muted/45 flex flex-wrap items-center justify-evenly gap-2 rounded-lg border px-3 py-2 text-xs">
+                      {g.originPlace && (
                         <span className="inline-flex items-center gap-1.5 font-medium">
-                          <Users className="text-primary size-3.5 shrink-0" />
-                          {g._count?.persons ?? 0} thành viên
+                          <MapPin className="text-primary size-3.5 shrink-0" />
+                          {g.originPlace}
                         </span>
-                      </div>
-                    </CardContent>
-                  </Link>
+                      )}
+                      <span className="inline-flex items-center gap-1.5 font-medium">
+                        <Users className="text-primary size-3.5 shrink-0" />
+                        {g._count?.persons ?? 0} thành viên
+                      </span>
+                    </div>
+                  </CardContent>
                 </Card>
               );
             })}

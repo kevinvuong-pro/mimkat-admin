@@ -1,6 +1,6 @@
 import { type Edge, type Node } from '@xyflow/react';
 
-import type { TraditionalTreeNode, UnlinkedTreeMember } from '@/types/giapha';
+import type { UnlinkedTreeMember, TraditionalTreeNode } from '@/types/giapha';
 
 export interface FamilyFlowNodeData extends Record<string, unknown> {
   depth: number;
@@ -187,8 +187,8 @@ export function buildPatrilinealFlowGraph(
         children: [],
         avatarUrl: null,
         commonName: null,
-        motherName: null,
         gender: m.gender,
+        motherName: null,
         fullName: m.fullName,
         personId: m.personId,
         birthYear: m.birthYear,
@@ -198,9 +198,9 @@ export function buildPatrilinealFlowGraph(
         recordedChildrenCount: 0,
         unassignedChildrenCount: 0,
         livingStatus: m.livingStatus,
+        isLeafInTraditionalView: false,
         verificationStatus: 'CONFIRMED',
         generationIndex: m.generationIndex,
-        isLeafInTraditionalView: false,
       };
 
       nodes.push({

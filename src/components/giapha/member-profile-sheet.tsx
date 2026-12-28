@@ -2,8 +2,8 @@
 
 import { toast } from 'sonner';
 import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Send, User, Edit3, Heart, Users, Trash2 } from 'lucide-react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import type {
   PersonItem,
@@ -97,11 +97,11 @@ export function MemberProfileSheet({
       }
   >();
   const [mode, setMode] = useState<SheetMode>('view');
-  const [prevPersonId, setPrevPersonId] = useState<null | string>(personId);
-  const [duplicateWarning, setDuplicateWarning] = useState<null | string>(null);
   const [editingMarriage, setEditingMarriage] = useState<
     undefined | PersonDetailItem['marriages'][number]
   >();
+  const [prevPersonId, setPrevPersonId] = useState<null | string>(personId);
+  const [duplicateWarning, setDuplicateWarning] = useState<null | string>(null);
 
   if (prevPersonId !== personId) {
     setPrevPersonId(personId);
@@ -367,9 +367,9 @@ export function MemberProfileSheet({
           <MarriageForm
             person={data}
             isAdmin={isAdmin}
-            onCancel={() => switchMode('view')}
             editingMarriage={editingMarriage}
             duplicateWarning={duplicateWarning}
+            onCancel={() => switchMode('view')}
             isPending={saveMarriageMutation.isPending}
             mode={mode === 'add-marriage' ? 'add' : 'edit'}
             onClearDuplicateWarning={() => setDuplicateWarning(null)}
@@ -383,8 +383,8 @@ export function MemberProfileSheet({
             editingRel={editingRel}
             onCancel={() => switchMode('view')}
             isPending={saveParentChildMutation.isPending}
-            direction={mode === 'add-parent' ? 'PARENT' : 'CHILD'}
             mode={mode === 'edit-parent-child' ? 'edit' : 'add'}
+            direction={mode === 'add-parent' ? 'PARENT' : 'CHILD'}
             onSubmit={(payload, reason) => saveParentChildMutation.mutate({ reason, payload })}
           />
         ) : (

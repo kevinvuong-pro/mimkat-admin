@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import { SheetFooter } from '@/components/ui/sheet';
 import { Textarea } from '@/components/ui/textarea';
 import { FormField, SELECT_CLASS_NAME } from '@/components/giapha/giapha-shared';
-import { PARENT_CHILD_LABELS, MARRIAGE_STATUS_LABELS } from '@/lib/giapha/vn-labels';
+import { MARRIAGE_STATUS_LABELS } from '@/lib/giapha/vn-labels';
 
 interface MemberEditFormProps {
   isAdmin: boolean;
@@ -151,7 +151,7 @@ export function MemberEditForm({
           </FormField>
         </div>
 
-        <FormField htmlFor="mp-order" label="Thứ tự sinh (con thứ)">
+        <FormField htmlFor="mp-order" label="Thứ tự sinh">
           <Input
             min={1}
             id="mp-order"
@@ -256,8 +256,8 @@ export function MarriageForm({
 }: MarriageFormProps) {
   const [reason, setReason] = useState('');
   const [spouseName, setSpouseName] = useState('');
-  const [allowDuplicate, setAllowDuplicate] = useState(false);
   const [spouseBirthYear, setSpouseBirthYear] = useState('');
+  const [allowDuplicate, setAllowDuplicate] = useState(false);
   const [notes, setNotes] = useState(editingMarriage?.notes ?? '');
   const [endYear, setEndYear] = useState(
     editingMarriage?.endYear ? String(editingMarriage.endYear) : '',
@@ -268,10 +268,9 @@ export function MarriageForm({
   const [order, setOrder] = useState(
     editingMarriage?.marriageOrder ? String(editingMarriage.marriageOrder) : '',
   );
-  const [spouseGender, setSpouseGender] = useState<Gender>(
-    person.gender === 'MALE' ? 'FEMALE' : person.gender === 'FEMALE' ? 'MALE' : 'UNKNOWN',
-  );
   const [status, setStatus] = useState<MarriageStatus>(editingMarriage?.status ?? 'CURRENT');
+  const spouseGender: Gender =
+    person.gender === 'MALE' ? 'FEMALE' : person.gender === 'FEMALE' ? 'MALE' : 'UNKNOWN';
 
   const spouseRoleLabel =
     person.gender === 'MALE' ? 'vợ' : person.gender === 'FEMALE' ? 'chồng' : 'vợ/chồng';
@@ -324,6 +323,7 @@ export function MarriageForm({
                 required
                 id="m-spouse-name"
                 value={spouseName}
+                placeholder="Nhập họ và tên người phối ngẫu..."
                 onChange={(e) => {
                   setSpouseName(e.target.value);
                   if (duplicateWarning) {
@@ -331,39 +331,23 @@ export function MarriageForm({
                     onClearDuplicateWarning?.();
                   }
                 }}
-                placeholder="Nhập họ và tên người phối ngẫu..."
               />
             </FormField>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <FormField label="Giới tính" htmlFor="m-spouse-gender">
-                <select
-                  id="m-spouse-gender"
-                  value={spouseGender}
-                  className={SELECT_CLASS_NAME}
-                  onChange={(e) => setSpouseGender(e.target.value as Gender)}
-                >
-                  <option value="MALE">Nam</option>
-                  <option value="FEMALE">Nữ</option>
-                  <option value="OTHER">Khác</option>
-                  <option value="UNKNOWN">Chưa rõ</option>
-                </select>
-              </FormField>
-              <FormField htmlFor="m-spouse-byear" label="Năm sinh (tùy chọn)">
-                <Input
-                  type="number"
-                  id="m-spouse-byear"
-                  value={spouseBirthYear}
-                  placeholder="Ví dụ: 1965"
-                  onChange={(e) => {
-                    setSpouseBirthYear(e.target.value);
-                    if (duplicateWarning) {
-                      setAllowDuplicate(false);
-                      onClearDuplicateWarning?.();
-                    }
-                  }}
-                />
-              </FormField>
-            </div>
+            <FormField htmlFor="m-spouse-byear" label="Năm sinh">
+              <Input
+                type="number"
+                id="m-spouse-byear"
+                value={spouseBirthYear}
+                placeholder="Ví dụ: 1965"
+                onChange={(e) => {
+                  setSpouseBirthYear(e.target.value);
+                  if (duplicateWarning) {
+                    setAllowDuplicate(false);
+                    onClearDuplicateWarning?.();
+                  }
+                }}
+              />
+            </FormField>
           </>
         )}
 
@@ -383,7 +367,7 @@ export function MarriageForm({
         </FormField>
 
         <div className="grid gap-3 sm:grid-cols-3">
-          <FormField htmlFor="m-order" label="Thứ tự đời vợ/chồng">
+          <FormField htmlFor="m-order" label={`Thứ tự ${spouseRoleLabel}`}>
             <Input
               min={1}
               id="m-order"
@@ -448,7 +432,7 @@ export function MarriageForm({
         )}
       </div>
 
-      <SheetFooter className="border-t px-5 py-3">
+      <SheetFooter className="flex-row justify-end gap-2 border-t px-5 py-3">
         <Button type="button" variant="outline" onClick={onCancel}>
           Hủy
         </Button>
@@ -490,12 +474,6 @@ export function ParentChildForm({
   direction = 'CHILD',
 }: ParentChildFormProps) {
   const [reason, setReason] = useState('');
-  const [notes, setNotes] = useState(editingRel?.notes ?? '');
-  const [existingTargetId, setExistingTargetId] = useState('');
-  const [birthOrder, setBirthOrder] = useState(
-    editingRel?.birthOrder != null ? String(editingRel.birthOrder) : '',
-  );
-  const [marriageId, setMarriageId] = useState(editingRel?.marriageId ?? '');
   const [relType, setRelType] = useState<ParentChildType>(
     editingRel?.relationType ??
       (direction === 'CHILD'
@@ -504,8 +482,23 @@ export function ParentChildForm({
           : 'BIOLOGICAL_FATHER'
         : 'BIOLOGICAL_FATHER'),
   );
+  const [notes, setNotes] = useState(editingRel?.notes ?? '');
+  const [existingTargetId, setExistingTargetId] = useState('');
+  const [birthOrder, setBirthOrder] = useState(
+    editingRel?.birthOrder != null ? String(editingRel.birthOrder) : '',
+  );
+  const [marriageId, setMarriageId] = useState(editingRel?.marriageId ?? '');
 
-  const availableTargets = roster.filter((p) => p.id !== person.id);
+  const existingChildIds = new Set(person.children.map((c) => c.child.id));
+  const availableTargets = roster.filter((p) => {
+    if (p.id === person.id) return false;
+    if (mode === 'add' && direction === 'CHILD') {
+      if (existingChildIds.has(p.id)) return false;
+      if (person.gender === 'MALE' && p.hasFather) return false;
+      if (person.gender === 'FEMALE' && p.hasMother) return false;
+    }
+    return true;
+  });
   const canSubmit = mode === 'edit' || Boolean(existingTargetId);
 
   return (
@@ -584,15 +577,12 @@ export function ParentChildForm({
         <FormField htmlFor="pc-type" label="Loại quan hệ huyết thống">
           <select
             id="pc-type"
-            value={relType}
+            value={relType === 'BIOLOGICAL_MOTHER' ? 'BIOLOGICAL_MOTHER' : 'BIOLOGICAL_FATHER'}
             className={SELECT_CLASS_NAME}
             onChange={(e) => setRelType(e.target.value as ParentChildType)}
           >
-            {Object.entries(PARENT_CHILD_LABELS).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
+            <option value="BIOLOGICAL_FATHER">Cha</option>
+            <option value="BIOLOGICAL_MOTHER">Mẹ</option>
           </select>
         </FormField>
 
@@ -618,7 +608,7 @@ export function ParentChildForm({
           </FormField>
         )}
 
-        <FormField htmlFor="pc-order" label="Thứ tự sinh (con thứ)">
+        <FormField htmlFor="pc-order" label="Thứ tự sinh">
           <Input
             min={1}
             id="pc-order"
@@ -649,7 +639,7 @@ export function ParentChildForm({
         )}
       </div>
 
-      <SheetFooter className="border-t px-5 py-3">
+      <SheetFooter className="flex-row justify-end gap-2 border-t px-5 py-3">
         <Button type="button" variant="outline" onClick={onCancel}>
           Hủy
         </Button>
