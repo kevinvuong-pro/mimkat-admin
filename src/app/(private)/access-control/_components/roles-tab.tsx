@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Plus, Loader2, KeyRound, UsersRound, ShieldCheck, ChevronRight } from 'lucide-react';
 
@@ -20,7 +20,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
 import { errorMessage, formatRoleName } from './shared';
 import { useMediaQuery } from '@/hooks/use-media-query';
-import { SearchInput } from '@/components/ui/search-input';
 import { ErrorState } from '@/components/ui/state-display';
 import type { RbacRole, RbacPermission } from '@/types/rbac';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
@@ -75,17 +74,13 @@ export function RolesTab({
 
   const isDesktopLg = useMediaQuery('(min-width: 1024px)', true);
 
-  const [roleSearch, setRoleSearch] = useState('');
-  const [submittedRoleSearch, setSubmittedRoleSearch] = useState('');
-
   const rolesQuery = useInfiniteQuery({
     initialPageParam: 1,
-    queryKey: ['rbac', 'roles', 'list', { search: submittedRoleSearch }],
+    queryKey: ['rbac', 'roles', 'list'],
     queryFn: ({ pageParam }) =>
       listRoles({
         page: pageParam,
         limit: ROLES_PAGE_SIZE,
-        search: submittedRoleSearch,
       }),
     getNextPageParam,
   });
@@ -98,11 +93,6 @@ export function RolesTab({
     () => roles.find((role) => role.id === selectedRoleId) ?? null,
     [roles, selectedRoleId],
   );
-
-  const handleRoleSearchSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setSubmittedRoleSearch(roleSearch.trim());
-  };
 
   const editorOpen = isCreatingRole || selectedRole !== null;
   const editorKey = isCreatingRole
@@ -151,7 +141,7 @@ export function RolesTab({
     <>
       <section className="grid gap-4 lg:h-[calc(100dvh-16rem)] lg:min-h-[34rem] lg:grid-cols-[minmax(17rem,21rem)_minmax(0,1fr)]">
         <Card className="flex min-h-0 flex-col gap-0 overflow-hidden py-0">
-          <CardHeader className="shrink-0 space-y-3 border-b px-4 py-3.5">
+          <CardHeader className="flex shrink-0 flex-col justify-center border-b px-4 py-3 lg:h-[4.5rem] [.border-b]:pb-3">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <CardTitle className="text-base">{t.accessControl.roles}</CardTitle>
@@ -166,20 +156,6 @@ export function RolesTab({
                 </Button>
               )}
             </div>
-            <form onSubmit={handleRoleSearchSubmit}>
-              <SearchInput
-                className="h-8"
-                value={roleSearch}
-                onChange={setRoleSearch}
-                clearLabel={t.accessControl.clearSearch}
-                placeholder={t.accessControl.searchRolesPlaceholder}
-                showClear={Boolean(roleSearch || submittedRoleSearch)}
-                onClear={() => {
-                  setRoleSearch('');
-                  setSubmittedRoleSearch('');
-                }}
-              />
-            </form>
           </CardHeader>
 
           <CardContent className="min-h-0 flex-1 overflow-y-auto p-2.5">
@@ -243,9 +219,7 @@ export function RolesTab({
 
                 {!roles.length && (
                   <p className="text-muted-foreground px-3 py-10 text-center text-sm">
-                    {submittedRoleSearch
-                      ? t.accessControl.noMatchingRoles
-                      : t.accessControl.noRoles}
+                    {t.accessControl.noRoles}
                   </p>
                 )}
 
@@ -273,7 +247,7 @@ export function RolesTab({
         </Card>
 
         <Card className="hidden min-h-0 flex-col gap-0 overflow-hidden py-0 lg:flex">
-          <CardHeader className="shrink-0 gap-0.5 border-b px-5 py-3.5">
+          <CardHeader className="flex shrink-0 flex-col justify-center gap-0.5 border-b px-5 py-3 lg:h-[4.5rem] [.border-b]:pb-3">
             <div className="flex items-center gap-2">
               <CardTitle className="truncate text-base">{editorTitle}</CardTitle>
               {selectedRole?.isSystem && !isCreatingRole && (
