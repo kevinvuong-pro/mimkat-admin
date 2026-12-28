@@ -221,7 +221,7 @@ export function AddMemberSheet({ open, onAdded, genealogyId, onOpenChange }: Add
               </FormField>
             </div>
 
-            <FormField htmlFor="am-bio" label="Tiểu sử">
+            <FormField label="Tiểu sử" htmlFor="am-bio">
               <Textarea
                 rows={3}
                 id="am-bio"

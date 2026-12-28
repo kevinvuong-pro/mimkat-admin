@@ -54,6 +54,7 @@ const PAGE_SIZE = 12;
 
 export default function GenealogiesPage() {
   const router = useRouter();
+
   const queryClient = useQueryClient();
 
   const [page, setPage] = useState(1);
@@ -269,13 +270,13 @@ export default function GenealogiesPage() {
                   role="link"
                   tabIndex={0}
                   onClick={() => router.push(`/genealogies/${g.id}`)}
+                  className="border-t-primary focus-visible:ring-ring relative flex h-full cursor-pointer flex-col justify-between border-t-4 transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:outline-none"
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
                       router.push(`/genealogies/${g.id}`);
                     }
                   }}
-                  className="border-t-primary focus-visible:ring-ring relative flex h-full cursor-pointer flex-col justify-between border-t-4 transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:outline-none"
                 >
                   <CardHeader className="space-y-1.5 pb-3">
                     <div className="flex items-start justify-between gap-2.5">

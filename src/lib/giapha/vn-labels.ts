@@ -54,8 +54,8 @@ export const PARENT_CHILD_LABELS: Record<ParentChildType, string> = {
 };
 
 export const MARRIAGE_STATUS_LABELS: Record<MarriageStatus, string> = {
-  CURRENT: 'Vợ chồng',
   ENDED: 'Đã ly hôn',
+  CURRENT: 'Vợ chồng',
 };
 
 export const APPROVAL_STATUS_LABELS: Record<string, string> = {
@@ -139,6 +139,7 @@ const DATA_FIELD_LABELS: Record<string, string> = {
   startYear: 'Năm bắt đầu',
   birthOrder: 'Thứ tự sinh',
   genealogyId: 'Sổ gia phả',
+  occupation: 'Nghề nghiệp',
   personId: 'Hồ sơ cá nhân',
   childId: 'Hồ sơ người con',
   originPlace: 'Nguyên quán',
@@ -158,7 +159,6 @@ const DATA_FIELD_LABELS: Record<string, string> = {
   startDateText: 'Thời điểm kết hôn',
   generationIndex: 'Đời thứ (Thế hệ)',
   livingStatus: 'Tình trạng hiện tại',
-  occupation: 'Nghề nghiệp',
   burialPlace: 'Nơi an táng / Mộ phần',
   deathDateText: 'Ngày mất / Ngày giỗ',
   relationType: 'Loại quan hệ cha mẹ – con',

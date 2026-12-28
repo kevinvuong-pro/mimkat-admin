@@ -15,8 +15,8 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { SheetFooter } from '@/components/ui/sheet';
 import { Textarea } from '@/components/ui/textarea';
-import { FormField, SELECT_CLASS_NAME } from '@/components/giapha/giapha-shared';
 import { MARRIAGE_STATUS_LABELS } from '@/lib/giapha/vn-labels';
+import { FormField, SELECT_CLASS_NAME } from '@/components/giapha/giapha-shared';
 
 interface MemberEditFormProps {
   isAdmin: boolean;
@@ -269,6 +269,7 @@ export function MarriageForm({
     editingMarriage?.marriageOrder ? String(editingMarriage.marriageOrder) : '',
   );
   const [status, setStatus] = useState<MarriageStatus>(editingMarriage?.status ?? 'CURRENT');
+
   const spouseGender: Gender =
     person.gender === 'MALE' ? 'FEMALE' : person.gender === 'FEMALE' ? 'MALE' : 'UNKNOWN';
 
@@ -333,7 +334,7 @@ export function MarriageForm({
                 }}
               />
             </FormField>
-            <FormField htmlFor="m-spouse-byear" label="Năm sinh">
+            <FormField label="Năm sinh" htmlFor="m-spouse-byear">
               <Input
                 type="number"
                 id="m-spouse-byear"
@@ -577,9 +578,9 @@ export function ParentChildForm({
         <FormField htmlFor="pc-type" label="Loại quan hệ huyết thống">
           <select
             id="pc-type"
-            value={relType === 'BIOLOGICAL_MOTHER' ? 'BIOLOGICAL_MOTHER' : 'BIOLOGICAL_FATHER'}
             className={SELECT_CLASS_NAME}
             onChange={(e) => setRelType(e.target.value as ParentChildType)}
+            value={relType === 'BIOLOGICAL_MOTHER' ? 'BIOLOGICAL_MOTHER' : 'BIOLOGICAL_FATHER'}
           >
             <option value="BIOLOGICAL_FATHER">Cha</option>
             <option value="BIOLOGICAL_MOTHER">Mẹ</option>
