@@ -141,7 +141,7 @@ export function RolesTab({
     <>
       <section className="grid gap-4 lg:h-[calc(100dvh-16rem)] lg:min-h-[34rem] lg:grid-cols-[minmax(17rem,21rem)_minmax(0,1fr)]">
         <Card className="flex min-h-0 flex-col gap-0 overflow-hidden py-0">
-          <CardHeader className="flex shrink-0 flex-col justify-center border-b px-4 py-3 lg:h-[4.5rem] [.border-b]:pb-3">
+          <CardHeader className="flex shrink-0 flex-col items-stretch justify-center border-b px-4 py-3 lg:h-[4.5rem] [.border-b]:pb-3">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <CardTitle className="text-base">{t.accessControl.roles}</CardTitle>
@@ -247,7 +247,7 @@ export function RolesTab({
         </Card>
 
         <Card className="hidden min-h-0 flex-col gap-0 overflow-hidden py-0 lg:flex">
-          <CardHeader className="flex shrink-0 flex-col justify-center gap-0.5 border-b px-5 py-3 lg:h-[4.5rem] [.border-b]:pb-3">
+          <CardHeader className="flex shrink-0 flex-col items-stretch justify-center gap-0.5 border-b px-5 py-3 lg:h-[4.5rem] [.border-b]:pb-3">
             <div className="flex items-center gap-2">
               <CardTitle className="truncate text-base">{editorTitle}</CardTitle>
               {selectedRole?.isSystem && !isCreatingRole && (
