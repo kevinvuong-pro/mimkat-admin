@@ -28,7 +28,6 @@ import { listSystemAuditLogs } from '@/services/audit';
 import { Card, CardContent } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
 import { getErrorMessage } from '@/lib/api/error-handler';
-import { SearchInput } from '@/components/ui/search-input';
 import { PaginationBar } from '@/components/ui/pagination-bar';
 import { EmptyState, ErrorState } from '@/components/ui/state-display';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
@@ -41,11 +40,7 @@ export default function SystemAuditPage() {
   const currentUser = useCurrentUserStore((state) => state.currentUser);
 
   const [page, setPage] = useState(1);
-  const [actionFilter, setActionFilter] = useState('');
-  const [appliedAction, setAppliedAction] = useState('');
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
-  const [entityTypeFilter, setEntityTypeFilter] = useState('');
-  const [appliedEntityType, setAppliedEntityType] = useState('');
   const [selectedMetadata, setSelectedMetadata] = useState<null | {
     action: string;
     metadata: Record<string, unknown>;
@@ -56,17 +51,8 @@ export default function SystemAuditPage() {
 
   const query = useQuery({
     enabled: canReadAudit,
-    queryKey: [
-      'system-audit',
-      { page, pageSize, action: appliedAction, entityType: appliedEntityType },
-    ],
-    queryFn: () =>
-      listSystemAuditLogs({
-        page,
-        limit: pageSize,
-        action: appliedAction || undefined,
-        entityType: appliedEntityType || undefined,
-      }),
+    queryKey: ['system-audit', { page, pageSize }],
+    queryFn: () => listSystemAuditLogs({ page, limit: pageSize }),
   });
 
   if (!canReadAudit) {
@@ -91,42 +77,6 @@ export default function SystemAuditPage() {
       />
 
       <Card className="gap-0 overflow-hidden py-0">
-        <form
-          className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center"
-          onSubmit={(event) => {
-            event.preventDefault();
-            setAppliedAction(actionFilter.trim());
-            setAppliedEntityType(entityTypeFilter.trim());
-            setPage(1);
-          }}
-        >
-          <SearchInput
-            value={actionFilter}
-            onChange={setActionFilter}
-            clearLabel={t.systemAudit.clearAction}
-            placeholder={t.systemAudit.actionPlaceholder}
-            containerClassName="min-w-0 flex-1 sm:max-w-xs"
-            onClear={() => {
-              setActionFilter('');
-              setAppliedAction('');
-              setPage(1);
-            }}
-          />
-          <SearchInput
-            value={entityTypeFilter}
-            onChange={setEntityTypeFilter}
-            containerClassName="min-w-0 sm:w-[220px]"
-            clearLabel={t.systemAudit.clearEntityType}
-            placeholder={t.systemAudit.entityTypePlaceholder}
-            onClear={() => {
-              setEntityTypeFilter('');
-              setAppliedEntityType('');
-              setPage(1);
-            }}
-          />
-          <button hidden tabIndex={-1} type="submit" aria-hidden="true" />
-        </form>
-
         <CardContent className="p-0">
           {query.isLoading ? (
             <div className="space-y-3 p-4">

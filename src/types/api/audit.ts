@@ -28,9 +28,6 @@ export interface AuditLogItem {
 export interface ListSystemAuditLogsRequest {
   page?: number;
   limit?: number;
-  action?: string;
-  actorId?: string;
-  entityType?: string;
 }
 
 export type ListSystemAuditLogsResponse = SuccessResponse<PaginatedData<AuditLogItem>>;

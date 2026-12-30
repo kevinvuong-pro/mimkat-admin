@@ -42,11 +42,13 @@ const cspDirectives = [
 ].join('; ');
 
 const nextConfig: NextConfig = {
+  agentRules: false,
   devIndicators: false,
   output: 'standalone',
   reactStrictMode: true,
   poweredByHeader: false,
   allowedDevOrigins: ['192.168.*.*'],
+  experimental: { agentUpgrade: false },
   async headers() {
     return [
       {
