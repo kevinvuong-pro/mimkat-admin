@@ -12,7 +12,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/providers/i18n-provider';
 
-interface PaginationBarProps {
+export interface PaginationBarProps {
   page: number;
   total: number;
   pageSize: number;

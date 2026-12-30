@@ -18,6 +18,7 @@ describe('hasPermission & canViewAccessControl', () => {
     expect(canViewAccessControl(['roles/read'])).toBe(true);
     expect(canViewAccessControl(['permissions/read'])).toBe(true);
     expect(canViewAccessControl(['users/read', 'users/assign_roles'])).toBe(true);
+    expect(canViewAccessControl(['audit/read'])).toBe(false);
     expect(canViewAccessControl(['users/read'])).toBe(false);
     expect(canViewAccessControl(['chat/read'])).toBe(false);
   });

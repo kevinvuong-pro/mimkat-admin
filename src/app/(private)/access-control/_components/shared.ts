@@ -4,19 +4,6 @@ import type { Messages } from '@/types/i18n';
 
 export const RBAC_CATALOG_PAGE_SIZE = 100;
 
-export const errorMessage = (error: unknown, fallback: string) => {
-  if (error instanceof Error) return error.message;
-  if (
-    typeof error === 'object' &&
-    error !== null &&
-    'message' in error &&
-    typeof error.message === 'string'
-  ) {
-    return error.message;
-  }
-  return fallback;
-};
-
 export const formatRoleName = (name: string, messages: Messages['accessControl']) => {
   const builtInNames: Record<string, string> = {
     user: messages.roleUser,

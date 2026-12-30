@@ -2,12 +2,16 @@
 
 import { useEffect } from 'react';
 
+import { isStandalone } from '@/lib/pwa/pwa-install';
+
 /**
- * Prevents pinch-to-zoom and ctrl+wheel zoom across iOS Safari/PWA and desktop trackpads,
- * where viewport meta `user-scalable=no` alone is ignored.
+ * Prevents accidental pinch-to-zoom ONLY inside standalone installed PWA windows,
+ * preserving WCAG 2.1 AA text/page zoom accessibility for regular browser users.
  */
 export function ZoomGuard() {
   useEffect(() => {
+    if (!isStandalone()) return;
+
     const preventDefault = (event: Event) => {
       event.preventDefault();
     };

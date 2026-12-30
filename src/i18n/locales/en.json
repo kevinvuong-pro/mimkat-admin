@@ -76,6 +76,7 @@
     "messages": "Messages",
     "notifications": "Notifications",
     "accessControl": "Access control",
+    "systemAudit": "System audit",
     "soon": "Soon"
   },
   "preferences": {
@@ -484,5 +485,25 @@
     "passwordReqLower": "One lowercase letter",
     "passwordReqNumber": "One number",
     "resetEmailSentBanner": "If an account exists for that email, we've sent a password reset link. Check your inbox and spam folder."
+  },
+  "systemAudit": {
+    "title": "System audit",
+    "description": "Track system-wide audit events (RBAC, accounts, security).",
+    "noPermissionTitle": "You do not have permission to view system audit logs",
+    "noPermissionDescription": "Contact a system administrator if you need audit/read permission.",
+    "loadErrorTitle": "Unable to load system audit logs",
+    "loadErrorDescription": "An error occurred while loading audit data.",
+    "retry": "Retry",
+    "emptyTitle": "No audit logs yet",
+    "emptyDescription": "System administrative actions will appear here.",
+    "colTime": "Time",
+    "colAction": "Action",
+    "colEntity": "Entity",
+    "colActor": "Actor",
+    "colIp": "IP",
+    "colDetails": "Details",
+    "systemActor": "System",
+    "viewDetails": "View",
+    "dialogTitle": "Event details"
   }
 }
