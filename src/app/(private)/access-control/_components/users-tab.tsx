@@ -29,18 +29,19 @@ import {
   TableHead,
   TableHeader,
 } from '@/components/ui/table';
+import { formatRoleName } from './shared';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { getUserInitials } from '@/lib/utils';
 import { getNextPageParam } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { PaginationBar } from './pagination-bar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
 import { listRoles, listUsers } from '@/services/rbac';
 import type { RbacRole, RbacUser } from '@/types/rbac';
-import { errorMessage, formatRoleName } from './shared';
+import { getErrorMessage } from '@/lib/api/error-handler';
 import { ErrorState } from '@/components/ui/state-display';
+import { PaginationBar } from '@/components/ui/pagination-bar';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
@@ -157,7 +158,7 @@ export function UsersTab({ isSaving, isSystemAdmin, onAssignRoles }: UsersTabPro
               <ErrorState
                 retryLabel={t.home.retry}
                 onRetry={() => void usersQuery.refetch()}
-                title={errorMessage(usersQuery.error, t.accessControl.somethingWentWrong)}
+                title={getErrorMessage(usersQuery.error, t.accessControl.somethingWentWrong)}
               />
             ) : !users.length ? (
               <div className="text-muted-foreground flex flex-col items-center gap-2.5 rounded-lg border px-4 py-12 text-center">
@@ -520,7 +521,7 @@ function UserRoleSheet({
             <ErrorState
               retryLabel={t.home.retry}
               onRetry={() => void rolesQuery.refetch()}
-              title={errorMessage(rolesQuery.error, t.accessControl.somethingWentWrong)}
+              title={getErrorMessage(rolesQuery.error, t.accessControl.somethingWentWrong)}
             />
           ) : (
             <div className="space-y-2">

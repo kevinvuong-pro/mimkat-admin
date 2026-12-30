@@ -70,10 +70,33 @@
   },
   "sidebar": {
     "home": "Trang chủ",
+    "overview": "Tổng quan",
+    "genealogiesSection": "Gia phả",
+    "genealogiesList": "Dòng họ",
+    "discoverGenealogies": "Gia nhập",
+    "communicationSection": "Liên lạc",
+    "systemSection": "Hệ thống",
     "messages": "Tin nhắn",
     "notifications": "Thông báo",
     "accessControl": "Phân quyền",
+    "systemAudit": "Nhật ký hệ thống",
     "soon": "Sắp ra mắt"
+  },
+  "breadcrumbs": {
+    "overview": "Tổng quan",
+    "genealogies": "Gia phả",
+    "genealogiesList": "Dòng họ",
+    "discoverGenealogies": "Gia nhập",
+    "genealogyDetail": "Chi tiết gia phả",
+    "members": "Thành viên",
+    "proposals": "Phê duyệt đề xuất",
+    "milestones": "Dấu mốc",
+    "documents": "Thư viện tài liệu",
+    "messages": "Tin nhắn",
+    "notifications": "Thông báo",
+    "accessControl": "Phân quyền hệ thống",
+    "sessions": "Phiên đăng nhập",
+    "account": "Tài khoản"
   },
   "preferences": {
     "title": "Tùy chọn giao diện",
@@ -481,5 +504,29 @@
     "passwordReqLower": "Một chữ cái thường",
     "passwordReqNumber": "Một chữ số",
     "resetEmailSentBanner": "Nếu email tồn tại trong hệ thống, liên kết đặt lại mật khẩu đã được gửi. Vui lòng kiểm tra hộp thư đến và thư rác."
+  },
+  "systemAudit": {
+    "title": "Nhật ký hệ thống",
+    "description": "Theo dõi các sự kiện kiểm toán phạm vi toàn hệ thống (RBAC, tài khoản, bảo mật).",
+    "noPermissionTitle": "Bạn không có quyền xem nhật ký hệ thống",
+    "noPermissionDescription": "Vui lòng liên hệ quản trị viên hệ thống nếu bạn cần quyền audit/read.",
+    "actionPlaceholder": "Lọc theo hành động (VD: ROLE_UPDATED)...",
+    "clearAction": "Xóa bộ lọc hành động",
+    "entityTypePlaceholder": "Loại đối tượng (VD: ROLE)...",
+    "clearEntityType": "Xóa bộ lọc đối tượng",
+    "loadErrorTitle": "Không thể tải nhật ký hệ thống",
+    "loadErrorDescription": "Đã xảy ra lỗi khi tải dữ liệu kiểm toán.",
+    "retry": "Thử lại",
+    "emptyTitle": "Chưa có bản ghi kiểm toán nào",
+    "emptyDescription": "Các hành động quản trị hệ thống sẽ xuất hiện tại đây.",
+    "colTime": "Thời gian",
+    "colAction": "Hành động",
+    "colEntity": "Đối tượng",
+    "colActor": "Người thực hiện",
+    "colIp": "IP",
+    "colDetails": "Chi tiết",
+    "systemActor": "Hệ thống",
+    "viewDetails": "Xem",
+    "dialogTitle": "Chi tiết sự kiện"
   }
 }

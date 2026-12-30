@@ -14,7 +14,6 @@ import {
   deletePermission,
 } from '@/services/rbac';
 import {
-  errorMessage,
   formatRoleName,
   type DeleteTarget,
   RBAC_CATALOG_PAGE_SIZE,
@@ -37,6 +36,7 @@ import type { RbacPermission } from '@/types/rbac';
 import { useI18n } from '@/providers/i18n-provider';
 import { hasPermission } from '@/lib/auth/permissions';
 import { PageHeader } from '@/components/ui/page-header';
+import { getErrorMessage } from '@/lib/api/error-handler';
 import { EmptyState } from '@/components/ui/state-display';
 import { PermissionsTab } from './_components/permissions-tab';
 import { Tabs, TabsList, TabsContent, TabsTrigger } from '@/components/ui/tabs';
@@ -99,7 +99,7 @@ export default function AccessControlPage() {
   };
 
   const saveRoleMutation = useMutation({
-    onError: (error) => toast.error(errorMessage(error, t.accessControl.somethingWentWrong)),
+    onError: (error) => toast.error(getErrorMessage(error, t.accessControl.somethingWentWrong)),
     mutationFn: saveRole,
     onSuccess: async (role) => {
       toast.success(t.accessControl.roleSaved);
@@ -110,7 +110,7 @@ export default function AccessControlPage() {
   });
 
   const deleteRoleMutation = useMutation({
-    onError: (error) => toast.error(errorMessage(error, t.accessControl.somethingWentWrong)),
+    onError: (error) => toast.error(getErrorMessage(error, t.accessControl.somethingWentWrong)),
     mutationFn: deleteRole,
     onSuccess: async () => {
       toast.success(t.accessControl.roleDeleted);
@@ -121,7 +121,7 @@ export default function AccessControlPage() {
   });
 
   const savePermissionMutation = useMutation({
-    onError: (error) => toast.error(errorMessage(error, t.accessControl.somethingWentWrong)),
+    onError: (error) => toast.error(getErrorMessage(error, t.accessControl.somethingWentWrong)),
     mutationFn: savePermission,
     onSuccess: async () => {
       toast.success(t.accessControl.permissionSaved);
@@ -130,7 +130,7 @@ export default function AccessControlPage() {
   });
 
   const deletePermissionMutation = useMutation({
-    onError: (error) => toast.error(errorMessage(error, t.accessControl.somethingWentWrong)),
+    onError: (error) => toast.error(getErrorMessage(error, t.accessControl.somethingWentWrong)),
     mutationFn: deletePermission,
     onSuccess: async () => {
       toast.success(t.accessControl.permissionDeleted);
@@ -140,7 +140,7 @@ export default function AccessControlPage() {
   });
 
   const assignRolesMutation = useMutation({
-    onError: (error) => toast.error(errorMessage(error, t.accessControl.somethingWentWrong)),
+    onError: (error) => toast.error(getErrorMessage(error, t.accessControl.somethingWentWrong)),
     mutationFn: assignUserRoles,
     onSuccess: async () => {
       toast.success(t.accessControl.userRolesUpdated);

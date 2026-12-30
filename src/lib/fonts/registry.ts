@@ -14,21 +14,21 @@ import {
 } from 'next/font/google';
 
 const inter = Inter({
-  subsets: ['latin'],
   variable: '--font-inter',
+  subsets: ['latin', 'vietnamese'],
 });
 
 const jakarta = Plus_Jakarta_Sans({
   preload: false,
-  subsets: ['latin'],
   variable: '--font-jakarta',
+  subsets: ['latin', 'vietnamese'],
 });
 
 const roboto = Roboto({
   preload: false,
-  subsets: ['latin'],
   variable: '--font-roboto',
   weight: ['400', '500', '700'],
+  subsets: ['latin', 'vietnamese'],
 });
 
 const geist = Geist({
@@ -63,8 +63,8 @@ const dmSans = DM_Sans({
 
 const nunito = Nunito({
   preload: false,
-  subsets: ['latin'],
   variable: '--font-nunito',
+  subsets: ['latin', 'vietnamese'],
 });
 
 const gabriela = Gabriela({
@@ -76,15 +76,15 @@ const gabriela = Gabriela({
 
 const manrope = Manrope({
   preload: false,
-  subsets: ['latin'],
   variable: '--font-manrope',
+  subsets: ['latin', 'vietnamese'],
 });
 
 const greatVibes = Great_Vibes({
   weight: '400',
   preload: false,
-  subsets: ['latin'],
   variable: '--font-great-vibes',
+  subsets: ['latin', 'vietnamese'],
 });
 
 const fontRegistry = {

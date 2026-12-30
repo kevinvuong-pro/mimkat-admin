@@ -9,3 +9,6 @@ export const canViewAccessControl = (permissions: string[]): boolean =>
   hasPermission(permissions, 'permissions', 'read') ||
   (hasPermission(permissions, 'users', 'read') &&
     hasPermission(permissions, 'users', 'assign_roles'));
+
+export const canCreateGenealogy = (permissions: string[]): boolean =>
+  hasPermission(permissions, 'genealogies', 'create');

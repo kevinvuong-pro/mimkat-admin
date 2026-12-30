@@ -40,13 +40,14 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { PaginationBar } from './pagination-bar';
 import type { RbacPermission } from '@/types/rbac';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
+import { getErrorMessage } from '@/lib/api/error-handler';
 import { ErrorState } from '@/components/ui/state-display';
+import { PaginationBar } from '@/components/ui/pagination-bar';
 import { listPermissions, listPermissionResources } from '@/services/rbac';
-import { errorMessage, createPermissionSchema, type PermissionFormValues } from './shared';
+import { createPermissionSchema, type PermissionFormValues } from './shared';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
 
 interface PermissionsTabProps {
@@ -179,7 +180,7 @@ export function PermissionsTab({
               <ErrorState
                 retryLabel={t.home.retry}
                 onRetry={() => void permissionsQuery.refetch()}
-                title={errorMessage(permissionsQuery.error, t.accessControl.somethingWentWrong)}
+                title={getErrorMessage(permissionsQuery.error, t.accessControl.somethingWentWrong)}
               />
             ) : !permissions.length ? (
               <div className="text-muted-foreground flex flex-col items-center gap-2.5 rounded-lg border px-4 py-12 text-center">

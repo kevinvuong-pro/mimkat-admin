@@ -1,9 +1,17 @@
 'use client';
 
+import {
+  Bell,
+  Compass,
+  GitFork,
+  ScrollText,
+  ShieldCheck,
+  MessageCircle,
+  LayoutDashboard,
+} from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useShallow } from 'zustand/react/shallow';
-import { Bell, ShieldCheck, MessageCircle, LayoutDashboard } from 'lucide-react';
 
 import {
   Sidebar,
@@ -41,12 +49,28 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const permissions = currentPermissions ?? [];
   const canAccessControl = canViewAccessControl(permissions);
 
-  const workspaceItems = [
+  const overviewItems = [
     {
       url: '/home',
       icon: LayoutDashboard,
-      title: t.sidebar.home,
+      title: t.sidebar.overview,
     },
+  ];
+
+  const genealogyItems = [
+    {
+      icon: GitFork,
+      url: '/genealogies',
+      title: t.sidebar.genealogiesList,
+    },
+    {
+      icon: Compass,
+      url: '/discover',
+      title: t.sidebar.discoverGenealogies,
+    },
+  ];
+
+  const commItems = [
     ...(hasPermission(permissions, 'chat', 'read')
       ? [
           {
@@ -75,6 +99,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       : []),
   ];
 
+  const canReadAudit = hasPermission(permissions, 'audit', 'read');
+
   const adminItems = [
     ...(canAccessControl
       ? [
@@ -82,6 +108,15 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             icon: ShieldCheck,
             url: '/access-control',
             title: t.sidebar.accessControl,
+          },
+        ]
+      : []),
+    ...(canReadAudit
+      ? [
+          {
+            icon: ScrollText,
+            url: '/system-audit',
+            title: t.sidebar.systemAudit,
           },
         ]
       : []),
@@ -118,15 +153,29 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           items={[
             {
               id: 1,
-              items: workspaceItems,
-              label: t.shell.workspace,
+              items: overviewItems,
+              label: t.sidebar.overview,
             },
+            {
+              id: 2,
+              items: genealogyItems,
+              label: t.sidebar.genealogiesSection,
+            },
+            ...(commItems.length > 0
+              ? [
+                  {
+                    id: 3,
+                    items: commItems,
+                    label: t.sidebar.communicationSection,
+                  },
+                ]
+              : []),
             ...(adminItems.length > 0
               ? [
                   {
-                    id: 2,
+                    id: 4,
                     items: adminItems,
-                    label: t.shell.administration,
+                    label: t.sidebar.systemSection,
                   },
                 ]
               : []),

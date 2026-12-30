@@ -16,6 +16,8 @@
     "radix-ui": "^1.4.3",
     "firebase": "^13.4.0",
     "react-dom": "^19.2.3",
+    "@dagrejs/dagre": "^3.1.5",
+    "@xyflow/react": "^13.1.0",
     "lucide-react": "^0.562.0",
     "tailwind-merge": "^3.4.0",
     "react-hook-form": "^7.70.0",

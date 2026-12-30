@@ -7,12 +7,12 @@ import { Bell, ArrowRight, ShieldCheck, MessageCircle } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/providers/i18n-provider';
-import { getAccessToken } from '@/lib/auth/auth-token-storage';
 import { PwaInstallManager } from '@/components/pwa/pwa-install-manager';
+import { getAccessToken, getRefreshToken } from '@/lib/auth/auth-token-storage';
 
 const subscribeNoop = () => () => {};
 const getServerAuthSnapshot = () => null;
-const getClientAuthSnapshot = () => Boolean(getAccessToken());
+const getClientAuthSnapshot = () => Boolean(getAccessToken() || getRefreshToken());
 
 export default function Home() {
   const { t } = useI18n();

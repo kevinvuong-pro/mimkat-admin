@@ -1,8 +1,8 @@
 import { it, expect, describe } from 'vitest';
 
-import { hasPermission, canViewAccessControl } from './permissions';
+import { hasPermission, canCreateGenealogy, canViewAccessControl } from './permissions';
 
-describe('hasPermission & canViewAccessControl', () => {
+describe('hasPermission & route permission guards', () => {
   it('matches exact and wildcard permissions', () => {
     expect(hasPermission(['roles/read'], 'roles', 'read')).toBe(true);
     expect(hasPermission(['roles/*'], 'roles', 'delete')).toBe(true);
@@ -14,11 +14,18 @@ describe('hasPermission & canViewAccessControl', () => {
     expect(hasPermission(['roles/read'], 'users', 'read')).toBe(false);
   });
 
-  it('determines access-control visibility across roles, permissions, and user role assignment', () => {
+  it('determines access-control visibility strictly for RBAC tabs without conflating audit/read', () => {
     expect(canViewAccessControl(['roles/read'])).toBe(true);
     expect(canViewAccessControl(['permissions/read'])).toBe(true);
     expect(canViewAccessControl(['users/read', 'users/assign_roles'])).toBe(true);
+    expect(canViewAccessControl(['audit/read'])).toBe(false);
     expect(canViewAccessControl(['users/read'])).toBe(false);
     expect(canViewAccessControl(['chat/read'])).toBe(false);
+  });
+
+  it('checks genealogy creation permissions', () => {
+    expect(canCreateGenealogy(['genealogies/create'])).toBe(true);
+    expect(canCreateGenealogy(['*/*'])).toBe(true);
+    expect(canCreateGenealogy(['chat/read'])).toBe(false);
   });
 });

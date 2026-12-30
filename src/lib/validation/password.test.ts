@@ -33,6 +33,9 @@ describe('password & username validation', () => {
       'login',
       'sessions',
       'messages',
+      'genealogies',
+      'system-audit',
+      'discover',
       'access-control',
       'notifications',
     ]) {

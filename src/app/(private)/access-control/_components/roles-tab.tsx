@@ -11,6 +11,7 @@ import {
   SheetContent,
   SheetDescription,
 } from '@/components/ui/sheet';
+import { formatRoleName } from './shared';
 import { RoleEditor } from './role-editor';
 import { listRoles } from '@/services/rbac';
 import { Badge } from '@/components/ui/badge';
@@ -18,8 +19,8 @@ import { getNextPageParam } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/providers/i18n-provider';
-import { errorMessage, formatRoleName } from './shared';
 import { useMediaQuery } from '@/hooks/use-media-query';
+import { getErrorMessage } from '@/lib/api/error-handler';
 import { ErrorState } from '@/components/ui/state-display';
 import type { RbacRole, RbacPermission } from '@/types/rbac';
 import { Card, CardTitle, CardHeader, CardContent, CardDescription } from '@/components/ui/card';
@@ -170,7 +171,7 @@ export function RolesTab({
                 <ErrorState
                   retryLabel={t.home.retry}
                   onRetry={() => void rolesQuery.refetch()}
-                  title={errorMessage(rolesQuery.error, t.accessControl.somethingWentWrong)}
+                  title={getErrorMessage(rolesQuery.error, t.accessControl.somethingWentWrong)}
                 />
               </div>
             ) : (

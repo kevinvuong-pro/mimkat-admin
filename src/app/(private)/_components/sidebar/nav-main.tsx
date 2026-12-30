@@ -183,11 +183,24 @@ export function NavMain({ items }: NavMainProps) {
     if (isMobile) setOpenMobile(false);
   };
 
+  const allItemUrls = items.flatMap((group) =>
+    group.items.flatMap((item) => [item.url, ...(item.subItems?.map((sub) => sub.url) ?? [])]),
+  );
+
   const isItemActive = (url: string, subItems?: NavMainItem['subItems']) => {
     if (subItems?.length) {
-      return subItems.some((sub) => path.startsWith(sub.url));
+      return subItems.some((sub) => path === sub.url || path.startsWith(`${sub.url}/`));
     }
-    return path === url || path.startsWith(`${url}/`);
+    if (path === url) return true;
+    if (!path.startsWith(`${url}/`)) return false;
+    // Do not highlight a parent prefix item when a more specific sibling nav URL matches
+    const hasMoreSpecificSibling = allItemUrls.some(
+      (otherUrl) =>
+        otherUrl !== url &&
+        otherUrl.startsWith(`${url}/`) &&
+        (path === otherUrl || path.startsWith(`${otherUrl}/`)),
+    );
+    return !hasMoreSpecificSibling;
   };
 
   const isSubmenuOpen = (subItems?: NavMainItem['subItems']) => {
