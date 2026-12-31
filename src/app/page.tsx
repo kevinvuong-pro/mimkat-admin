@@ -9,8 +9,8 @@ import {
   Sparkles,
   ArrowRight,
   ShieldCheck,
-  MessageCircle,
   CalendarHeart,
+  MessageCircle,
 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -134,7 +134,7 @@ function GenealogyTreePreview() {
 
       {/* Module quick pills */}
       <div className="border-border/70 bg-card grid grid-cols-2 gap-2 border-t p-3.5 sm:grid-cols-4">
-        {modules.map(({ icon: Icon, label }) => (
+        {modules.map(({ label, icon: Icon }) => (
           <div
             key={label}
             className="bg-surface-elevated border-border/70 flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2"
@@ -298,7 +298,7 @@ export default function Home() {
             </div>
 
             <div className="border-border/70 mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 border-t pt-6">
-              {trustItems.map(({ icon: Icon, label }) => (
+              {trustItems.map(({ label, icon: Icon }) => (
                 <div
                   key={label}
                   className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium"
@@ -327,7 +327,7 @@ export default function Home() {
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {highlights.map(({ icon: Icon, title, description }) => (
+            {highlights.map(({ title, icon: Icon, description }) => (
               <article
                 key={title}
                 className="bg-card text-card-foreground hover:border-primary/35 group flex flex-col overflow-hidden rounded-2xl border shadow-xs transition-all hover:shadow-sm"
