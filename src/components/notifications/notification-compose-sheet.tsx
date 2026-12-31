@@ -153,6 +153,7 @@ export function NotificationComposeSheet({
                     <SearchInput
                       value={search}
                       onChange={setSearch}
+                      enterKeyHint="search"
                       id="notification-recipient-search"
                       clearLabel={t.accessControl.clearSearch}
                       showClear={Boolean(search || submittedSearch)}
@@ -163,6 +164,9 @@ export function NotificationComposeSheet({
                       }}
                       onKeyDown={(event) => {
                         if (event.key !== 'Enter') return;
+                        if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) {
+                          return;
+                        }
                         event.preventDefault();
                         setSubmittedSearch(search.trim());
                       }}
