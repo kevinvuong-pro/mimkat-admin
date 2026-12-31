@@ -34,7 +34,9 @@ interface LoginResponse extends SuccessResponse<{
 
 interface LogoutResponse extends SuccessResponse<null> {}
 
-interface RegisterResponse extends SuccessResponse<null> {}
+interface RegisterResponse extends SuccessResponse<{
+  requiresEmailVerification: boolean;
+}> {}
 
 interface VerifyEmailResponse extends SuccessResponse<null> {}
 

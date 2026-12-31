@@ -4,6 +4,7 @@ import { z } from 'zod';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
 import { useForm, useWatch } from 'react-hook-form';
 import { useMemo, useState, useEffect } from 'react';
@@ -30,6 +31,8 @@ import { PasswordInput, PasswordRequirements } from '@/components/ui/password-in
 
 export function RegisterForm() {
   const { t } = useI18n();
+
+  const router = useRouter();
 
   const [countdown, setCountdown] = useState(0);
   const [registeredEmail, setRegisteredEmail] = useState('');
@@ -90,8 +93,14 @@ export function RegisterForm() {
       { email: data.email, password: data.password },
       {
         onError: (err) => toast.error(err.message),
-        onSuccess: () => {
+        onSuccess: (res) => {
           form.reset();
+
+          if (res?.requiresEmailVerification === false) {
+            toast.success(t.register.successMessageNoVerification);
+            router.push('/login');
+            return;
+          }
 
           setCountdown(300);
           setRegisteredEmail(data.email);

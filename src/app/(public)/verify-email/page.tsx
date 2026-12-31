@@ -1,9 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useMutation } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { Suspense, useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useRef, Suspense, useState, useEffect } from 'react';
 import { Mail, Loader2, XCircle, CheckCircle2 } from 'lucide-react';
 
 import { verifyEmail } from '@/services/auth';
@@ -20,21 +20,21 @@ function VerifyEmailContent() {
 
   const [countdown, setCountdown] = useState(10);
 
-  const attemptedTokenRef = useRef<null | string>(null);
-
-  const { error, isIdle, mutate, isPending, isSuccess } = useMutation({
-    mutationFn: verifyEmail,
-  });
-
   const token = searchParams.get('token')?.trim() || '';
 
-  useEffect(() => {
-    if (!token || attemptedTokenRef.current === token) return;
-    attemptedTokenRef.current = token;
-    mutate({ token });
-  }, [mutate, token]);
+  const { error, isPending, isSuccess } = useQuery({
+    retry: false,
+    gcTime: Infinity,
+    staleTime: Infinity,
+    refetchOnMount: false,
+    enabled: Boolean(token),
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
+    queryKey: ['verify-email', token],
+    queryFn: () => verifyEmail({ token }),
+  });
 
-  const isLoading = Boolean(token) && (isIdle || isPending);
+  const isLoading = Boolean(token) && isPending;
 
   useEffect(() => {
     if (!isSuccess) return;
@@ -52,7 +52,7 @@ function VerifyEmailContent() {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [router, isSuccess]);
+  }, [isSuccess]);
   useEffect(() => {
     if (countdown === 0) router.push('/login');
   }, [router, countdown]);
