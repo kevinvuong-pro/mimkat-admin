@@ -146,11 +146,9 @@ export default function DiscoverGenealogiesPage() {
                 setAppliedSearch('');
                 setDiscoverPage(1);
               }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-                  setAppliedSearch(searchInput.trim());
-                  setDiscoverPage(1);
-                }
+              onSubmit={() => {
+                setAppliedSearch(searchInput.trim());
+                setDiscoverPage(1);
               }}
             />
           ) : null}

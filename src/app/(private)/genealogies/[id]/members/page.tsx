@@ -273,11 +273,9 @@ export default function GenealogyMembersPage() {
                 setAppliedSearch('');
                 setApprovedPage(1);
               }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-                  setAppliedSearch(searchInput.trim());
-                  setApprovedPage(1);
-                }
+              onSubmit={() => {
+                setAppliedSearch(searchInput.trim());
+                setApprovedPage(1);
               }}
             />
           ) : null}

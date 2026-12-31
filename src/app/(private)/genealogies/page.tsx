@@ -135,11 +135,9 @@ export default function GenealogiesPage() {
             setAppliedSearch('');
             setPage(1);
           }}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-              setAppliedSearch(searchInput.trim());
-              setPage(1);
-            }
+          onSubmit={() => {
+            setAppliedSearch(searchInput.trim());
+            setPage(1);
           }}
         />
         <Select
