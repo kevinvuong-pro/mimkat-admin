@@ -240,8 +240,8 @@ export default function GenealogyMembersPage() {
       <GenealogyNavTabs active="members" info={infoQuery.data} genealogyId={genealogyId} />
 
       <Tabs value={activeTab} className="space-y-4" onValueChange={setActiveTab}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <TabsList>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <TabsList className="w-full sm:w-fit">
             <TabsTrigger value="members">
               Thành viên ({approvedMeta?.total ?? approvedItems.length})
             </TabsTrigger>
@@ -266,7 +266,7 @@ export default function GenealogyMembersPage() {
               value={searchInput}
               clearLabel="Xóa tìm kiếm"
               onChange={setSearchInput}
-              containerClassName="w-full max-w-xs"
+              containerClassName="w-full sm:max-w-xs"
               placeholder="Tìm thành viên theo tên..."
               onClear={() => {
                 setSearchInput('');

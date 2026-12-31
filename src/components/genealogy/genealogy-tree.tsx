@@ -10,7 +10,7 @@ import {
   ZoomOut,
   Crosshair,
   Maximize2,
-  RotateCcw,
+  Eraser,
   AlertCircle,
   ChevronDown,
   ChevronRight,
@@ -713,13 +713,14 @@ function GenealogyTreeInner({
 
           {highlight ? (
             <Button
-              size="sm"
+              size="icon"
+              className="size-8"
+              title="Bỏ tô sáng"
               variant="secondary"
-              className="h-8 text-xs"
+              aria-label="Bỏ tô sáng"
               onClick={onClearHighlight}
             >
-              <RotateCcw className="mr-1 size-3.5" />
-              Bỏ tô sáng
+              <Eraser className="size-3.5" />
             </Button>
           ) : null}
 

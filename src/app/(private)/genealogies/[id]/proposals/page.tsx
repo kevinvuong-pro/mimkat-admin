@@ -416,7 +416,11 @@ export default function GenealogyProposalsPage() {
 
       <GenealogyNavTabs active="proposals" info={infoQuery.data} genealogyId={genealogyId} />
 
-      <div role="group" className="flex flex-wrap gap-1.5" aria-label="Lọc trạng thái đề xuất">
+      <div
+        role="group"
+        aria-label="Lọc trạng thái đề xuất"
+        className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
         {(
           [
             ['ALL', 'Tất cả'],
@@ -429,8 +433,8 @@ export default function GenealogyProposalsPage() {
           <Button
             key={key}
             size="sm"
-            className="h-8 text-xs"
             aria-pressed={statusFilter === key}
+            className="h-8 shrink-0 text-xs whitespace-nowrap"
             variant={statusFilter === key ? 'default' : 'outline'}
             onClick={() => {
               setStatusFilter(key);
@@ -477,7 +481,7 @@ export default function GenealogyProposalsPage() {
                   key={p.id}
                   className="hover:border-primary/35 flex flex-col gap-0 overflow-hidden rounded-2xl py-0 transition-all hover:shadow-xs"
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-3 border-b px-4 py-3.5">
+                  <div className="flex flex-col gap-2.5 border-b px-4 py-3.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
                     <div className="flex min-w-0 flex-1 items-start gap-3">
                       <Avatar className="size-9 shrink-0 border">
                         {p.submittedBy?.avatar ? (
@@ -488,12 +492,12 @@ export default function GenealogyProposalsPage() {
                         </AvatarFallback>
                       </Avatar>
                       <div className="min-w-0 flex-1 space-y-1">
-                        <p className="text-sm leading-snug font-semibold">
+                        <p className="text-sm leading-snug font-semibold break-words">
                           {p.title || PROPOSAL_TYPE_LABELS[p.type]}
                         </p>
                         <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
                           <span>{submitterName}</span>
-                          <span>•</span>
+                          <span aria-hidden="true">•</span>
                           <span className="inline-flex items-center gap-1 tabular-nums">
                             <Clock className="size-3 shrink-0" />
                             {new Date(p.createdAt).toLocaleString('vi-VN')}
@@ -502,7 +506,7 @@ export default function GenealogyProposalsPage() {
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5 pl-12 sm:shrink-0 sm:justify-end sm:pl-0">
                       <Badge
                         variant="outline"
                         className="border-sky-500/30 bg-sky-500/10 text-[10px] text-sky-700 dark:text-sky-300"

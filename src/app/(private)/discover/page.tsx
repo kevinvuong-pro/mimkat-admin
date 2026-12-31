@@ -123,8 +123,8 @@ export default function DiscoverGenealogiesPage() {
       />
 
       <Tabs value={activeTab} className="space-y-4" onValueChange={setActiveTab}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <TabsList>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <TabsList className="w-full sm:w-fit">
             <TabsTrigger value="discover">Danh mục gia phả</TabsTrigger>
             <TabsTrigger className="gap-1.5" value="my-requests">
               Yêu cầu của tôi
@@ -139,7 +139,7 @@ export default function DiscoverGenealogiesPage() {
               value={searchInput}
               clearLabel="Xóa tìm kiếm"
               onChange={setSearchInput}
-              containerClassName="w-full max-w-sm"
+              containerClassName="w-full sm:max-w-sm"
               placeholder="Tìm tên dòng họ, gia phả..."
               onClear={() => {
                 setSearchInput('');
