@@ -1,9 +1,18 @@
 'use client';
 
+import {
+  Bell,
+  Boxes,
+  Landmark,
+  ScrollText,
+  ShieldCheck,
+  ShoppingCart,
+  MessageCircle,
+  LayoutDashboard,
+} from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useShallow } from 'zustand/react/shallow';
-import { Bell, ScrollText, ShieldCheck, MessageCircle, LayoutDashboard } from 'lucide-react';
 
 import {
   Sidebar,
@@ -75,6 +84,24 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       : []),
   ];
 
+  const erpItems = [
+    {
+      icon: Boxes,
+      url: '/erp/inventory',
+      title: t.sidebar.inventory,
+    },
+    {
+      icon: ShoppingCart,
+      url: '/erp/orders',
+      title: t.sidebar.orders,
+    },
+    {
+      icon: Landmark,
+      url: '/erp/finance',
+      title: t.sidebar.finance,
+    },
+  ];
+
   const canReadAudit = hasPermission(permissions, 'audit', 'read');
 
   const adminItems = [
@@ -132,10 +159,15 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               items: workspaceItems,
               label: t.shell.workspace,
             },
+            {
+              id: 2,
+              items: erpItems,
+              label: t.shell.erpOperations,
+            },
             ...(adminItems.length > 0
               ? [
                   {
-                    id: 2,
+                    id: 3,
                     items: adminItems,
                     label: t.shell.administration,
                   },

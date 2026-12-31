@@ -1,7 +1,16 @@
 'use client';
 
+import {
+  Bell,
+  Boxes,
+  Landmark,
+  ArrowRight,
+  ShieldCheck,
+  ShoppingCart,
+  MessageCircle,
+  LayoutDashboard,
+} from 'lucide-react';
 import Link from 'next/link';
-import { Bell, ArrowRight, ShieldCheck, MessageCircle, LayoutDashboard } from 'lucide-react';
 
 import { useI18n } from '@/providers/i18n-provider';
 import { PageHeader } from '@/components/ui/page-header';
@@ -32,6 +41,27 @@ export default function HomePage() {
     t.accessControl.roleUser;
 
   const quickActions = [
+    {
+      badge: 0,
+      icon: Boxes,
+      href: '/erp/inventory',
+      title: t.sidebar.inventory,
+      description: t.home.inventoryDesc,
+    },
+    {
+      badge: 0,
+      icon: ShoppingCart,
+      href: '/erp/orders',
+      title: t.sidebar.orders,
+      description: t.home.ordersDesc,
+    },
+    {
+      badge: 0,
+      icon: Landmark,
+      href: '/erp/finance',
+      title: t.sidebar.finance,
+      description: t.home.financeDesc,
+    },
     ...(canReadChat
       ? [
           {
