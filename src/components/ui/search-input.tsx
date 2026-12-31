@@ -38,8 +38,8 @@ export function SearchInput({
         {...props}
         value={value}
         className={cn('h-9 pr-8 pl-8 text-sm', className)}
-        enterKeyHint={enterKeyHint ?? (onSubmit ? 'search' : undefined)}
         onChange={(event) => onChange(event.target.value)}
+        enterKeyHint={enterKeyHint ?? (onSubmit ? 'search' : undefined)}
       />
       {(showClear ?? Boolean(value)) && (
         <button

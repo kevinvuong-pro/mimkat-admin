@@ -211,8 +211,8 @@ export function NotificationComposeSheet({
                     <div className="space-y-2">
                       <SearchInput
                         value={search}
-                        enterKeyHint="search"
                         onChange={setSearch}
+                        enterKeyHint="search"
                         id="notification-recipient-search"
                         clearLabel={t.accessControl.clearSearch}
                         showClear={Boolean(search || submittedSearch)}

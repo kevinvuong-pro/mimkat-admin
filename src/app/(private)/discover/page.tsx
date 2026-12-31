@@ -141,13 +141,13 @@ export default function DiscoverGenealogiesPage() {
               onChange={setSearchInput}
               containerClassName="w-full sm:max-w-sm"
               placeholder="Tìm tên dòng họ, gia phả..."
+              onSubmit={() => {
+                setAppliedSearch(searchInput.trim());
+                setDiscoverPage(1);
+              }}
               onClear={() => {
                 setSearchInput('');
                 setAppliedSearch('');
-                setDiscoverPage(1);
-              }}
-              onSubmit={() => {
-                setAppliedSearch(searchInput.trim());
                 setDiscoverPage(1);
               }}
             />

@@ -479,13 +479,13 @@ export default function GenealogyDocumentsPage() {
           onChange={setSearchInput}
           placeholder="Tìm tài liệu..."
           containerClassName="min-w-0 flex-1 sm:max-w-sm"
+          onSubmit={() => {
+            setAppliedSearch(searchInput.trim());
+            setPage(1);
+          }}
           onClear={() => {
             setSearchInput('');
             setAppliedSearch('');
-            setPage(1);
-          }}
-          onSubmit={() => {
-            setAppliedSearch(searchInput.trim());
             setPage(1);
           }}
         />

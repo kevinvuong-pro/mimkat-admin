@@ -268,13 +268,13 @@ export default function GenealogyMembersPage() {
               onChange={setSearchInput}
               containerClassName="w-full sm:max-w-xs"
               placeholder="Tìm thành viên theo tên..."
+              onSubmit={() => {
+                setAppliedSearch(searchInput.trim());
+                setApprovedPage(1);
+              }}
               onClear={() => {
                 setSearchInput('');
                 setAppliedSearch('');
-                setApprovedPage(1);
-              }}
-              onSubmit={() => {
-                setAppliedSearch(searchInput.trim());
                 setApprovedPage(1);
               }}
             />
