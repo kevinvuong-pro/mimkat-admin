@@ -217,6 +217,7 @@
     "confirmPasswordRequired": "Vui lòng xác nhận mật khẩu của bạn",
     "passwordsDoNotMatch": "Mật khẩu không khớp",
     "successMessage": "Đăng ký thành công! Vui lòng kiểm tra email để xác nhận tài khoản",
+    "successMessageNoVerification": "Đăng ký thành công! Vui lòng đăng nhập để tiếp tục",
     "resendSuccess": "Email xác nhận đã được gửi thành công!"
   },
   "resetPassword": {

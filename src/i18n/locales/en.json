@@ -217,6 +217,7 @@
     "confirmPasswordRequired": "Please confirm your password",
     "passwordsDoNotMatch": "Passwords do not match",
     "successMessage": "Registration successful! Please check your email to verify your account",
+    "successMessageNoVerification": "Registration successful! Please log in to continue",
     "resendSuccess": "Verification email sent successfully!"
   },
   "resetPassword": {
