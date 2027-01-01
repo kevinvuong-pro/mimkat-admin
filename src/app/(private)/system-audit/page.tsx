@@ -19,6 +19,13 @@ import {
   DialogContent,
   DialogDescription,
 } from '@/components/ui/dialog';
+import {
+  Select,
+  SelectItem,
+  SelectValue,
+  SelectContent,
+  SelectTrigger,
+} from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -28,8 +35,10 @@ import { listSystemAuditLogs } from '@/services/audit';
 import { Card, CardContent } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
 import { getErrorMessage } from '@/lib/api/error-handler';
+import { SearchInput } from '@/components/ui/search-input';
 import { getIntlLocale } from '@/lib/formatting/formatters';
 import { PaginationBar } from '@/components/ui/pagination-bar';
+import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { EmptyState, ErrorState } from '@/components/ui/state-display';
 import { useCurrentUserStore } from '@/stores/current-user/current-user-provider';
 
@@ -41,22 +50,29 @@ export default function SystemAuditPage() {
   const currentUser = useCurrentUserStore((state) => state.currentUser);
 
   const [page, setPage] = useState(1);
+  const [actionQuery, setActionQuery] = useState('');
+  const [entityType, setEntityType] = useState('ALL');
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
-  const [selectedMetadata, setSelectedMetadata] = useState<null | {
+  const [selectedEvent, setSelectedEvent] = useState<null | {
     action: string;
+    userAgent?: null | string;
     metadata: Record<string, unknown>;
   }>(null);
+
+  const debouncedAction = useDebouncedValue(actionQuery.trim(), 300);
 
   const permissions = currentUser?.permissions ?? [];
   const canReadAudit = hasPermission(permissions, 'audit', 'read');
 
   const query = useQuery({
     enabled: canReadAudit,
-    queryKey: ['system-audit', { page, pageSize }],
+    queryKey: ['system-audit', { page, pageSize, entityType, action: debouncedAction }],
     queryFn: () =>
       listSystemAuditLogs({
         page,
         limit: pageSize,
+        ...(debouncedAction ? { action: debouncedAction } : {}),
+        ...(entityType !== 'ALL' ? { entityType } : {}),
       }),
   });
 
@@ -82,6 +98,40 @@ export default function SystemAuditPage() {
       />
 
       <Card className="gap-0 overflow-hidden py-0">
+        <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between">
+          <SearchInput
+            value={actionQuery}
+            containerClassName="sm:max-w-sm"
+            clearLabel={t.systemAudit.clearSearch}
+            placeholder={t.systemAudit.searchPlaceholder}
+            onClear={() => {
+              setActionQuery('');
+              setPage(1);
+            }}
+            onChange={(nextValue) => {
+              setActionQuery(nextValue);
+              setPage(1);
+            }}
+          />
+          <Select
+            value={entityType}
+            onValueChange={(nextValue) => {
+              setEntityType(nextValue);
+              setPage(1);
+            }}
+          >
+            <SelectTrigger className="w-full sm:w-44" aria-label={t.systemAudit.colEntity}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">{t.systemAudit.entityAll}</SelectItem>
+              <SelectItem value="ROLE">{t.systemAudit.entityRole}</SelectItem>
+              <SelectItem value="PERMISSION">{t.systemAudit.entityPermission}</SelectItem>
+              <SelectItem value="USER">{t.systemAudit.entityUser}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
         <CardContent className="p-0">
           {query.isLoading ? (
             <div className="space-y-3 p-4">
@@ -119,54 +169,60 @@ export default function SystemAuditPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {items.map((log) => (
-                      <TableRow key={log.id}>
-                        <TableCell className="text-muted-foreground text-xs whitespace-nowrap tabular-nums">
-                          {new Date(log.createdAt).toLocaleString(getIntlLocale(locale))}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline" className="font-mono text-xs">
-                            {log.action}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-xs">
-                          <span className="font-medium">{log.entityType}</span>
-                          {log.entityId ? (
-                            <span className="text-muted-foreground ml-1.5 font-mono text-[11px]">
-                              {log.entityId.slice(0, 8)}
-                            </span>
-                          ) : null}
-                        </TableCell>
-                        <TableCell className="text-xs">
-                          {log.actor?.fullName ||
-                            log.actor?.username ||
-                            log.actor?.email ||
-                            t.systemAudit.systemActor}
-                        </TableCell>
-                        <TableCell className="text-muted-foreground hidden font-mono text-xs md:table-cell">
-                          {log.ipAddress || '—'}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {log.metadata && Object.keys(log.metadata).length > 0 ? (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="h-7 text-xs"
-                              onClick={() =>
-                                setSelectedMetadata({
-                                  action: log.action,
-                                  metadata: log.metadata ?? {},
-                                })
-                              }
-                            >
-                              {t.systemAudit.viewDetails}
-                            </Button>
-                          ) : (
-                            <span className="text-muted-foreground text-xs">—</span>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                    {items.map((log) => {
+                      const hasDetails =
+                        Boolean(log.userAgent) ||
+                        Boolean(log.metadata && Object.keys(log.metadata).length > 0);
+                      return (
+                        <TableRow key={log.id}>
+                          <TableCell className="text-muted-foreground text-xs whitespace-nowrap tabular-nums">
+                            {new Date(log.createdAt).toLocaleString(getIntlLocale(locale))}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="font-mono text-xs">
+                              {log.action}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-xs">
+                            <span className="font-medium">{log.entityType}</span>
+                            {log.entityId ? (
+                              <span className="text-muted-foreground ml-1.5 font-mono text-[11px]">
+                                {log.entityId.slice(0, 8)}
+                              </span>
+                            ) : null}
+                          </TableCell>
+                          <TableCell className="text-xs">
+                            {log.actor?.fullName ||
+                              log.actor?.username ||
+                              log.actor?.email ||
+                              t.systemAudit.systemActor}
+                          </TableCell>
+                          <TableCell className="text-muted-foreground hidden font-mono text-xs md:table-cell">
+                            {log.ipAddress || '—'}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {hasDetails ? (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 text-xs"
+                                onClick={() =>
+                                  setSelectedEvent({
+                                    action: log.action,
+                                    userAgent: log.userAgent,
+                                    metadata: log.metadata ?? {},
+                                  })
+                                }
+                              >
+                                {t.systemAudit.viewDetails}
+                              </Button>
+                            ) : (
+                              <span className="text-muted-foreground text-xs">—</span>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
               </div>
@@ -191,21 +247,31 @@ export default function SystemAuditPage() {
       </Card>
 
       <Dialog
-        open={selectedMetadata !== null}
+        open={selectedEvent !== null}
         onOpenChange={(open) => {
-          if (!open) setSelectedMetadata(null);
+          if (!open) setSelectedEvent(null);
         }}
       >
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>{t.systemAudit.dialogTitle}</DialogTitle>
             <DialogDescription className="font-mono text-xs">
-              {selectedMetadata?.action}
+              {selectedEvent?.action}
             </DialogDescription>
           </DialogHeader>
-          <pre className="bg-muted max-h-80 overflow-auto rounded-lg p-3 text-xs">
-            {JSON.stringify(selectedMetadata?.metadata ?? {}, null, 2)}
-          </pre>
+          {selectedEvent?.userAgent ? (
+            <div className="space-y-1">
+              <p className="text-muted-foreground text-xs font-medium">{t.systemAudit.userAgent}</p>
+              <p className="bg-muted rounded-lg px-3 py-2 font-mono text-xs break-all">
+                {selectedEvent.userAgent}
+              </p>
+            </div>
+          ) : null}
+          {selectedEvent && Object.keys(selectedEvent.metadata).length > 0 ? (
+            <pre className="bg-muted max-h-80 overflow-auto rounded-lg p-3 text-xs">
+              {JSON.stringify(selectedEvent.metadata, null, 2)}
+            </pre>
+          ) : null}
         </DialogContent>
       </Dialog>
     </div>

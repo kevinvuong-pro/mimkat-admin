@@ -242,7 +242,7 @@ export function ChatWorkspaceSheets({
             {renderSearchInput(text.searchPeople)}
           </div>
 
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-3 sm:px-6">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-4 sm:px-6">
             {renderContactPicker('group')}
           </div>
 
@@ -281,7 +281,7 @@ export function ChatWorkspaceSheets({
           <div className="shrink-0 border-b px-4 py-3 sm:px-6">
             {renderSearchInput(text.searchConversations)}
           </div>
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-3 sm:px-6">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-4 sm:px-6">
             {renderConversationSearchResults()}
           </div>
         </SheetContent>

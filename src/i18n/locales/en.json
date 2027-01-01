@@ -512,7 +512,14 @@
     "colDetails": "Details",
     "systemActor": "System",
     "viewDetails": "View",
-    "dialogTitle": "Event details"
+    "dialogTitle": "Event details",
+    "searchPlaceholder": "Filter by action (e.g. ROLE_UPDATED)...",
+    "clearSearch": "Clear search",
+    "entityAll": "All entities",
+    "entityRole": "Role",
+    "entityPermission": "Permission",
+    "entityUser": "User",
+    "userAgent": "User agent"
   },
   "erp": {
     "common": {

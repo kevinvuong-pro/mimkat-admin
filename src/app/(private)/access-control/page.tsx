@@ -308,6 +308,7 @@ export default function AccessControlPage() {
       <AlertDialog
         open={deleteTarget !== null}
         onOpenChange={(open) => {
+          if (!open && isDeletePending) return;
           if (!open) setDeleteTarget(null);
         }}
       >

@@ -512,7 +512,14 @@
     "colDetails": "Chi tiết",
     "systemActor": "Hệ thống",
     "viewDetails": "Xem",
-    "dialogTitle": "Chi tiết sự kiện"
+    "dialogTitle": "Chi tiết sự kiện",
+    "searchPlaceholder": "Lọc theo hành động (vd: ROLE_UPDATED)...",
+    "clearSearch": "Xóa tìm kiếm",
+    "entityAll": "Tất cả đối tượng",
+    "entityRole": "Vai trò",
+    "entityPermission": "Quyền",
+    "entityUser": "Người dùng",
+    "userAgent": "Thiết bị / Trình duyệt"
   },
   "erp": {
     "common": {
