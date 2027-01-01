@@ -484,18 +484,6 @@ export const createDocumentCategory = (
     apiClient.post(`/genealogies/${encodeURIComponent(genealogyId)}/document-categories`, payload),
   );
 
-export const updateDocumentCategory = (
-  genealogyId: string,
-  categoryId: string,
-  payload: { name?: string; sortOrder?: number; isArchived?: boolean; description?: null | string },
-) =>
-  executeRequest<DocumentCategoryItem>(() =>
-    apiClient.patch(
-      `/genealogies/${encodeURIComponent(genealogyId)}/document-categories/${encodeURIComponent(categoryId)}`,
-      payload,
-    ),
-  );
-
 export const deleteDocumentCategory = (genealogyId: string, categoryId: string) =>
   executeRequest<{ deleted: boolean }>(() =>
     apiClient.delete(
@@ -547,12 +535,6 @@ export const updateDocument = (
       payload,
     ),
   );
-
-export const updateDocumentAccess = (
-  genealogyId: string,
-  documentId: string,
-  accessLevel: DocumentAccessLevel,
-) => updateDocument(genealogyId, documentId, { accessLevel });
 
 export const deleteDocument = (genealogyId: string, documentId: string) =>
   executeRequest<{ deleted: boolean }>(() =>
