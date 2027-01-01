@@ -25,6 +25,7 @@ import { useI18n } from '@/providers/i18n-provider';
 import { Card, CardContent } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
 import { formatDate } from '@/lib/formatting/formatters';
+import { getErrorMessage } from '@/lib/api/error-handler';
 import { clearTokens } from '@/lib/auth/auth-token-storage';
 import { DataTable } from '@/components/data-table/data-table';
 import { getSessions, logoutAllDevices } from '@/services/sessions';
@@ -126,7 +127,7 @@ export default function SessionsPage() {
           retryLabel={t.home.retry}
           onRetry={() => void refetch()}
           title={t.shell.sessionsLoadError}
-          description={error instanceof Error ? error.message : undefined}
+          description={getErrorMessage(error, t.shell.sessionsLoadError)}
         />
       ) : (
         <Card className="max-w-full min-w-0 gap-0 overflow-hidden py-0">

@@ -142,7 +142,7 @@ export function RoleEditor({
           onSave({ name, permissionIds, description: description.trim() }),
         )}
       >
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-5">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4 sm:px-6">
           {!mayEdit && role?.isSystem && (
             <div className="bg-muted/50 text-muted-foreground flex items-start gap-2 rounded-lg border p-3 text-xs sm:text-sm">
               <LockKeyhole className="mt-0.5 size-4 shrink-0" />
@@ -409,7 +409,7 @@ export function RoleEditor({
           </div>
         </div>
 
-        <div className="bg-background flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-4 py-3 sm:px-5">
+        <div className="bg-background flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2 text-xs">
             <span className="text-muted-foreground">
               {role
@@ -425,7 +425,6 @@ export function RoleEditor({
           <div className="ml-auto flex items-center gap-2">
             {hasUnsavedChanges && isEditable && (
               <Button
-                size="sm"
                 type="button"
                 variant="ghost"
                 disabled={isSaving}
@@ -437,29 +436,19 @@ export function RoleEditor({
                   setPermissionIds(initialPermissionIds);
                 }}
               >
-                <RotateCcw className="size-3.5" />
+                <RotateCcw />
                 {t.shell.discardChanges}
               </Button>
             )}
             {role && canDelete && (
-              <Button
-                size="sm"
-                type="button"
-                onClick={onDelete}
-                disabled={isDeleting}
-                variant="destructive"
-              >
-                <Trash2 className="size-3.5" />
+              <Button type="button" onClick={onDelete} disabled={isDeleting} variant="destructive">
+                <Trash2 />
                 {t.accessControl.deleteRole}
               </Button>
             )}
             {isEditable && (
-              <Button size="sm" type="submit" disabled={isSaving}>
-                {isSaving ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <Save className="size-3.5" />
-                )}
+              <Button type="submit" disabled={isSaving}>
+                {isSaving ? <Loader2 className="animate-spin" /> : <Save />}
                 {isSaving ? t.accessControl.saving : t.accessControl.saveRole}
               </Button>
             )}
