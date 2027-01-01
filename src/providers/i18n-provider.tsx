@@ -1,71 +1,31 @@
 'use client';
 
-import { useMemo, useState, useEffect, useContext, useCallback, createContext } from 'react';
+import { useMemo, useEffect, useContext, useCallback, createContext } from 'react';
 
-import en from '../i18n/locales/en.json';
 import vi from '../i18n/locales/vi.json';
-import { Locale, Messages, I18nContextType } from '@/types/i18n';
+import { I18nContextType } from '@/types/i18n';
 
 const I18nContext = createContext<undefined | I18nContextType>(undefined);
 
-const messages: Record<Locale, Messages> = { en, vi };
-
-const isValidLocale = (value: null | string): value is Locale =>
-  value !== null && Object.prototype.hasOwnProperty.call(messages, value);
-
-const getInitialLocale = (): Locale => {
-  if (typeof window === 'undefined') return 'en';
-
-  try {
-    const savedLocale = localStorage.getItem('locale');
-    if (isValidLocale(savedLocale)) return savedLocale;
-  } catch {
-    // Ignore storage access errors in privacy-restricted browsers
-  }
-
-  const browserLang = navigator.language.toLowerCase();
-  if (browserLang.startsWith('vi')) return 'vi';
-  if (browserLang.startsWith('en')) return 'en';
-
-  return 'en';
-};
-
 export function I18nProvider({ children }: { children: React.ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>('en');
-
-  useEffect(() => {
-    const detected = getInitialLocale();
-    if (detected !== 'en') {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setLocaleState(detected);
-    }
-  }, []);
   useEffect(() => {
     if (typeof document !== 'undefined') {
-      document.documentElement.lang = locale;
+      document.documentElement.lang = 'vi';
     }
-  }, [locale]);
+  }, []);
 
+  // Application is locked to Vietnamese per ERP requirement.
+  const setLocale = useCallback(() => {
+    // no-op
+  }, []);
   const resetLocale = useCallback(() => {
-    try {
-      localStorage.removeItem('locale');
-    } catch {
-      // Ignore storage access errors
-    }
-    setLocaleState(getInitialLocale());
+    // no-op
   }, []);
-  const setLocale = useCallback((newLocale: Locale) => {
-    if (!isValidLocale(newLocale)) return;
-    setLocaleState(newLocale);
-    try {
-      localStorage.setItem('locale', newLocale);
-    } catch {
-      // Ignore storage access errors
-    }
-  }, []);
+
+  const locale = 'vi' as const;
 
   const contextValue = useMemo<I18nContextType>(
-    () => ({ locale, setLocale, resetLocale, t: messages[locale] ?? messages.en }),
+    () => ({ t: vi, locale, setLocale, resetLocale }),
     [locale, setLocale, resetLocale],
   );
 

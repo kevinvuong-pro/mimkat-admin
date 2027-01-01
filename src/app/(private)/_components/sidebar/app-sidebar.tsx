@@ -1,9 +1,28 @@
 'use client';
 
+import {
+  Car,
+  Bell,
+  Boxes,
+  Truck,
+  Users,
+  Wallet,
+  Wrench,
+  Settings,
+  BarChart3,
+  Building2,
+  UserCheck,
+  Warehouse,
+  ScrollText,
+  ShieldCheck,
+  ShoppingCart,
+  ClipboardList,
+  MessageCircle,
+  LayoutDashboard,
+} from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useShallow } from 'zustand/react/shallow';
-import { Bell, ScrollText, ShieldCheck, MessageCircle, LayoutDashboard } from 'lucide-react';
 
 import {
   Sidebar,
@@ -75,6 +94,81 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       : []),
   ];
 
+  const erpFoundationItems = [
+    ...(hasPermission(permissions, 'erp_reports', 'read')
+      ? [{ icon: LayoutDashboard, url: '/erp/dashboard', title: 'Bảng điều hành ERP' }]
+      : []),
+    ...(hasPermission(permissions, 'erp_crm', 'read')
+      ? [{ icon: UserCheck, url: '/erp/crm', title: 'CRM & Lái thử' }]
+      : []),
+    ...(hasPermission(permissions, 'erp_sales', 'read')
+      ? [{ url: '/erp/sales', icon: ClipboardList, title: 'Bán hàng & Báo giá' }]
+      : []),
+    ...(hasPermission(permissions, 'erp_inventory', 'read')
+      ? [{ icon: Boxes, title: 'Kho xe (VIN)', url: '/erp/inventory' }]
+      : []),
+    ...(hasPermission(permissions, 'erp_procurement', 'read')
+      ? [{ icon: ShoppingCart, title: 'Mua hàng (PO)', url: '/erp/procurement' }]
+      : []),
+    ...(hasPermission(permissions, 'erp_service', 'read')
+      ? [{ icon: Settings, url: '/erp/service', title: 'Dịch vụ hậu mãi' }]
+      : []),
+    ...(hasPermission(permissions, 'erp_parts', 'read')
+      ? [{ icon: Wrench, url: '/erp/parts', title: 'Kho phụ tùng' }]
+      : []),
+    ...(hasPermission(permissions, 'erp_finance', 'read')
+      ? [{ icon: Wallet, url: '/erp/finance', title: 'Tài chính & Thu chi' }]
+      : []),
+    ...(hasPermission(permissions, 'erp_reports', 'read')
+      ? [{ icon: BarChart3, url: '/erp/reports', title: 'Báo cáo & Xuất Excel' }]
+      : []),
+    ...(hasPermission(permissions, 'erp_catalog', 'read')
+      ? [
+          {
+            icon: Car,
+            url: '/erp/catalog',
+            title: 'Danh mục xe',
+          },
+        ]
+      : []),
+    ...(hasPermission(permissions, 'erp_customers', 'read')
+      ? [
+          {
+            icon: Users,
+            title: 'Khách hàng',
+            url: '/erp/customers',
+          },
+        ]
+      : []),
+    ...(hasPermission(permissions, 'erp_suppliers', 'read')
+      ? [
+          {
+            icon: Truck,
+            title: 'Nhà cung cấp',
+            url: '/erp/suppliers',
+          },
+        ]
+      : []),
+    ...(hasPermission(permissions, 'erp_warehouses', 'read')
+      ? [
+          {
+            icon: Warehouse,
+            title: 'Kho bãi',
+            url: '/erp/warehouses',
+          },
+        ]
+      : []),
+    ...(hasPermission(permissions, 'erp_org', 'read')
+      ? [
+          {
+            icon: Building2,
+            url: '/erp/org',
+            title: 'Tổ chức & Nhân sự',
+          },
+        ]
+      : []),
+  ];
+
   const canReadAudit = hasPermission(permissions, 'audit', 'read');
 
   const adminItems = [
@@ -109,14 +203,17 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   <Image
                     width={20}
                     height={20}
-                    alt="Mimkat Admin"
+                    alt="Mimkat Auto ERP"
                     src="/images/logo.png"
                     className="size-5 shrink-0 object-contain"
                   />
                 </div>
                 <div className="grid flex-1 text-left leading-tight">
                   <span className="truncate text-sm font-semibold tracking-tight">
-                    {t.landing.brand}
+                    Mimkat Auto ERP
+                  </span>
+                  <span className="text-muted-foreground truncate text-[11px]">
+                    Quản lý đại lý ô tô
                   </span>
                 </div>
               </Link>
@@ -132,10 +229,19 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               items: workspaceItems,
               label: t.shell.workspace,
             },
-            ...(adminItems.length > 0
+            ...(erpFoundationItems.length > 0
               ? [
                   {
                     id: 2,
+                    label: 'Nghiệp vụ ERP',
+                    items: erpFoundationItems,
+                  },
+                ]
+              : []),
+            ...(adminItems.length > 0
+              ? [
+                  {
+                    id: 3,
                     items: adminItems,
                     label: t.shell.administration,
                   },

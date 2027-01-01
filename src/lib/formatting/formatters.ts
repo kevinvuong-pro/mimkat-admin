@@ -39,3 +39,27 @@ export function formatDate(value: Date | number | string, locale: Locale): strin
 export function formatNumber(value: number, locale: Locale): string {
   return getNumberFormatter(locale).format(value);
 }
+
+const vndFormatter = new Intl.NumberFormat('vi-VN', {
+  currency: 'VND',
+  style: 'currency',
+  maximumFractionDigits: 0,
+});
+
+export function formatVnd(value: null | number | string | undefined): string {
+  if (value === null || value === undefined || value === '') return '—';
+  const num = Number(value);
+  if (!Number.isFinite(num)) return '—';
+  return vndFormatter.format(num);
+}
+
+const shortDateFormatter = new Intl.DateTimeFormat('vi-VN', {
+  dateStyle: 'short',
+});
+
+export function formatShortDate(value: Date | null | number | string | undefined): string {
+  if (value === null || value === undefined) return '—';
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return shortDateFormatter.format(date);
+}
