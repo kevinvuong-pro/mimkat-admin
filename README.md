@@ -12,7 +12,6 @@ A modern admin dashboard built with Next.js 16, React 19, and TypeScript.
 - 🔐 Authentication (login, register, Google OAuth, email verification, forgot/reset password)
 - 🛡️ Role-Based Access Control (RBAC) management (`/access-control`)
 - 📜 System audit log viewer with action search, entity filter, and event details (`/system-audit`)
-- 📦 ERP operations preview workspace (`/erp/inventory`, `/erp/orders`, `/erp/finance` — local mock data)
 - 💬 Real-time direct and group chat (`/messages`)
 - 🔔 Notification center and browser/PWA push notifications (`/notifications`)
 - 🖥️ Active session management with location capture (`/sessions`)
@@ -104,7 +103,7 @@ pnpm dev
 ```
 src/
 ├── app/                    # Next.js App Router pages
-│   ├── (private)/          # Protected routes (home, access-control, system-audit, erp, messages, notifications, sessions, [identifier])
+│   ├── (private)/          # Protected routes (home, access-control, system-audit, messages, notifications, sessions, [identifier])
 │   └── (public)/           # Public routes (login, register, auth/callback, forgot-password, reset-password, verify-email)
 ├── components/             # Reusable components
 │   ├── chat/               # Chat workspace & Socket.IO providers
