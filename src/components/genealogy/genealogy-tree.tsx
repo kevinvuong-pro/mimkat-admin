@@ -713,14 +713,15 @@ function GenealogyTreeInner({
 
           {highlight ? (
             <Button
-              size="icon"
-              className="size-8"
-              title="Bỏ tô sáng"
+              size="sm"
               variant="secondary"
-              aria-label="Bỏ tô sáng"
               onClick={onClearHighlight}
+              title="Bỏ tô sáng trực hệ"
+              aria-label="Bỏ tô sáng trực hệ"
+              className="h-8 gap-1.5 text-xs"
             >
               <Eraser className="size-3.5" />
+              <span className="hidden sm:inline">Bỏ tô sáng</span>
             </Button>
           ) : null}
 

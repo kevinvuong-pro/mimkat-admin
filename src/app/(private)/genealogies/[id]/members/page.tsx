@@ -407,7 +407,7 @@ export default function GenealogyMembersPage() {
                                     </DropdownMenuItem>
                                     <DropdownMenuItem onSelect={() => setTransferTarget(m)}>
                                       <Crown className="mr-2 size-4" />
-                                      Sang quyền sở hữu
+                                      Chuyển quyền sở hữu
                                     </DropdownMenuItem>
                                     <DropdownMenuSeparator />
                                   </>
@@ -568,9 +568,9 @@ export default function GenealogyMembersPage() {
       {/* Reject Join Request Sheet */}
       <Sheet open={Boolean(rejectTarget)} onOpenChange={(v) => !v && setRejectTarget(null)}>
         <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
-          <SheetHeader className="border-b px-5 py-4 pr-10">
+          <SheetHeader className="shrink-0 border-b px-4 py-4 pr-12 sm:px-6">
             <SheetTitle className="text-base">Từ chối yêu cầu tham gia</SheetTitle>
-            <SheetDescription className="text-xs">
+            <SheetDescription className="text-xs sm:text-sm">
               Người gửi:{' '}
               <strong>{rejectTarget?.user?.fullName || rejectTarget?.user?.email}</strong>
             </SheetDescription>
@@ -589,7 +589,10 @@ export default function GenealogyMembersPage() {
                 });
               })}
             >
-              <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-y-auto p-5">
+              <div
+                ref={scrollContainerRef}
+                className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6"
+              >
                 <div className="space-y-4">
                   <FormField
                     name="rejectionReason"
@@ -616,9 +619,8 @@ export default function GenealogyMembersPage() {
                   style={{ height: spacerHeight }}
                 />
               </div>
-              <SheetFooter className="flex-row items-center justify-end gap-2 border-t px-5 py-3.5">
+              <SheetFooter className="shrink-0 flex-row items-center justify-end gap-2 border-t px-4 py-3 sm:px-6">
                 <Button
-                  size="sm"
                   type="button"
                   variant="outline"
                   disabled={reviewMutation.isPending}
@@ -626,12 +628,7 @@ export default function GenealogyMembersPage() {
                 >
                   Hủy
                 </Button>
-                <Button
-                  size="sm"
-                  type="submit"
-                  variant="destructive"
-                  disabled={reviewMutation.isPending}
-                >
+                <Button type="submit" variant="destructive" disabled={reviewMutation.isPending}>
                   {reviewMutation.isPending ? 'Đang xử lý...' : 'Xác nhận từ chối'}
                 </Button>
               </SheetFooter>
@@ -663,6 +660,7 @@ export default function GenealogyMembersPage() {
             <AlertDialogCancel disabled={revokeMutation.isPending}>Hủy</AlertDialogCancel>
             <AlertDialogAction
               disabled={revokeMutation.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={(e) => {
                 e.preventDefault();
                 if (revokeTarget) revokeMutation.mutate(revokeTarget.id);
@@ -681,11 +679,11 @@ export default function GenealogyMembersPage() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Xác nhận chuyển quyền Chủ sở hữu (Owner)?</AlertDialogTitle>
+            <AlertDialogTitle>Xác nhận chuyển quyền Chủ sở hữu?</AlertDialogTitle>
             <AlertDialogDescription>
-              Bạn sắp chuyển quyền Owner cho{' '}
+              Bạn sắp chuyển quyền Chủ sở hữu cho{' '}
               <strong>{transferTarget?.user?.fullName || transferTarget?.user?.email}</strong>. Sau
-              khi chuyển, bạn sẽ trở thành Admin của gia phả này.
+              khi chuyển, bạn sẽ trở thành Quản trị viên của gia phả này.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -720,6 +718,7 @@ export default function GenealogyMembersPage() {
             <AlertDialogCancel disabled={leaveMutation.isPending}>Hủy</AlertDialogCancel>
             <AlertDialogAction
               disabled={leaveMutation.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={(e) => {
                 e.preventDefault();
                 leaveMutation.mutate();

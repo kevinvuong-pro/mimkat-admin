@@ -790,13 +790,13 @@ export default function GenealogyDocumentsPage() {
       {/* Preview Sheet */}
       <Sheet open={Boolean(previewDoc)} onOpenChange={(v) => !v && setPreviewDoc(null)}>
         <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-2xl">
-          <SheetHeader className="border-b px-5 py-4 pr-10">
+          <SheetHeader className="shrink-0 border-b px-4 py-4 pr-12 sm:px-6">
             <SheetTitle className="truncate text-base">{previewDoc?.item.name}</SheetTitle>
-            <SheetDescription className="text-xs">
+            <SheetDescription className="text-xs sm:text-sm">
               {previewDoc?.item.originalFileName}
             </SheetDescription>
           </SheetHeader>
-          <div className="min-h-0 flex-1 overflow-auto p-5">
+          <div className="min-h-0 flex-1 overflow-auto px-4 py-4 sm:px-6">
             {previewDoc?.item.mimeType.startsWith('image/') ? (
               <Image
                 unoptimized
@@ -820,9 +820,9 @@ export default function GenealogyDocumentsPage() {
       {/* Category Sheet */}
       <Sheet open={catSheetOpen} onOpenChange={setCatSheetOpen}>
         <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
-          <SheetHeader className="border-b px-5 py-4 pr-10">
+          <SheetHeader className="shrink-0 border-b px-4 py-4 pr-12 sm:px-6">
             <SheetTitle className="text-base">Tạo danh mục tài liệu</SheetTitle>
-            <SheetDescription className="text-xs">
+            <SheetDescription className="text-xs sm:text-sm">
               Phân nhóm tài liệu gia phả để dễ tra cứu.
             </SheetDescription>
           </SheetHeader>
@@ -832,7 +832,10 @@ export default function GenealogyDocumentsPage() {
               className="flex min-h-0 flex-1 flex-col"
               onSubmit={catForm.handleSubmit((values) => createCatMutation.mutate(values))}
             >
-              <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-y-auto p-5">
+              <div
+                ref={scrollContainerRef}
+                className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6"
+              >
                 <div className="space-y-4">
                   <FormField
                     name="name"
@@ -867,9 +870,8 @@ export default function GenealogyDocumentsPage() {
                   style={{ height: spacerHeight }}
                 />
               </div>
-              <SheetFooter className="flex-row items-center justify-end gap-2 border-t px-5 py-3.5">
+              <SheetFooter className="shrink-0 flex-row items-center justify-end gap-2 border-t px-4 py-3 sm:px-6">
                 <Button
-                  size="sm"
                   type="button"
                   variant="outline"
                   disabled={createCatMutation.isPending}
@@ -877,7 +879,7 @@ export default function GenealogyDocumentsPage() {
                 >
                   Hủy
                 </Button>
-                <Button size="sm" type="submit" disabled={createCatMutation.isPending}>
+                <Button type="submit" disabled={createCatMutation.isPending}>
                   {createCatMutation.isPending ? 'Đang lưu...' : 'Lưu danh mục'}
                 </Button>
               </SheetFooter>
@@ -889,9 +891,9 @@ export default function GenealogyDocumentsPage() {
       {/* Upload Sheet */}
       <Sheet open={uploadOpen} onOpenChange={setUploadOpen}>
         <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
-          <SheetHeader className="border-b px-5 py-4 pr-10">
+          <SheetHeader className="shrink-0 border-b px-4 py-4 pr-12 sm:px-6">
             <SheetTitle className="text-base">Tải tài liệu</SheetTitle>
-            <SheetDescription className="text-xs">
+            <SheetDescription className="text-xs sm:text-sm">
               Hỗ trợ PDF, Word, Excel, TXT, JPG, PNG, WebP, GIF (tối đa 20MB).
             </SheetDescription>
           </SheetHeader>
@@ -901,7 +903,10 @@ export default function GenealogyDocumentsPage() {
               className="flex min-h-0 flex-1 flex-col"
               onSubmit={uploadForm.handleSubmit((values) => uploadMutation.mutate(values))}
             >
-              <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-y-auto p-5">
+              <div
+                ref={scrollContainerRef}
+                className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6"
+              >
                 <div className="space-y-4">
                   <FormField
                     name="name"
@@ -1077,9 +1082,8 @@ export default function GenealogyDocumentsPage() {
                   style={{ height: spacerHeight }}
                 />
               </div>
-              <SheetFooter className="flex-row items-center justify-end gap-2 border-t px-5 py-3.5">
+              <SheetFooter className="shrink-0 flex-row items-center justify-end gap-2 border-t px-4 py-3 sm:px-6">
                 <Button
-                  size="sm"
                   type="button"
                   variant="outline"
                   disabled={uploadMutation.isPending}
@@ -1087,7 +1091,7 @@ export default function GenealogyDocumentsPage() {
                 >
                   Hủy
                 </Button>
-                <Button size="sm" type="submit" disabled={uploadMutation.isPending}>
+                <Button type="submit" disabled={uploadMutation.isPending}>
                   {uploadMutation.isPending ? 'Đang tải lên...' : 'Tải lên'}
                 </Button>
               </SheetFooter>
@@ -1099,9 +1103,11 @@ export default function GenealogyDocumentsPage() {
       {/* Edit Document Sheet */}
       <Sheet open={Boolean(editingDoc)} onOpenChange={(v) => !v && setEditingDoc(null)}>
         <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
-          <SheetHeader className="border-b px-5 py-4 pr-10">
+          <SheetHeader className="shrink-0 border-b px-4 py-4 pr-12 sm:px-6">
             <SheetTitle className="text-base">Chỉnh sửa thông tin tài liệu</SheetTitle>
-            <SheetDescription className="text-xs">{editingDoc?.originalFileName}</SheetDescription>
+            <SheetDescription className="text-xs sm:text-sm">
+              {editingDoc?.originalFileName}
+            </SheetDescription>
           </SheetHeader>
           <Form {...editForm}>
             <form
@@ -1109,7 +1115,10 @@ export default function GenealogyDocumentsPage() {
               className="flex min-h-0 flex-1 flex-col"
               onSubmit={editForm.handleSubmit((values) => updateDocMutation.mutate(values))}
             >
-              <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-y-auto p-5">
+              <div
+                ref={scrollContainerRef}
+                className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6"
+              >
                 <div className="space-y-4">
                   <FormField
                     name="name"
@@ -1210,9 +1219,8 @@ export default function GenealogyDocumentsPage() {
                   style={{ height: spacerHeight }}
                 />
               </div>
-              <SheetFooter className="flex-row items-center justify-end gap-2 border-t px-5 py-3.5">
+              <SheetFooter className="shrink-0 flex-row items-center justify-end gap-2 border-t px-4 py-3 sm:px-6">
                 <Button
-                  size="sm"
                   type="button"
                   variant="outline"
                   onClick={() => setEditingDoc(null)}
@@ -1220,7 +1228,7 @@ export default function GenealogyDocumentsPage() {
                 >
                   Hủy
                 </Button>
-                <Button size="sm" type="submit" disabled={updateDocMutation.isPending}>
+                <Button type="submit" disabled={updateDocMutation.isPending}>
                   {updateDocMutation.isPending ? 'Đang lưu...' : 'Lưu cập nhật'}
                 </Button>
               </SheetFooter>

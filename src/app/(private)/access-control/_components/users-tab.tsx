@@ -463,7 +463,7 @@ function UserRoleSheet({
       }}
     >
       <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
-        <SheetHeader className="border-b px-4 py-4 pr-10">
+        <SheetHeader className="shrink-0 border-b px-4 py-4 pr-12 sm:px-6">
           <div className="flex items-center gap-3">
             {user && (
               <Avatar className="size-9 shrink-0">
@@ -477,14 +477,14 @@ function UserRoleSheet({
               <SheetTitle className="truncate text-base">
                 {t.accessControl.editRolesTitle}
               </SheetTitle>
-              <SheetDescription className="truncate text-xs">
+              <SheetDescription className="truncate text-xs sm:text-sm">
                 {user ? t.accessControl.editRolesDescription.replace('{user}', displayName) : ''}
               </SheetDescription>
             </div>
           </div>
         </SheetHeader>
 
-        <div className="shrink-0 border-b px-4 py-3">
+        <div className="shrink-0 border-b px-4 py-3 sm:px-6">
           <form className="relative" onSubmit={handleRoleSearchSubmit}>
             <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
             <Input
@@ -510,7 +510,7 @@ function UserRoleSheet({
           </form>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
           {rolesQuery.isLoading ? (
             <div className="space-y-2">
               {Array.from({ length: 4 }).map((_, index) => (
@@ -601,16 +601,15 @@ function UserRoleSheet({
           )}
         </div>
 
-        <SheetFooter className="flex-row items-center justify-between gap-2 border-t px-4 py-3">
+        <SheetFooter className="shrink-0 flex-row items-center justify-between gap-2 border-t px-4 py-3 sm:px-6">
           <span className="text-muted-foreground text-xs">
             {t.accessControl.rolesSelectedCount.replace('{count}', String(roleIds.length))}
           </span>
           <div className="flex items-center gap-2">
-            <Button size="sm" type="button" onClick={onClose} variant="outline" disabled={isSaving}>
+            <Button type="button" onClick={onClose} variant="outline" disabled={isSaving}>
               {t.accessControl.cancel}
             </Button>
             <Button
-              size="sm"
               type="button"
               onClick={() => onSave(roleIds)}
               disabled={isSaving || !hasChanges}

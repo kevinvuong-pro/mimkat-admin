@@ -164,9 +164,11 @@ export function NotificationComposeSheet({
       }}
     >
       <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
-        <SheetHeader className="border-b px-5 py-4 pr-10">
+        <SheetHeader className="shrink-0 border-b px-4 py-4 pr-12 sm:px-6">
           <SheetTitle className="text-base">{t.notifications.sendTitle}</SheetTitle>
-          <SheetDescription className="text-xs">{t.notifications.sendDescription}</SheetDescription>
+          <SheetDescription className="text-xs sm:text-sm">
+            {t.notifications.sendDescription}
+          </SheetDescription>
         </SheetHeader>
 
         <Form {...form}>
@@ -176,7 +178,10 @@ export function NotificationComposeSheet({
             className="flex min-h-0 flex-1 flex-col"
             onSubmit={form.handleSubmit(submitNotification)}
           >
-            <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-y-auto p-5">
+            <div
+              ref={scrollContainerRef}
+              className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6"
+            >
               <div className="space-y-5">
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
@@ -371,9 +376,8 @@ export function NotificationComposeSheet({
               />
             </div>
 
-            <SheetFooter className="flex-row items-center justify-end gap-2 border-t px-5 py-3.5">
+            <SheetFooter className="shrink-0 flex-row items-center justify-end gap-2 border-t px-4 py-3 sm:px-6">
               <Button
-                size="sm"
                 type="button"
                 variant="outline"
                 disabled={sendMutation.isPending}
@@ -382,7 +386,6 @@ export function NotificationComposeSheet({
                 {t.home.cancel}
               </Button>
               <Button
-                size="sm"
                 type="submit"
                 disabled={
                   sendMutation.isPending ||

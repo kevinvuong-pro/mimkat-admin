@@ -409,9 +409,9 @@ export default function DiscoverGenealogiesPage() {
 
       <Sheet open={Boolean(joinTarget)} onOpenChange={(v) => !v && setJoinTarget(null)}>
         <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
-          <SheetHeader className="border-b px-5 py-4 pr-10">
+          <SheetHeader className="shrink-0 border-b px-4 py-4 pr-12 sm:px-6">
             <SheetTitle className="text-base">Gửi yêu cầu tham gia</SheetTitle>
-            <SheetDescription className="text-xs">
+            <SheetDescription className="text-xs sm:text-sm">
               Gia phả: <strong>{joinTarget?.name}</strong>
             </SheetDescription>
           </SheetHeader>
@@ -421,7 +421,10 @@ export default function DiscoverGenealogiesPage() {
               className="flex min-h-0 flex-1 flex-col"
               onSubmit={joinForm.handleSubmit((values) => joinMutation.mutate(values))}
             >
-              <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-y-auto p-5">
+              <div
+                ref={scrollContainerRef}
+                className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6"
+              >
                 <div className="space-y-4">
                   <FormField
                     name="message"
@@ -448,9 +451,8 @@ export default function DiscoverGenealogiesPage() {
                   style={{ height: spacerHeight }}
                 />
               </div>
-              <SheetFooter className="flex-row items-center justify-end gap-2 border-t px-5 py-3.5">
+              <SheetFooter className="shrink-0 flex-row items-center justify-end gap-2 border-t px-4 py-3 sm:px-6">
                 <Button
-                  size="sm"
                   type="button"
                   variant="outline"
                   disabled={joinMutation.isPending}
@@ -458,7 +460,7 @@ export default function DiscoverGenealogiesPage() {
                 >
                   Hủy
                 </Button>
-                <Button size="sm" type="submit" disabled={joinMutation.isPending}>
+                <Button type="submit" disabled={joinMutation.isPending}>
                   {joinMutation.isPending ? 'Đang gửi...' : 'Gửi yêu cầu'}
                 </Button>
               </SheetFooter>

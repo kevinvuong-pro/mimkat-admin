@@ -209,6 +209,10 @@ export default function GenealogyDetailPage() {
         onHighlightLineage={
           treeViewMode === 'tree' ? (id) => void handleHighlightLineage(id) : undefined
         }
+        onDeleted={(deletedId) => {
+          setSelectedPersonId((prev) => (prev === deletedId ? null : prev));
+          setFocusedPersonId((prev) => (prev === deletedId ? null : prev));
+        }}
       />
 
       <PersonFormSheet
@@ -228,6 +232,7 @@ export default function GenealogyDetailPage() {
           personId={spouseTarget.id}
           open={Boolean(spouseTarget)}
           personName={spouseTarget.name}
+          edges={graphQuery.data?.edges ?? []}
           initialMarriage={spouseTarget.marriage}
           availablePersons={graphQuery.data?.nodes ?? []}
           onOpenChange={(v) => !v && setSpouseTarget(null)}
@@ -243,6 +248,7 @@ export default function GenealogyDetailPage() {
           open={Boolean(relTarget)}
           personName={relTarget.name}
           direction={relTarget.direction}
+          edges={graphQuery.data?.edges ?? []}
           existingChildIds={relExistingIds.childIds}
           existingParentIds={relExistingIds.parentIds}
           onOpenChange={(v) => !v && setRelTarget(null)}

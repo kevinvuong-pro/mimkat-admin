@@ -332,7 +332,7 @@ function MilestoneFormBody({
         className="flex min-h-0 flex-1 flex-col"
         onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
       >
-        <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-y-auto p-5">
+        <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
           <div className="space-y-4">
             <FormField
               name="title"
@@ -521,9 +521,8 @@ function MilestoneFormBody({
           <div aria-hidden="true" className={spacerClassName} style={{ height: spacerHeight }} />
         </div>
 
-        <SheetFooter className="flex-row items-center justify-end gap-2 border-t px-5 py-3.5">
+        <SheetFooter className="shrink-0 flex-row items-center justify-end gap-2 border-t px-4 py-3 sm:px-6">
           <Button
-            size="sm"
             type="button"
             variant="outline"
             disabled={mutation.isPending}
@@ -531,7 +530,7 @@ function MilestoneFormBody({
           >
             Hủy
           </Button>
-          <Button size="sm" type="submit" disabled={mutation.isPending}>
+          <Button type="submit" disabled={mutation.isPending}>
             {mutation.isPending ? 'Đang lưu...' : isEditing ? 'Lưu cập nhật' : 'Lưu dấu mốc'}
           </Button>
         </SheetFooter>
@@ -912,11 +911,11 @@ export default function GenealogyMilestonesPage() {
 
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
         <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
-          <SheetHeader className="border-b px-5 py-4 pr-10">
+          <SheetHeader className="shrink-0 border-b px-4 py-4 pr-12 sm:px-6">
             <SheetTitle className="text-base">
               {editing ? 'Chỉnh sửa dấu mốc' : 'Tạo dấu mốc mới'}
             </SheetTitle>
-            <SheetDescription className="text-xs">
+            <SheetDescription className="text-xs sm:text-sm">
               Điền riêng ngày/tháng/năm Dương lịch hoặc Âm lịch (có thể để trống).
             </SheetDescription>
           </SheetHeader>

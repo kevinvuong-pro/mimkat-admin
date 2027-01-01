@@ -633,9 +633,9 @@ export default function GenealogyProposalsPage() {
       {/* Reject Proposal Sheet */}
       <Sheet open={Boolean(rejectTarget)} onOpenChange={(v) => !v && setRejectTarget(null)}>
         <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
-          <SheetHeader className="border-b px-5 py-4 pr-10">
+          <SheetHeader className="shrink-0 border-b px-4 py-4 pr-12 sm:px-6">
             <SheetTitle className="text-base">Từ chối đề xuất</SheetTitle>
-            <SheetDescription className="text-xs">
+            <SheetDescription className="text-xs sm:text-sm">
               {rejectTarget?.title || (rejectTarget ? PROPOSAL_TYPE_LABELS[rejectTarget.type] : '')}
             </SheetDescription>
           </SheetHeader>
@@ -653,7 +653,10 @@ export default function GenealogyProposalsPage() {
                 });
               })}
             >
-              <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-y-auto p-5">
+              <div
+                ref={scrollContainerRef}
+                className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6"
+              >
                 <div className="space-y-4">
                   <FormField
                     name="rejectionReason"
@@ -680,9 +683,8 @@ export default function GenealogyProposalsPage() {
                   style={{ height: spacerHeight }}
                 />
               </div>
-              <SheetFooter className="flex-row items-center justify-end gap-2 border-t px-5 py-3.5">
+              <SheetFooter className="shrink-0 flex-row items-center justify-end gap-2 border-t px-4 py-3 sm:px-6">
                 <Button
-                  size="sm"
                   type="button"
                   variant="outline"
                   disabled={reviewMutation.isPending}
@@ -690,12 +692,7 @@ export default function GenealogyProposalsPage() {
                 >
                   Hủy
                 </Button>
-                <Button
-                  size="sm"
-                  type="submit"
-                  variant="destructive"
-                  disabled={reviewMutation.isPending}
-                >
+                <Button type="submit" variant="destructive" disabled={reviewMutation.isPending}>
                   {reviewMutation.isPending ? 'Đang xử lý...' : 'Xác nhận từ chối'}
                 </Button>
               </SheetFooter>

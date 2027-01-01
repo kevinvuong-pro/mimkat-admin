@@ -76,6 +76,7 @@ interface PersonDetailSheetProps {
   onChanged: () => void;
   personId: null | string;
   onOpenChange: (open: boolean) => void;
+  onDeleted?: (personId: string) => void;
   onEdit: (person: PersonRecord) => void;
   onSelectPerson: (personId: string) => void;
   onHighlightLineage?: (personId: string) => void;
@@ -95,6 +96,7 @@ export function PersonDetailSheet({
   isAdmin,
   personId,
   onChanged,
+  onDeleted,
   onAddChild,
   genealogyId,
   onAddParent,
@@ -123,6 +125,7 @@ export function PersonDetailSheet({
       );
       setConfirmDeleteOpen(false);
       onOpenChange(false);
+      if (personId) onDeleted?.(personId);
       onChanged();
     },
   });
@@ -210,7 +213,7 @@ export function PersonDetailSheet({
           side="right"
           className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-lg"
         >
-          <SheetHeader className="border-b px-5 py-4 pr-10">
+          <SheetHeader className="shrink-0 border-b px-4 py-4 pr-12 sm:px-6">
             {person ? (
               <div className="flex items-center gap-3.5">
                 <PersonAvatar
@@ -236,20 +239,22 @@ export function PersonDetailSheet({
                       </Badge>
                     )}
                   </div>
-                  <SheetDescription className="mt-0.5 text-xs">
+                  <SheetDescription className="mt-0.5 text-xs sm:text-sm">
                     {GENDER_LABELS[person.gender]} • {formatAgeLabel(person.age, person.isDeceased)}
                   </SheetDescription>
                 </div>
               </div>
             ) : (
               <>
-                <SheetTitle>Chi tiết thành viên</SheetTitle>
-                <SheetDescription>Đang tải hồ sơ thành viên...</SheetDescription>
+                <SheetTitle className="text-base">Chi tiết thành viên</SheetTitle>
+                <SheetDescription className="text-xs sm:text-sm">
+                  Đang tải hồ sơ thành viên...
+                </SheetDescription>
               </>
             )}
           </SheetHeader>
 
-          <div className="flex-1 overflow-y-auto px-5 py-4">
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
             {detailQuery.isLoading ? (
               <div className="space-y-3">
                 <Skeleton className="h-10 w-full" />
@@ -836,10 +841,9 @@ export function PersonDetailSheet({
           </div>
 
           {person ? (
-            <SheetFooter className="flex-row flex-wrap items-center justify-end gap-2 border-t px-5 py-3.5">
+            <SheetFooter className="shrink-0 flex-row flex-wrap items-center justify-end gap-2 border-t px-4 py-3 sm:px-6">
               {isAdmin ? (
                 <Button
-                  size="sm"
                   variant="ghost"
                   onClick={() => setConfirmDeleteOpen(true)}
                   className="text-destructive hover:text-destructive mr-auto"
@@ -850,7 +854,6 @@ export function PersonDetailSheet({
               ) : null}
               {onHighlightLineage ? (
                 <Button
-                  size="sm"
                   variant="outline"
                   onClick={() => {
                     onHighlightLineage(person.id);
@@ -860,7 +863,7 @@ export function PersonDetailSheet({
                   Tô sáng trực hệ
                 </Button>
               ) : null}
-              <Button size="sm" variant="outline" onClick={() => onEdit(person)}>
+              <Button variant="outline" onClick={() => onEdit(person)}>
                 <Edit3 className="size-3.5" />
                 {isAdmin ? 'Chỉnh sửa' : 'Đề xuất sửa'}
               </Button>
@@ -884,6 +887,7 @@ export function PersonDetailSheet({
             <AlertDialogCancel disabled={deletePersonMutation.isPending}>Hủy</AlertDialogCancel>
             <AlertDialogAction
               disabled={deletePersonMutation.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={(e) => {
                 e.preventDefault();
                 deletePersonMutation.mutate();

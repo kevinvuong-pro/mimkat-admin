@@ -142,7 +142,7 @@ function GenealogyFormBody({
         className="flex min-h-0 flex-1 flex-col"
         onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
       >
-        <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-y-auto p-5">
+        <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
           <div className="space-y-4">
             <FormField
               name="name"
@@ -227,9 +227,8 @@ function GenealogyFormBody({
           <div aria-hidden="true" className={spacerClassName} style={{ height: spacerHeight }} />
         </div>
 
-        <SheetFooter className="flex-row items-center justify-end gap-2 border-t px-5 py-3.5">
+        <SheetFooter className="shrink-0 flex-row items-center justify-end gap-2 border-t px-4 py-3 sm:px-6">
           <Button
-            size="sm"
             type="button"
             variant="outline"
             disabled={mutation.isPending}
@@ -237,7 +236,7 @@ function GenealogyFormBody({
           >
             Hủy
           </Button>
-          <Button size="sm" type="submit" disabled={mutation.isPending}>
+          <Button type="submit" disabled={mutation.isPending}>
             {mutation.isPending ? 'Đang lưu...' : isEditing ? 'Lưu thay đổi' : 'Tạo gia phả'}
           </Button>
         </SheetFooter>
@@ -260,11 +259,11 @@ export function GenealogyFormSheet({
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
-        <SheetHeader className="border-b px-5 py-4 pr-10">
+        <SheetHeader className="shrink-0 border-b px-4 py-4 pr-12 sm:px-6">
           <SheetTitle className="text-base">
             {isEditing ? 'Chỉnh sửa gia phả' : 'Tạo gia phả mới'}
           </SheetTitle>
-          <SheetDescription className="text-xs">
+          <SheetDescription className="text-xs sm:text-sm">
             Tất cả dữ liệu nội dung gia phả luôn ở chế độ riêng tư. Chỉ thành viên được duyệt mới có
             thể xem cây gia phả.
           </SheetDescription>

@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Sun, Moon, AlertCircle, ChevronDown, ChevronRight } from 'lucide-react';
 
 import {
   Form,
@@ -290,6 +291,31 @@ function PersonFormBody({
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [removedExistingAvatar, setRemovedExistingAvatar] = useState(false);
 
+  const hasInitialLunarBirth = Boolean(
+    initial?.birthLunarYear ||
+    initial?.birthLunarMonth ||
+    initial?.birthLunarDay ||
+    initial?.birthIsLunar,
+  );
+  const hasInitialLunarDeath = Boolean(
+    initial?.deathLunarYear ||
+    initial?.deathLunarMonth ||
+    initial?.deathLunarDay ||
+    initial?.deathIsLunar,
+  );
+  const hasInitialDeathInfo = Boolean(
+    initial?.isDeceased &&
+    (initial?.deathYear ||
+      initial?.deathMonth ||
+      initial?.deathDay ||
+      initial?.deathLunarYear ||
+      initial?.deathLunarMonth ||
+      initial?.deathLunarDay ||
+      initial?.deathPlace),
+  );
+  const [showLunarBirth, setShowLunarBirth] = useState(hasInitialLunarBirth);
+  const [showLunarDeath, setShowLunarDeath] = useState(hasInitialLunarDeath);
+
   const watchedFullName = useWatch({ name: 'fullName', control: form.control }) ?? '';
   const isEditing = Boolean(initial);
 
@@ -457,7 +483,7 @@ function PersonFormBody({
         onSubmit={form.handleSubmit(onSubmit)}
         className="flex min-h-0 flex-1 flex-col"
       >
-        <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-y-auto p-5">
+        <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
           <div className="space-y-4">
             <FormField
               name="fullName"
@@ -489,6 +515,7 @@ function PersonFormBody({
                       <SelectContent>
                         <SelectItem value="MALE">Nam</SelectItem>
                         <SelectItem value="FEMALE">Nữ</SelectItem>
+                        <SelectItem value="OTHER">Khác</SelectItem>
                         <SelectItem value="UNKNOWN">Chưa rõ</SelectItem>
                       </SelectContent>
                     </Select>
@@ -522,6 +549,19 @@ function PersonFormBody({
               />
             </div>
 
+            {isEditing && hasInitialDeathInfo && !watchedIsDeceased ? (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300"
+              >
+                <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
+                <span>
+                  Khi chuyển sang <strong>Còn sống</strong> và lưu, thông tin ngày mất và nơi mất đã
+                  lưu trước đó sẽ bị xóa.
+                </span>
+              </div>
+            ) : null}
+
             <ImageUploadField
               label="Ảnh chân dung"
               id="person-avatar-file"
@@ -543,90 +583,123 @@ function PersonFormBody({
               )}
             />
 
-            <fieldset className="space-y-2.5 rounded-lg border px-3 pt-1.5 pb-3">
-              <legend className="px-1 text-xs font-medium">Ngày sinh</legend>
-              <div className="space-y-1">
-                <span className="text-muted-foreground block text-xs font-medium">Dương lịch</span>
+            <fieldset className="space-y-3 rounded-lg border px-3.5 pt-2 pb-3.5">
+              <legend className="px-1 text-xs font-semibold">Ngày sinh</legend>
+              <div className="space-y-1.5">
+                <span className="text-muted-foreground flex items-center gap-1 text-xs font-medium">
+                  <Sun className="size-3.5 text-amber-500" />
+                  Dương lịch (bỏ trống phần chưa rõ)
+                </span>
                 <div className="grid grid-cols-3 gap-2">
                   <FormField
                     name="birthDay"
                     control={form.control}
                     render={({ field }) => (
-                      <Input
-                        {...field}
-                        placeholder="Ngày"
-                        inputMode="numeric"
-                        aria-label="Ngày sinh dương lịch"
-                      />
+                      <div className="space-y-1">
+                        <span className="text-muted-foreground text-[11px]">Ngày</span>
+                        <Input
+                          {...field}
+                          inputMode="numeric"
+                          placeholder="VD: 15"
+                          aria-label="Ngày sinh dương lịch"
+                        />
+                      </div>
                     )}
                   />
                   <FormField
                     name="birthMonth"
                     control={form.control}
                     render={({ field }) => (
-                      <Input
-                        {...field}
-                        inputMode="numeric"
-                        placeholder="Tháng"
-                        aria-label="Tháng sinh dương lịch"
-                      />
+                      <div className="space-y-1">
+                        <span className="text-muted-foreground text-[11px]">Tháng</span>
+                        <Input
+                          {...field}
+                          inputMode="numeric"
+                          placeholder="VD: 8"
+                          aria-label="Tháng sinh dương lịch"
+                        />
+                      </div>
                     )}
                   />
                   <FormField
                     name="birthYear"
                     control={form.control}
                     render={({ field }) => (
-                      <Input
-                        {...field}
-                        placeholder="Năm"
-                        inputMode="numeric"
-                        aria-label="Năm sinh dương lịch"
-                      />
+                      <div className="space-y-1">
+                        <span className="text-muted-foreground text-[11px]">Năm</span>
+                        <Input
+                          {...field}
+                          inputMode="numeric"
+                          placeholder="VD: 1965"
+                          aria-label="Năm sinh dương lịch"
+                        />
+                      </div>
                     )}
                   />
                 </div>
               </div>
-              <div className="space-y-1">
-                <span className="text-muted-foreground block text-xs font-medium">Âm lịch</span>
+              <button
+                type="button"
+                onClick={() => setShowLunarBirth((prev) => !prev)}
+                className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs font-medium transition-colors"
+              >
+                {showLunarBirth ? (
+                  <ChevronDown className="size-3.5" />
+                ) : (
+                  <ChevronRight className="size-3.5" />
+                )}
+                <Moon className="size-3.5 text-indigo-400" />
+                {showLunarBirth ? 'Ẩn ngày sinh âm lịch' : 'Thêm ngày sinh âm lịch (nếu có)'}
+              </button>
+              {showLunarBirth ? (
                 <div className="grid grid-cols-3 gap-2">
                   <FormField
                     name="birthLunarDay"
                     control={form.control}
                     render={({ field }) => (
-                      <Input
-                        {...field}
-                        placeholder="Ngày"
-                        inputMode="numeric"
-                        aria-label="Ngày sinh âm lịch"
-                      />
+                      <div className="space-y-1">
+                        <span className="text-muted-foreground text-[11px]">Ngày (ÂL)</span>
+                        <Input
+                          {...field}
+                          placeholder="1–30"
+                          inputMode="numeric"
+                          aria-label="Ngày sinh âm lịch"
+                        />
+                      </div>
                     )}
                   />
                   <FormField
                     control={form.control}
                     name="birthLunarMonth"
                     render={({ field }) => (
-                      <Input
-                        {...field}
-                        inputMode="numeric"
-                        placeholder="Tháng"
-                        aria-label="Tháng sinh âm lịch"
-                      />
+                      <div className="space-y-1">
+                        <span className="text-muted-foreground text-[11px]">Tháng (ÂL)</span>
+                        <Input
+                          {...field}
+                          placeholder="1–12"
+                          inputMode="numeric"
+                          aria-label="Tháng sinh âm lịch"
+                        />
+                      </div>
                     )}
                   />
                   <FormField
                     name="birthLunarYear"
                     control={form.control}
                     render={({ field }) => (
-                      <Input
-                        {...field}
-                        placeholder="Năm"
-                        inputMode="numeric"
-                        aria-label="Năm sinh âm lịch"
-                      />
+                      <div className="space-y-1">
+                        <span className="text-muted-foreground text-[11px]">Năm (ÂL)</span>
+                        <Input
+                          {...field}
+                          inputMode="numeric"
+                          placeholder="VD: 1965"
+                          aria-label="Năm sinh âm lịch"
+                        />
+                      </div>
                     )}
                   />
                 </div>
-              </div>
+              ) : null}
               {birthError ? (
                 <p role="alert" className="text-destructive text-xs">
                   {birthError}
@@ -635,92 +708,123 @@ function PersonFormBody({
             </fieldset>
 
             {watchedIsDeceased ? (
-              <fieldset className="space-y-2.5 rounded-lg border px-3 pt-1.5 pb-3">
-                <legend className="px-1 text-xs font-medium">Ngày mất</legend>
-                <div className="space-y-1">
-                  <span className="text-muted-foreground block text-xs font-medium">
-                    Dương lịch
+              <fieldset className="space-y-3 rounded-lg border px-3.5 pt-2 pb-3.5">
+                <legend className="px-1 text-xs font-semibold">Ngày mất</legend>
+                <div className="space-y-1.5">
+                  <span className="text-muted-foreground flex items-center gap-1 text-xs font-medium">
+                    <Sun className="size-3.5 text-amber-500" />
+                    Dương lịch (bỏ trống phần chưa rõ)
                   </span>
                   <div className="grid grid-cols-3 gap-2">
                     <FormField
                       name="deathDay"
                       control={form.control}
                       render={({ field }) => (
-                        <Input
-                          {...field}
-                          placeholder="Ngày"
-                          inputMode="numeric"
-                          aria-label="Ngày mất dương lịch"
-                        />
+                        <div className="space-y-1">
+                          <span className="text-muted-foreground text-[11px]">Ngày</span>
+                          <Input
+                            {...field}
+                            inputMode="numeric"
+                            placeholder="VD: 12"
+                            aria-label="Ngày mất dương lịch"
+                          />
+                        </div>
                       )}
                     />
                     <FormField
                       name="deathMonth"
                       control={form.control}
                       render={({ field }) => (
-                        <Input
-                          {...field}
-                          inputMode="numeric"
-                          placeholder="Tháng"
-                          aria-label="Tháng mất dương lịch"
-                        />
+                        <div className="space-y-1">
+                          <span className="text-muted-foreground text-[11px]">Tháng</span>
+                          <Input
+                            {...field}
+                            inputMode="numeric"
+                            placeholder="VD: 4"
+                            aria-label="Tháng mất dương lịch"
+                          />
+                        </div>
                       )}
                     />
                     <FormField
                       name="deathYear"
                       control={form.control}
                       render={({ field }) => (
-                        <Input
-                          {...field}
-                          placeholder="Năm"
-                          inputMode="numeric"
-                          aria-label="Năm mất dương lịch"
-                        />
+                        <div className="space-y-1">
+                          <span className="text-muted-foreground text-[11px]">Năm</span>
+                          <Input
+                            {...field}
+                            inputMode="numeric"
+                            placeholder="VD: 2020"
+                            aria-label="Năm mất dương lịch"
+                          />
+                        </div>
                       )}
                     />
                   </div>
                 </div>
-                <div className="space-y-1">
-                  <span className="text-muted-foreground block text-xs font-medium">Âm lịch</span>
+                <button
+                  type="button"
+                  onClick={() => setShowLunarDeath((prev) => !prev)}
+                  className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs font-medium transition-colors"
+                >
+                  {showLunarDeath ? (
+                    <ChevronDown className="size-3.5" />
+                  ) : (
+                    <ChevronRight className="size-3.5" />
+                  )}
+                  <Moon className="size-3.5 text-indigo-400" />
+                  {showLunarDeath ? 'Ẩn ngày mất âm lịch' : 'Thêm ngày mất âm lịch / ngày giỗ'}
+                </button>
+                {showLunarDeath ? (
                   <div className="grid grid-cols-3 gap-2">
                     <FormField
                       name="deathLunarDay"
                       control={form.control}
                       render={({ field }) => (
-                        <Input
-                          {...field}
-                          placeholder="Ngày"
-                          inputMode="numeric"
-                          aria-label="Ngày mất âm lịch"
-                        />
+                        <div className="space-y-1">
+                          <span className="text-muted-foreground text-[11px]">Ngày (ÂL)</span>
+                          <Input
+                            {...field}
+                            placeholder="1–30"
+                            inputMode="numeric"
+                            aria-label="Ngày mất âm lịch"
+                          />
+                        </div>
                       )}
                     />
                     <FormField
                       control={form.control}
                       name="deathLunarMonth"
                       render={({ field }) => (
-                        <Input
-                          {...field}
-                          inputMode="numeric"
-                          placeholder="Tháng"
-                          aria-label="Tháng mất âm lịch"
-                        />
+                        <div className="space-y-1">
+                          <span className="text-muted-foreground text-[11px]">Tháng (ÂL)</span>
+                          <Input
+                            {...field}
+                            placeholder="1–12"
+                            inputMode="numeric"
+                            aria-label="Tháng mất âm lịch"
+                          />
+                        </div>
                       )}
                     />
                     <FormField
                       name="deathLunarYear"
                       control={form.control}
                       render={({ field }) => (
-                        <Input
-                          {...field}
-                          placeholder="Năm"
-                          inputMode="numeric"
-                          aria-label="Năm mất âm lịch"
-                        />
+                        <div className="space-y-1">
+                          <span className="text-muted-foreground text-[11px]">Năm (ÂL)</span>
+                          <Input
+                            {...field}
+                            inputMode="numeric"
+                            placeholder="VD: 2020"
+                            aria-label="Năm mất âm lịch"
+                          />
+                        </div>
                       )}
                     />
                   </div>
-                </div>
+                ) : null}
                 {deathError ? (
                   <p role="alert" className="text-destructive text-xs">
                     {deathError}
@@ -812,9 +916,8 @@ function PersonFormBody({
           <div aria-hidden="true" className={spacerClassName} style={{ height: spacerHeight }} />
         </div>
 
-        <SheetFooter className="flex-row items-center justify-end gap-2 border-t px-5 py-3.5">
+        <SheetFooter className="shrink-0 flex-row items-center justify-end gap-2 border-t px-4 py-3 sm:px-6">
           <Button
-            size="sm"
             type="button"
             variant="outline"
             disabled={mutation.isPending}
@@ -822,7 +925,7 @@ function PersonFormBody({
           >
             Hủy
           </Button>
-          <Button size="sm" type="submit" disabled={mutation.isPending}>
+          <Button type="submit" disabled={mutation.isPending}>
             {mutation.isPending ? 'Đang gửi...' : isAdmin ? 'Lưu thành viên' : 'Gửi đề xuất'}
           </Button>
         </SheetFooter>
@@ -855,9 +958,9 @@ export function PersonFormSheet({
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
-        <SheetHeader className="border-b px-5 py-4 pr-10">
+        <SheetHeader className="shrink-0 border-b px-4 py-4 pr-12 sm:px-6">
           <SheetTitle className="text-base">{title}</SheetTitle>
-          <SheetDescription className="text-xs">
+          <SheetDescription className="text-xs sm:text-sm">
             {isAdmin
               ? 'Hỗ trợ nhập ngày tháng không đầy đủ (chỉ cần năm sinh nếu không rõ ngày/tháng).'
               : 'Đề xuất sẽ được lưu ở trạng thái chờ duyệt và không thay đổi cây gia phả chính thức cho đến khi được phê duyệt.'}

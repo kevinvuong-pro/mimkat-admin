@@ -364,13 +364,15 @@ export default function GenealogiesPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Xác nhận xóa gia phả?</AlertDialogTitle>
             <AlertDialogDescription>
-              Bạn có chắc chắn muốn xóa gia phả <strong>{deleting?.name}</strong> không?
+              Bạn có chắc chắn muốn xóa gia phả <strong>{deleting?.name}</strong> không? Dữ liệu cây
+              gia phả, dấu mốc và tài liệu bên trong sẽ bị ẩn khỏi danh sách.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleteMutation.isPending}>Hủy</AlertDialogCancel>
             <AlertDialogAction
               disabled={deleteMutation.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={(e) => {
                 e.preventDefault();
                 if (deleting) deleteMutation.mutate(deleting.id);

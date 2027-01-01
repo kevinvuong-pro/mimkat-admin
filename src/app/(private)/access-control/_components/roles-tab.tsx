@@ -281,7 +281,7 @@ export function RolesTab({
           }}
         >
           <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
-            <SheetHeader className="shrink-0 border-b px-4 py-3.5 pr-10">
+            <SheetHeader className="shrink-0 border-b px-4 py-4 pr-12 sm:px-6">
               <div className="flex items-center gap-2">
                 <SheetTitle className="truncate text-base">{editorTitle}</SheetTitle>
                 {selectedRole?.isSystem && !isCreatingRole && (
@@ -290,7 +290,9 @@ export function RolesTab({
                   </Badge>
                 )}
               </div>
-              <SheetDescription className="text-xs">{editorDescription}</SheetDescription>
+              <SheetDescription className="text-xs sm:text-sm">
+                {editorDescription}
+              </SheetDescription>
             </SheetHeader>
             {editorOpen && <RoleEditor key={editorKey} {...roleEditorProps} />}
           </SheetContent>
