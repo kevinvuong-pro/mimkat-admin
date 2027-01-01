@@ -243,7 +243,7 @@ export default function GenealogyMembersPage() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <TabsList className="w-full sm:w-fit">
             <TabsTrigger value="members">
-              Thành viên ({approvedMeta?.total ?? approvedItems.length})
+              Tài khoản ({approvedMeta?.total ?? approvedItems.length})
             </TabsTrigger>
             {isAdmin ? (
               <TabsTrigger value="pending" className="gap-1.5">
@@ -267,7 +267,7 @@ export default function GenealogyMembersPage() {
               clearLabel="Xóa tìm kiếm"
               onChange={setSearchInput}
               containerClassName="w-full sm:max-w-xs"
-              placeholder="Tìm thành viên theo tên..."
+              placeholder="Tìm tài khoản theo tên..."
               onSubmit={() => {
                 setAppliedSearch(searchInput.trim());
                 setApprovedPage(1);
