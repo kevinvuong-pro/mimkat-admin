@@ -2,18 +2,11 @@
 
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { useMutation } from '@tanstack/react-query';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQuery, useMutation } from '@tanstack/react-query';
 
-import type {
-  Gender,
-  MarriageItem,
-  PersonRecord,
-  MarriageStatus,
-  GraphPersonNode,
-} from '@/types/genealogy';
 import {
   Form,
   FormItem,
@@ -22,13 +15,6 @@ import {
   FormControl,
   FormMessage,
 } from '@/components/ui/form';
-import {
-  addMarriage,
-  listPersons,
-  addParentChild,
-  submitProposal,
-  updateMarriage,
-} from '@/services/genealogy';
 import {
   Sheet,
   SheetTitle,
@@ -48,11 +34,10 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { getErrorMessage } from '@/lib/api/error-handler';
-import { SearchInput } from '@/components/ui/search-input';
-import { genealogyKeys } from '@/lib/genealogy/query-keys';
-import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { parseStrictOptionalInt } from '@/lib/validation/genealogy';
 import { useKeyboardScrollPadding } from '@/hooks/use-keyboard-scroll-padding';
+import type { Gender, MarriageItem, MarriageStatus, GraphPersonNode } from '@/types/genealogy';
+import { addMarriage, addParentChild, submitProposal, updateMarriage } from '@/services/genealogy';
 
 const spouseFormSchema = z
   .object({
@@ -144,44 +129,6 @@ const parentFormSchema = z
 
 type ParentFormValues = z.infer<typeof parentFormSchema>;
 
-type PersonOption = Pick<PersonRecord, 'id' | 'fullName' | 'birthYear'>;
-
-function useSearchableCandidates(
-  genealogyId: string,
-  personId: string,
-  availablePersons: GraphPersonNode[],
-  search: string,
-  enabled: boolean,
-): PersonOption[] {
-  const debouncedSearch = useDebouncedValue(search.trim(), 250);
-
-  const remoteQuery = useQuery({
-    enabled: enabled && debouncedSearch.length >= 1,
-    queryKey: genealogyKeys.persons(genealogyId, { limit: 30, search: debouncedSearch }),
-    queryFn: () => listPersons(genealogyId, { page: 1, limit: 30, search: debouncedSearch }),
-  });
-
-  return useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const map = new Map<string, PersonOption>();
-
-    for (const p of availablePersons) {
-      if (p.id === personId) continue;
-      if (!q || p.fullName.toLowerCase().includes(q)) {
-        map.set(p.id, p);
-      }
-    }
-    for (const p of remoteQuery.data?.items ?? []) {
-      if (p.id === personId) continue;
-      if (!q || p.fullName.toLowerCase().includes(q)) {
-        map.set(p.id, p);
-      }
-    }
-
-    return [...map.values()].slice(0, 150);
-  }, [availablePersons, personId, remoteQuery.data?.items, search]);
-}
-
 interface SpouseSheetProps {
   open: boolean;
   isAdmin: boolean;
@@ -211,8 +158,6 @@ function SpouseFormBody({
   spacerClassName: string;
   scrollContainerRef: (node: null | HTMLDivElement) => void;
 } & Omit<SpouseSheetProps, 'open'>) {
-  const [search, setSearch] = useState('');
-
   const form = useForm<SpouseFormValues>({
     resolver: zodResolver(spouseFormSchema),
     defaultValues: {
@@ -230,19 +175,13 @@ function SpouseFormBody({
   const mode = useWatch({ name: 'mode', control: form.control });
   const spousePersonId = useWatch({ control: form.control, name: 'spousePersonId' });
 
-  const candidates = useSearchableCandidates(
-    genealogyId,
-    personId,
-    availablePersons,
-    search,
-    mode === 'linked',
+  const candidates = useMemo(
+    () => availablePersons.filter((p) => p.id !== personId),
+    [availablePersons, personId],
   );
-
   const selectedCandidate = useMemo(
-    () =>
-      candidates.find((c) => c.id === spousePersonId) ??
-      availablePersons.find((c) => c.id === spousePersonId),
-    [availablePersons, candidates, spousePersonId],
+    () => candidates.find((c) => c.id === spousePersonId),
+    [candidates, spousePersonId],
   );
 
   const isEditing = Boolean(initialMarriage);
@@ -340,13 +279,6 @@ function SpouseFormBody({
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Chọn thành viên trong cây *</FormLabel>
-                    <SearchInput
-                      value={search}
-                      onChange={setSearch}
-                      clearLabel="Xóa tìm kiếm"
-                      onClear={() => setSearch('')}
-                      placeholder="Tìm theo tên thành viên..."
-                    />
                     <Select
                       value={field.value}
                       onValueChange={field.onChange}
