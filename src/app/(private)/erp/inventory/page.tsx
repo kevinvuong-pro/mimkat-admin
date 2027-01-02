@@ -2,8 +2,8 @@
 
 import { toast } from 'sonner';
 import { useState } from 'react';
-import { Plus, Boxes, History, ArrowLeftRight } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Car, Plus, Boxes, Clock, History, CheckCircle2, ArrowLeftRight } from 'lucide-react';
 
 import {
   listVehicleUnits,
@@ -30,6 +30,7 @@ import {
   DialogHeader,
   DialogContent,
   DialogTrigger,
+  DialogDescription,
 } from '@/components/ui/dialog';
 import {
   Select,
@@ -42,7 +43,14 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
+import {
+  ErpToolbar,
+  ErpStatCard,
+  ErpFilterPills,
+  ErpStatusBadge,
+  ErpSubmitSpinner,
+  ErpTableSkeleton,
+} from '@/app/(private)/erp/_components/erp-ui';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
@@ -61,6 +69,18 @@ const VEHICLE_STATUS_LABELS: Record<string, string> = {
   IN_TRANSIT: 'Đang điều chuyển',
 };
 
+const VEHICLE_STATUS_VARIANT: Record<
+  string,
+  'info' | 'outline' | 'success' | 'warning' | 'secondary'
+> = {
+  SOLD: 'secondary',
+  IN_TRANSIT: 'info',
+  IN_STOCK: 'success',
+  RESERVED: 'warning',
+  PRE_DELIVERY: 'info',
+  DELIVERED: 'secondary',
+};
+
 const TX_TYPE_LABELS: Record<string, string> = {
   SALE: 'Bán xe',
   RESERVE: 'Giữ xe',
@@ -73,12 +93,35 @@ const TX_TYPE_LABELS: Record<string, string> = {
   RELEASE_RESERVATION: 'Hủy giữ chỗ',
 };
 
+const TX_TYPE_VARIANT: Record<string, 'info' | 'outline' | 'success' | 'warning' | 'secondary'> = {
+  DELIVERY: 'info',
+  SALE: 'secondary',
+  RECEIPT: 'success',
+  RESERVE: 'warning',
+  ADJUSTMENT: 'outline',
+  CANCEL_RESTORE: 'info',
+  TRANSFER_IN: 'success',
+  TRANSFER_OUT: 'warning',
+  RELEASE_RESERVATION: 'outline',
+};
+
 const TRANSFER_STATUS_LABELS: Record<string, string> = {
   CANCELLED: 'Đã hủy',
   APPROVED: 'Đã duyệt',
   COMPLETED: 'Hoàn tất',
   REQUESTED: 'Chờ duyệt',
   IN_TRANSIT: 'Đang vận chuyển',
+};
+
+const TRANSFER_STATUS_VARIANT: Record<
+  string,
+  'info' | 'outline' | 'success' | 'warning' | 'destructive'
+> = {
+  APPROVED: 'info',
+  IN_TRANSIT: 'info',
+  COMPLETED: 'success',
+  REQUESTED: 'warning',
+  CANCELLED: 'destructive',
 };
 
 export default function ErpInventoryPage() {
@@ -98,6 +141,7 @@ export default function ErpInventoryPage() {
   const [warehouseId, setWarehouseId] = useState('');
   const [engineNumber, setEngineNumber] = useState('');
   const [purchasePrice, setPurchasePrice] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
   const [txfToWarehouseId, setTxfToWarehouseId] = useState('');
 
   const versionsQuery = useQuery({
@@ -193,7 +237,15 @@ export default function ErpInventoryPage() {
     },
   });
 
-  const inStockUnits = unitsQuery.data?.items.filter((u) => u.status === 'IN_STOCK') ?? [];
+  const allUnits = unitsQuery.data?.items ?? [];
+  const allTransfers = transfersQuery.data?.items ?? [];
+  const allTxs = txQuery.data?.items ?? [];
+  const inStockUnits = allUnits.filter((u) => u.status === 'IN_STOCK');
+  const reservedUnits = allUnits.filter((u) => u.status === 'RESERVED');
+  const preDeliveryUnits = allUnits.filter((u) => u.status === 'PRE_DELIVERY');
+  const filteredUnits =
+    statusFilter === 'ALL' ? allUnits : allUnits.filter((u) => u.status === statusFilter);
+  const totalValue = inStockUnits.reduce((acc, u) => acc + Number(u.purchasePrice || 0), 0);
 
   return (
     <div className="space-y-6">
@@ -203,14 +255,6 @@ export default function ErpInventoryPage() {
         description="Theo dõi từng xe theo số VIN duy nhất, vị trí kho, điều chuyển và lịch sử giao dịch."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <SearchInput
-              value={search}
-              className="w-56"
-              onChange={setSearch}
-              clearLabel="Xóa tìm kiếm"
-              onClear={() => setSearch('')}
-              placeholder="Tìm số VIN, số máy, dòng xe..."
-            />
             <Dialog open={txfOpen} onOpenChange={setTxfOpen}>
               <DialogTrigger asChild>
                 <Button size="sm" variant="outline">
@@ -218,9 +262,12 @@ export default function ErpInventoryPage() {
                   Điều chuyển
                 </Button>
               </DialogTrigger>
-              <DialogContent>
+              <DialogContent className="sm:max-w-lg">
                 <DialogHeader>
                   <DialogTitle>Tạo phiếu điều chuyển kho xe</DialogTitle>
+                  <DialogDescription>
+                    Điều chuyển xe sẵn sàng bán giữa các kho xe của đại lý.
+                  </DialogDescription>
                 </DialogHeader>
                 <div className="grid gap-3 py-2">
                   <div className="grid gap-1.5">
@@ -266,6 +313,7 @@ export default function ErpInventoryPage() {
                     onClick={() => reqTxfMut.mutate()}
                     disabled={!txfUnitId || !txfToWarehouseId || reqTxfMut.isPending}
                   >
+                    {reqTxfMut.isPending && <ErpSubmitSpinner />}
                     Tạo phiếu
                   </Button>
                 </DialogFooter>
@@ -279,16 +327,20 @@ export default function ErpInventoryPage() {
                   Nhập xe (VIN)
                 </Button>
               </DialogTrigger>
-              <DialogContent>
+              <DialogContent className="sm:max-w-lg">
                 <DialogHeader>
                   <DialogTitle>Nhập xe mới vào kho</DialogTitle>
+                  <DialogDescription>
+                    Ghi nhận xe vật lý với số VIN duy nhất vào kho xe.
+                  </DialogDescription>
                 </DialogHeader>
                 <div className="grid gap-3 py-2">
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="grid gap-1.5">
                       <Label>Số VIN (duy nhất) *</Label>
                       <Input
                         value={vin}
+                        className="font-mono"
                         placeholder="VD: RL4TEST202700001"
                         onChange={(e) => setVin(e.target.value)}
                       />
@@ -297,6 +349,7 @@ export default function ErpInventoryPage() {
                       <Label>Số máy</Label>
                       <Input
                         value={engineNumber}
+                        className="font-mono"
                         onChange={(e) => setEngineNumber(e.target.value)}
                       />
                     </div>
@@ -331,7 +384,7 @@ export default function ErpInventoryPage() {
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="grid gap-1.5">
                       <Label>Năm sản xuất *</Label>
                       <Input value={year} type="number" onChange={(e) => setYear(e.target.value)} />
@@ -364,6 +417,7 @@ export default function ErpInventoryPage() {
                       recvMut.isPending
                     }
                   >
+                    {recvMut.isPending && <ErpSubmitSpinner />}
                     {recvMut.isPending ? 'Đang nhập...' : 'Xác nhận nhập kho'}
                   </Button>
                 </DialogFooter>
@@ -373,30 +427,93 @@ export default function ErpInventoryPage() {
         }
       />
 
+      {/* KPI Strip */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <ErpStatCard
+          tone="primary"
+          label="Tổng xe tồn kho"
+          icon={<Car className="size-4" />}
+          sub={`Đang hiển thị ${allUnits.length} xe`}
+          value={unitsQuery.data?.meta?.total ?? allUnits.length}
+        />
+        <ErpStatCard
+          tone="success"
+          label="Sẵn sàng bán"
+          value={inStockUnits.length}
+          sub={`Giá trị: ${formatVnd(totalValue)}`}
+          icon={<CheckCircle2 className="size-4" />}
+        />
+        <ErpStatCard
+          tone="warning"
+          label="Đã giữ chỗ"
+          value={reservedUnits.length}
+          sub="Đang khóa theo đơn hàng"
+          icon={<Clock className="size-4" />}
+        />
+        <ErpStatCard
+          tone="info"
+          label="Chờ giao / Điều chuyển"
+          value={preDeliveryUnits.length}
+          icon={<ArrowLeftRight className="size-4" />}
+          sub={`Phiếu điều chuyển: ${allTransfers.length}`}
+        />
+      </div>
+
       <Tabs className="space-y-4" defaultValue="vehicles">
         <TabsList>
           <TabsTrigger value="vehicles" className="gap-1.5">
             <Boxes className="size-4" />
             Tồn kho xe
+            <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[10px] tabular-nums">
+              {allUnits.length}
+            </Badge>
           </TabsTrigger>
           <TabsTrigger value="transfers" className="gap-1.5">
             <ArrowLeftRight className="size-4" />
             Điều chuyển kho
+            <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[10px] tabular-nums">
+              {allTransfers.length}
+            </Badge>
           </TabsTrigger>
           <TabsTrigger className="gap-1.5" value="transactions">
             <History className="size-4" />
             Lịch sử giao dịch
+            <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[10px] tabular-nums">
+              {allTxs.length}
+            </Badge>
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="vehicles">
-          <Card>
+          <Card className="gap-0 overflow-hidden py-0">
+            <ErpToolbar countLabel="xe" count={filteredUnits.length}>
+              <SearchInput
+                value={search}
+                className="w-60"
+                onChange={setSearch}
+                clearLabel="Xóa tìm kiếm"
+                onClear={() => setSearch('')}
+                placeholder="Tìm số VIN, số máy, dòng xe..."
+              />
+              <ErpFilterPills
+                value={statusFilter}
+                onChange={setStatusFilter}
+                options={[
+                  { value: 'ALL', label: 'Tất cả', count: allUnits.length },
+                  { label: 'Sẵn sàng', value: 'IN_STOCK', count: inStockUnits.length },
+                  { label: 'Giữ chỗ', value: 'RESERVED', count: reservedUnits.length },
+                  { label: 'Chờ giao', value: 'PRE_DELIVERY', count: preDeliveryUnits.length },
+                  {
+                    value: 'IN_TRANSIT',
+                    label: 'Đang chuyển',
+                    count: allUnits.filter((u) => u.status === 'IN_TRANSIT').length,
+                  },
+                ]}
+              />
+            </ErpToolbar>
             <CardContent className="p-0">
               {unitsQuery.isLoading ? (
-                <div className="space-y-2 p-6">
-                  <Skeleton className="h-8 w-full" />
-                  <Skeleton className="h-8 w-full" />
-                </div>
+                <ErpTableSkeleton cols={6} rows={6} />
               ) : unitsQuery.isError ? (
                 <div className="p-6">
                   <ErrorState
@@ -405,12 +522,26 @@ export default function ErpInventoryPage() {
                     onRetry={() => unitsQuery.refetch()}
                   />
                 </div>
-              ) : !unitsQuery.data?.items.length ? (
-                <EmptyState title="Chưa có xe nào trong kho" />
+              ) : !filteredUnits.length ? (
+                <EmptyState
+                  icon={<Boxes className="size-5" />}
+                  description="Nhập xe vật lý mới theo số VIN để bắt đầu quản lý tồn kho."
+                  title={
+                    search || statusFilter !== 'ALL'
+                      ? 'Không có xe phù hợp'
+                      : 'Chưa có xe nào trong kho'
+                  }
+                  action={
+                    <Button size="sm" onClick={() => setRecvOpen(true)}>
+                      <Plus className="size-4" />
+                      Nhập xe (VIN)
+                    </Button>
+                  }
+                />
               ) : (
                 <Table>
                   <TableHeader>
-                    <TableRow>
+                    <TableRow className="bg-muted/35 hover:bg-muted/35">
                       <TableHead>Số VIN</TableHead>
                       <TableHead>Xe & Phiên bản</TableHead>
                       <TableHead>Kho lưu trữ</TableHead>
@@ -420,9 +551,9 @@ export default function ErpInventoryPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {unitsQuery.data.items.map((u) => (
+                    {filteredUnits.map((u) => (
                       <TableRow key={u.id}>
-                        <TableCell className="font-mono text-xs font-medium">{u.vin}</TableCell>
+                        <TableCell className="font-mono text-xs font-semibold">{u.vin}</TableCell>
                         <TableCell>
                           <div className="font-medium">
                             {u.version.model.brand.name} {u.version.model.name} {u.version.name}
@@ -431,13 +562,16 @@ export default function ErpInventoryPage() {
                             Năm SX: {u.manufactureYear}
                           </div>
                         </TableCell>
-                        <TableCell>{u.warehouse.name}</TableCell>
-                        <TableCell>{u.exteriorColor?.name ?? '—'}</TableCell>
-                        <TableCell className="text-right">{formatVnd(u.purchasePrice)}</TableCell>
+                        <TableCell className="text-sm">{u.warehouse.name}</TableCell>
+                        <TableCell className="text-sm">{u.exteriorColor?.name ?? '—'}</TableCell>
+                        <TableCell className="text-right font-medium tabular-nums">
+                          {formatVnd(u.purchasePrice)}
+                        </TableCell>
                         <TableCell>
-                          <Badge variant={u.status === 'IN_STOCK' ? 'default' : 'secondary'}>
-                            {VEHICLE_STATUS_LABELS[u.status] ?? u.status}
-                          </Badge>
+                          <ErpStatusBadge
+                            label={VEHICLE_STATUS_LABELS[u.status] ?? u.status}
+                            variant={VEHICLE_STATUS_VARIANT[u.status] ?? 'outline'}
+                          />
                         </TableCell>
                       </TableRow>
                     ))}
@@ -449,37 +583,58 @@ export default function ErpInventoryPage() {
         </TabsContent>
 
         <TabsContent value="transfers">
-          <Card>
+          <Card className="gap-0 overflow-hidden py-0">
+            <ErpToolbar count={allTransfers.length} countLabel="phiếu điều chuyển">
+              <span className="text-muted-foreground text-xs">
+                Quy trình: Yêu cầu → Phê duyệt → Xuất kho → Xác nhận nhận
+              </span>
+            </ErpToolbar>
             <CardContent className="p-0">
               {transfersQuery.isLoading ? (
-                <div className="p-6">
-                  <Skeleton className="h-24 w-full" />
-                </div>
-              ) : !transfersQuery.data?.items.length ? (
-                <EmptyState title="Chưa có phiếu điều chuyển kho nào" />
+                <ErpTableSkeleton cols={5} rows={5} />
+              ) : !allTransfers.length ? (
+                <EmptyState
+                  title="Chưa có phiếu điều chuyển kho nào"
+                  icon={<ArrowLeftRight className="size-5" />}
+                  description="Tạo phiếu điều chuyển khi cần chuyển xe giữa showroom và kho bãi."
+                />
               ) : (
                 <Table>
                   <TableHeader>
-                    <TableRow>
+                    <TableRow className="bg-muted/35 hover:bg-muted/35">
                       <TableHead>Mã phiếu</TableHead>
                       <TableHead>Số VIN</TableHead>
-                      <TableHead>Từ kho → Đến kho</TableHead>
+                      <TableHead>Lộ trình kho</TableHead>
                       <TableHead>Trạng thái</TableHead>
                       <TableHead className="text-right">Thao tác</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {transfersQuery.data.items.map((tf) => (
+                    {allTransfers.map((tf) => (
                       <TableRow key={tf.id}>
-                        <TableCell className="font-mono text-xs">{tf.transferCode}</TableCell>
-                        <TableCell className="font-mono text-xs">{tf.vehicleUnit.vin}</TableCell>
-                        <TableCell className="text-xs">
-                          {tf.fromWarehouse.name} → {tf.toWarehouse.name}
+                        <TableCell className="text-muted-foreground font-mono text-xs">
+                          {tf.transferCode}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs font-medium">
+                          {tf.vehicleUnit.vin}
                         </TableCell>
                         <TableCell>
-                          <Badge variant="outline">
-                            {TRANSFER_STATUS_LABELS[tf.status] ?? tf.status}
-                          </Badge>
+                          <div className="inline-flex items-center gap-1.5 text-xs">
+                            <span className="bg-muted rounded px-2 py-0.5 font-medium">
+                              {tf.fromWarehouse.name}
+                            </span>
+                            <ArrowLeftRight className="text-muted-foreground size-3.5" />
+                            <span className="bg-primary/10 text-primary rounded px-2 py-0.5 font-medium">
+                              {tf.toWarehouse.name}
+                            </span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <ErpStatusBadge
+                            softDanger={tf.status === 'CANCELLED'}
+                            label={TRANSFER_STATUS_LABELS[tf.status] ?? tf.status}
+                            variant={TRANSFER_STATUS_VARIANT[tf.status] ?? 'outline'}
+                          />
                         </TableCell>
                         <TableCell className="text-right">
                           {tf.status === 'REQUESTED' && (
@@ -508,18 +663,24 @@ export default function ErpInventoryPage() {
         </TabsContent>
 
         <TabsContent value="transactions">
-          <Card>
+          <Card className="gap-0 overflow-hidden py-0">
+            <ErpToolbar count={allTxs.length} countLabel="giao dịch">
+              <span className="text-muted-foreground text-xs">
+                Nhật ký biến động tồn kho xe theo thời gian thực
+              </span>
+            </ErpToolbar>
             <CardContent className="p-0">
               {txQuery.isLoading ? (
-                <div className="p-6">
-                  <Skeleton className="h-24 w-full" />
-                </div>
-              ) : !txQuery.data?.items.length ? (
-                <EmptyState title="Chưa có giao dịch kho nào" />
+                <ErpTableSkeleton cols={6} rows={6} />
+              ) : !allTxs.length ? (
+                <EmptyState
+                  title="Chưa có giao dịch kho nào"
+                  icon={<History className="size-5" />}
+                />
               ) : (
                 <Table>
                   <TableHeader>
-                    <TableRow>
+                    <TableRow className="bg-muted/35 hover:bg-muted/35">
                       <TableHead>Mã GD</TableHead>
                       <TableHead>Số VIN</TableHead>
                       <TableHead>Loại giao dịch</TableHead>
@@ -529,16 +690,28 @@ export default function ErpInventoryPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {txQuery.data.items.map((t) => (
+                    {allTxs.map((t) => (
                       <TableRow key={t.id}>
-                        <TableCell className="font-mono text-xs">{t.transactionCode}</TableCell>
-                        <TableCell className="font-mono text-xs">{t.vehicleUnit.vin}</TableCell>
-                        <TableCell>
-                          <Badge variant="outline">{TX_TYPE_LABELS[t.type] ?? t.type}</Badge>
+                        <TableCell className="text-muted-foreground font-mono text-xs">
+                          {t.transactionCode}
                         </TableCell>
-                        <TableCell>{t.warehouse.name}</TableCell>
-                        <TableCell className="text-xs">{t.note ?? '—'}</TableCell>
-                        <TableCell className="text-xs">{formatDate(t.createdAt, 'vi')}</TableCell>
+                        <TableCell className="font-mono text-xs font-medium">
+                          {t.vehicleUnit.vin}
+                        </TableCell>
+                        <TableCell>
+                          <ErpStatusBadge
+                            dot={false}
+                            label={TX_TYPE_LABELS[t.type] ?? t.type}
+                            variant={TX_TYPE_VARIANT[t.type] ?? 'outline'}
+                          />
+                        </TableCell>
+                        <TableCell className="text-sm">{t.warehouse.name}</TableCell>
+                        <TableCell className="text-muted-foreground text-xs">
+                          {t.note ?? '—'}
+                        </TableCell>
+                        <TableCell className="text-muted-foreground text-xs tabular-nums">
+                          {formatDate(t.createdAt, 'vi')}
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

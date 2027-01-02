@@ -2,8 +2,8 @@
 
 import { toast } from 'sonner';
 import { useState } from 'react';
-import { Plus, Calendar, Settings } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Plus, Wrench, Calendar, Settings, ArrowRight, CheckCircle2 } from 'lucide-react';
 
 import {
   createRepairOrder,
@@ -26,6 +26,7 @@ import {
   DialogHeader,
   DialogContent,
   DialogTrigger,
+  DialogDescription,
 } from '@/components/ui/dialog';
 import {
   Select,
@@ -38,12 +39,20 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
+import {
+  ErpToolbar,
+  ErpStatCard,
+  ErpFilterPills,
+  ErpStatusBadge,
+  ErpSubmitSpinner,
+  ErpTableSkeleton,
+} from '@/app/(private)/erp/_components/erp-ui';
 import { apiClient } from '@/lib/api/api-client';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
 import { executeRequest } from '@/lib/api/error-handler';
+import { SearchInput } from '@/components/ui/search-input';
 import type { PaginatedData } from '@/types/api/api-response';
 import { listCustomers, listWarehouses } from '@/services/erp';
 import { formatVnd, formatDate } from '@/lib/formatting/formatters';
@@ -60,6 +69,19 @@ const RO_LABELS: Record<string, string> = {
   WAITING_APPROVAL: 'Chờ duyệt báo giá',
 };
 
+const RO_VARIANT: Record<
+  string,
+  'info' | 'outline' | 'success' | 'warning' | 'secondary' | 'destructive'
+> = {
+  INSPECTING: 'info',
+  IN_PROGRESS: 'info',
+  COMPLETED: 'success',
+  DELIVERED: 'success',
+  RECEIVED: 'secondary',
+  CANCELLED: 'destructive',
+  WAITING_APPROVAL: 'warning',
+};
+
 const NEXT_RO_STATUS: Record<string, string | undefined> = {
   COMPLETED: 'DELIVERED',
   RECEIVED: 'INSPECTING',
@@ -73,6 +95,13 @@ const APPT_STATUS_LABELS: Record<string, string> = {
   NO_SHOW: 'Không đến',
   SCHEDULED: 'Đã đặt lịch',
   CHECKED_IN: 'Đã tiếp nhận',
+};
+
+const APPT_VARIANT: Record<string, 'info' | 'success' | 'secondary' | 'destructive'> = {
+  SCHEDULED: 'info',
+  NO_SHOW: 'secondary',
+  CHECKED_IN: 'success',
+  CANCELLED: 'destructive',
 };
 
 interface RepairOrderItem {
@@ -111,6 +140,7 @@ export default function ErpServicePage() {
   const queryClient = useQueryClient();
 
   const [partId, setPartId] = useState('');
+  const [search, setSearch] = useState('');
   // Create RO modal
   const [roOpen, setRoOpen] = useState(false);
   const [apptDate, setApptDate] = useState('');
@@ -121,6 +151,7 @@ export default function ErpServicePage() {
   const [unitPrice, setUnitPrice] = useState('');
   // Create Appointment modal
   const [apptOpen, setApptOpen] = useState(false);
+  const [roFilter, setRoFilter] = useState('ALL');
   const [customerId, setCustomerId] = useState('');
   const [apptVehicle, setApptVehicle] = useState('');
   const [description, setDescription] = useState('');
@@ -247,6 +278,29 @@ export default function ErpServicePage() {
     },
   });
 
+  const allRos = roQuery.data?.items ?? [];
+  const allAppts = apptQuery.data?.items ?? [];
+  const qSearch = search.trim().toLowerCase();
+  const filteredRos = allRos.filter((ro) => {
+    const matchStatus = roFilter === 'ALL' || ro.status === roFilter;
+    const matchText =
+      !qSearch ||
+      ro.orderCode.toLowerCase().includes(qSearch) ||
+      ro.plateNumber.toLowerCase().includes(qSearch) ||
+      ro.customer.fullName.toLowerCase().includes(qSearch) ||
+      ro.vehicleInfo.toLowerCase().includes(qSearch);
+    return matchStatus && matchText;
+  });
+
+  const inProgressCount = allRos.filter(
+    (r) =>
+      r.status === 'INSPECTING' || r.status === 'IN_PROGRESS' || r.status === 'WAITING_APPROVAL',
+  ).length;
+  const completedCount = allRos.filter(
+    (r) => r.status === 'COMPLETED' || r.status === 'DELIVERED',
+  ).length;
+  const estItemSubtotal = (Number(quantity) || 0) * (Number(unitPrice) || 0);
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -262,9 +316,12 @@ export default function ErpServicePage() {
                   Đặt lịch hẹn
                 </Button>
               </DialogTrigger>
-              <DialogContent>
+              <DialogContent className="sm:max-w-lg">
                 <DialogHeader>
                   <DialogTitle>Đặt lịch hẹn bảo dưỡng / sửa chữa</DialogTitle>
+                  <DialogDescription>
+                    Ghi nhận lịch hẹn trước để xưởng chuẩn bị khoang và phụ tùng.
+                  </DialogDescription>
                 </DialogHeader>
                 <div className="grid gap-3 py-2">
                   <div className="grid gap-1.5">
@@ -282,10 +339,15 @@ export default function ErpServicePage() {
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="grid gap-1.5">
                       <Label>Biển số xe *</Label>
-                      <Input value={apptPlate} onChange={(e) => setApptPlate(e.target.value)} />
+                      <Input
+                        value={apptPlate}
+                        className="font-mono"
+                        placeholder="VD: 51K-123.45"
+                        onChange={(e) => setApptPlate(e.target.value)}
+                      />
                     </div>
                     <div className="grid gap-1.5">
                       <Label>Thời gian *</Label>
@@ -298,7 +360,11 @@ export default function ErpServicePage() {
                   </div>
                   <div className="grid gap-1.5">
                     <Label>Thông tin xe *</Label>
-                    <Input value={apptVehicle} onChange={(e) => setApptVehicle(e.target.value)} />
+                    <Input
+                      value={apptVehicle}
+                      placeholder="VD: Toyota Camry 2.5Q"
+                      onChange={(e) => setApptVehicle(e.target.value)}
+                    />
                   </div>
                   <div className="grid gap-1.5">
                     <Label>Loại dịch vụ *</Label>
@@ -319,6 +385,7 @@ export default function ErpServicePage() {
                       createApptMut.isPending
                     }
                   >
+                    {createApptMut.isPending && <ErpSubmitSpinner />}
                     Xác nhận đặt lịch
                   </Button>
                 </DialogFooter>
@@ -331,9 +398,10 @@ export default function ErpServicePage() {
                   Tạo lệnh sửa chữa (RO)
                 </Button>
               </DialogTrigger>
-              <DialogContent>
+              <DialogContent className="sm:max-w-lg">
                 <DialogHeader>
                   <DialogTitle>Tiếp nhận xe & Tạo lệnh sửa chữa</DialogTitle>
+                  <DialogDescription>Mở lệnh RO mới cho xe vào xưởng dịch vụ.</DialogDescription>
                 </DialogHeader>
                 <div className="grid gap-3 py-2">
                   <div className="grid gap-1.5">
@@ -351,11 +419,12 @@ export default function ErpServicePage() {
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="grid gap-1.5">
                       <Label>Biển số xe *</Label>
                       <Input
                         value={plateNumber}
+                        className="font-mono"
                         placeholder="VD: 51K-999.99"
                         onChange={(e) => setPlateNumber(e.target.value)}
                       />
@@ -395,6 +464,7 @@ export default function ErpServicePage() {
                       createRoMut.isPending
                     }
                   >
+                    {createRoMut.isPending && <ErpSubmitSpinner />}
                     {createRoMut.isPending ? 'Đang tạo...' : 'Tạo RO'}
                   </Button>
                 </DialogFooter>
@@ -404,11 +474,44 @@ export default function ErpServicePage() {
         }
       />
 
+      {/* KPI Strip */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <ErpStatCard
+          tone="primary"
+          label="Tổng lệnh RO"
+          icon={<Settings className="size-4" />}
+          value={roQuery.data?.meta?.total ?? allRos.length}
+        />
+        <ErpStatCard
+          tone="warning"
+          label="Đang xử lý"
+          value={inProgressCount}
+          icon={<Wrench className="size-4" />}
+          sub="Kiểm tra / Chờ duyệt / Đang sửa"
+        />
+        <ErpStatCard
+          tone="success"
+          value={completedCount}
+          label="Hoàn thành / Đã giao"
+          icon={<CheckCircle2 className="size-4" />}
+        />
+        <ErpStatCard
+          tone="info"
+          value={allAppts.length}
+          label="Lịch hẹn dịch vụ"
+          icon={<Calendar className="size-4" />}
+          sub={`Đã đặt: ${allAppts.filter((a) => a.status === 'SCHEDULED').length}`}
+        />
+      </div>
+
       {/* Add Labor / Part Item Modal */}
       <Dialog open={Boolean(itemRo)} onOpenChange={(o) => !o && setItemRo(null)}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Thêm hạng mục vào {itemRo?.orderCode}</DialogTitle>
+            <DialogDescription>
+              Phụ tùng thêm vào lệnh RO sẽ tự động trừ tồn kho tương ứng.
+            </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 py-2">
             <div className="grid gap-1.5">
@@ -471,7 +574,7 @@ export default function ErpServicePage() {
               <Label>Mô tả *</Label>
               <Input value={description} onChange={(e) => setDescription(e.target.value)} />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="grid gap-1.5">
                 <Label>Số lượng *</Label>
                 <Input
@@ -489,6 +592,14 @@ export default function ErpServicePage() {
                 />
               </div>
             </div>
+            {estItemSubtotal > 0 && (
+              <div className="bg-surface flex items-center justify-between rounded-lg border px-3.5 py-2.5">
+                <span className="text-muted-foreground text-xs">Thành tiền hạng mục</span>
+                <span className="text-primary text-sm font-bold tabular-nums">
+                  {formatVnd(estItemSubtotal)}
+                </span>
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setItemRo(null)}>
@@ -503,6 +614,7 @@ export default function ErpServicePage() {
                 addItemMut.isPending
               }
             >
+              {addItemMut.isPending && <ErpSubmitSpinner />}
               {addItemMut.isPending ? 'Đang lưu...' : 'Thêm hạng mục'}
             </Button>
           </DialogFooter>
@@ -514,20 +626,61 @@ export default function ErpServicePage() {
           <TabsTrigger value="orders" className="gap-1.5">
             <Settings className="size-4" />
             Lệnh sửa chữa (RO)
+            <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[10px] tabular-nums">
+              {allRos.length}
+            </Badge>
           </TabsTrigger>
           <TabsTrigger className="gap-1.5" value="appointments">
             <Calendar className="size-4" />
             Lịch hẹn dịch vụ
+            <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[10px] tabular-nums">
+              {allAppts.length}
+            </Badge>
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="orders">
-          <Card>
+          <Card className="gap-0 overflow-hidden py-0">
+            <ErpToolbar countLabel="lệnh RO" count={filteredRos.length}>
+              <SearchInput
+                value={search}
+                className="w-60"
+                onChange={setSearch}
+                clearLabel="Xóa tìm kiếm"
+                onClear={() => setSearch('')}
+                placeholder="Tìm mã RO, biển số, KH..."
+              />
+              <ErpFilterPills
+                value={roFilter}
+                onChange={setRoFilter}
+                options={[
+                  { value: 'ALL', label: 'Tất cả', count: allRos.length },
+                  {
+                    value: 'RECEIVED',
+                    label: 'Tiếp nhận',
+                    count: allRos.filter((r) => r.status === 'RECEIVED').length,
+                  },
+                  {
+                    label: 'Kiểm tra',
+                    value: 'INSPECTING',
+                    count: allRos.filter((r) => r.status === 'INSPECTING').length,
+                  },
+                  {
+                    label: 'Đang sửa',
+                    value: 'IN_PROGRESS',
+                    count: allRos.filter((r) => r.status === 'IN_PROGRESS').length,
+                  },
+                  {
+                    value: 'COMPLETED',
+                    label: 'Hoàn thành',
+                    count: allRos.filter((r) => r.status === 'COMPLETED').length,
+                  },
+                ]}
+              />
+            </ErpToolbar>
             <CardContent className="p-0">
               {roQuery.isLoading ? (
-                <div className="p-6">
-                  <Skeleton className="h-24 w-full" />
-                </div>
+                <ErpTableSkeleton cols={8} rows={6} />
               ) : roQuery.isError ? (
                 <div className="p-6">
                   <ErrorState
@@ -536,12 +689,26 @@ export default function ErpServicePage() {
                     title="Không tải được lệnh sửa chữa"
                   />
                 </div>
-              ) : !roQuery.data?.items.length ? (
-                <EmptyState title="Chưa có lệnh sửa chữa nào" />
+              ) : !filteredRos.length ? (
+                <EmptyState
+                  icon={<Settings className="size-5" />}
+                  description="Tạo lệnh sửa chữa mới khi tiếp nhận xe vào xưởng dịch vụ."
+                  title={
+                    search || roFilter !== 'ALL'
+                      ? 'Không tìm thấy lệnh RO phù hợp'
+                      : 'Chưa có lệnh sửa chữa nào'
+                  }
+                  action={
+                    <Button size="sm" onClick={() => setRoOpen(true)}>
+                      <Plus className="size-4" />
+                      Tạo RO mới
+                    </Button>
+                  }
+                />
               ) : (
                 <Table>
                   <TableHeader>
-                    <TableRow>
+                    <TableRow className="bg-muted/35 hover:bg-muted/35">
                       <TableHead>Mã RO</TableHead>
                       <TableHead>Biển số / Xe</TableHead>
                       <TableHead>Khách hàng</TableHead>
@@ -553,28 +720,40 @@ export default function ErpServicePage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {roQuery.data.items.map((ro) => {
+                    {filteredRos.map((ro) => {
                       const next = NEXT_RO_STATUS[ro.status];
                       return (
                         <TableRow key={ro.id}>
-                          <TableCell className="font-mono text-xs font-medium">
+                          <TableCell className="text-muted-foreground font-mono text-xs font-semibold">
                             {ro.orderCode}
                           </TableCell>
                           <TableCell>
-                            <div className="font-mono text-xs font-semibold">{ro.plateNumber}</div>
-                            <div className="text-muted-foreground text-xs">{ro.vehicleInfo}</div>
+                            <div className="bg-muted/70 border-border inline-flex rounded border px-1.5 py-0.5 font-mono text-xs font-semibold">
+                              {ro.plateNumber}
+                            </div>
+                            <div className="text-muted-foreground mt-0.5 text-xs">
+                              {ro.vehicleInfo}
+                            </div>
                           </TableCell>
                           <TableCell>
                             <div className="text-sm font-medium">{ro.customer.fullName}</div>
                             <div className="text-muted-foreground text-xs">{ro.customer.phone}</div>
                           </TableCell>
-                          <TableCell className="text-right">{formatVnd(ro.laborTotal)}</TableCell>
-                          <TableCell className="text-right">{formatVnd(ro.partsTotal)}</TableCell>
-                          <TableCell className="text-right font-semibold">
+                          <TableCell className="text-right text-sm tabular-nums">
+                            {formatVnd(ro.laborTotal)}
+                          </TableCell>
+                          <TableCell className="text-right text-sm tabular-nums">
+                            {formatVnd(ro.partsTotal)}
+                          </TableCell>
+                          <TableCell className="text-right font-semibold tabular-nums">
                             {formatVnd(ro.totalAmount)}
                           </TableCell>
                           <TableCell>
-                            <Badge variant="outline">{RO_LABELS[ro.status] ?? ro.status}</Badge>
+                            <ErpStatusBadge
+                              softDanger={ro.status === 'CANCELLED'}
+                              label={RO_LABELS[ro.status] ?? ro.status}
+                              variant={RO_VARIANT[ro.status] ?? 'outline'}
+                            />
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex justify-end gap-1.5">
@@ -589,7 +768,24 @@ export default function ErpServicePage() {
                                   disabled={statusMut.isPending}
                                   onClick={() => statusMut.mutate({ id: ro.id, status: next })}
                                 >
-                                  → {RO_LABELS[next]}
+                                  <ArrowRight className="size-3.5" />
+                                  {RO_LABELS[next]}
+                                </Button>
+                              )}
+                              {(ro.status === 'RECEIVED' ||
+                                ro.status === 'INSPECTING' ||
+                                ro.status === 'WAITING_APPROVAL' ||
+                                ro.status === 'IN_PROGRESS') && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  disabled={statusMut.isPending}
+                                  className="text-destructive hover:text-destructive"
+                                  onClick={() =>
+                                    statusMut.mutate({ id: ro.id, status: 'CANCELLED' })
+                                  }
+                                >
+                                  Hủy RO
                                 </Button>
                               )}
                             </div>
@@ -605,18 +801,31 @@ export default function ErpServicePage() {
         </TabsContent>
 
         <TabsContent value="appointments">
-          <Card>
+          <Card className="gap-0 overflow-hidden py-0">
+            <ErpToolbar countLabel="lịch hẹn" count={allAppts.length}>
+              <span className="text-muted-foreground text-xs">
+                Danh sách khách hàng đặt lịch bảo dưỡng & sửa chữa trước
+              </span>
+            </ErpToolbar>
             <CardContent className="p-0">
               {apptQuery.isLoading ? (
-                <div className="p-6">
-                  <Skeleton className="h-24 w-full" />
-                </div>
-              ) : !apptQuery.data?.items.length ? (
-                <EmptyState title="Chưa có lịch hẹn dịch vụ nào" />
+                <ErpTableSkeleton cols={6} rows={5} />
+              ) : !allAppts.length ? (
+                <EmptyState
+                  title="Chưa có lịch hẹn dịch vụ nào"
+                  icon={<Calendar className="size-5" />}
+                  description="Đặt lịch hẹn bảo dưỡng cho khách hàng ngay từ nút Đặt lịch hẹn."
+                  action={
+                    <Button size="sm" onClick={() => setApptOpen(true)}>
+                      <Calendar className="size-4" />
+                      Đặt lịch hẹn
+                    </Button>
+                  }
+                />
               ) : (
                 <Table>
                   <TableHeader>
-                    <TableRow>
+                    <TableRow className="bg-muted/35 hover:bg-muted/35">
                       <TableHead>Mã lịch</TableHead>
                       <TableHead>Khách hàng</TableHead>
                       <TableHead>Biển số / Xe</TableHead>
@@ -626,19 +835,30 @@ export default function ErpServicePage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {apptQuery.data.items.map((a) => (
+                    {allAppts.map((a) => (
                       <TableRow key={a.id}>
-                        <TableCell className="font-mono text-xs">{a.appointmentCode}</TableCell>
-                        <TableCell>{a.customer.fullName}</TableCell>
-                        <TableCell className="text-xs">
-                          {a.plateNumber} · {a.vehicleInfo}
+                        <TableCell className="text-muted-foreground font-mono text-xs">
+                          {a.appointmentCode}
                         </TableCell>
-                        <TableCell>{a.serviceType}</TableCell>
-                        <TableCell className="text-xs">{formatDate(a.scheduledAt, 'vi')}</TableCell>
+                        <TableCell className="font-medium">{a.customer.fullName}</TableCell>
                         <TableCell>
-                          <Badge variant="outline">
-                            {APPT_STATUS_LABELS[a.status] ?? a.status}
-                          </Badge>
+                          <div className="bg-muted/70 border-border inline-flex rounded border px-1.5 py-0.5 font-mono text-xs font-semibold">
+                            {a.plateNumber}
+                          </div>
+                          <div className="text-muted-foreground mt-0.5 text-xs">
+                            {a.vehicleInfo}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-sm">{a.serviceType}</TableCell>
+                        <TableCell className="text-muted-foreground text-xs tabular-nums">
+                          {formatDate(a.scheduledAt, 'vi')}
+                        </TableCell>
+                        <TableCell>
+                          <ErpStatusBadge
+                            softDanger={a.status === 'CANCELLED'}
+                            variant={APPT_VARIANT[a.status] ?? 'outline'}
+                            label={APPT_STATUS_LABELS[a.status] ?? a.status}
+                          />
                         </TableCell>
                       </TableRow>
                     ))}

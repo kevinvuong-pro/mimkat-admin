@@ -2,8 +2,8 @@
 
 import { toast } from 'sonner';
 import { useState } from 'react';
-import { Plus, Power, Users, Building2, ShieldAlert } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Plus, Power, Users, Building2, ShieldAlert, CheckCircle2 } from 'lucide-react';
 
 import {
   listEmployees,
@@ -32,6 +32,7 @@ import {
   DialogHeader,
   DialogContent,
   DialogTrigger,
+  DialogDescription,
 } from '@/components/ui/dialog';
 import {
   Select,
@@ -44,7 +45,14 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
+import {
+  ErpToolbar,
+  ErpStatCard,
+  ErpStatusBadge,
+  ErpSubmitSpinner,
+  ErpTableSkeleton,
+  ErpInitialsAvatar,
+} from '@/app/(private)/erp/_components/erp-ui';
 import { formatVnd } from '@/lib/formatting/formatters';
 import { Card, CardContent } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
@@ -184,6 +192,11 @@ export default function ErpOrgPage() {
     },
   });
 
+  const departments = departmentsQuery.data?.items ?? [];
+  const employees = employeesQuery.data?.items ?? [];
+  const rules = rulesQuery.data ?? [];
+  const activeEmpCount = employees.filter((e) => e.isActive).length;
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -200,15 +213,17 @@ export default function ErpOrgPage() {
                     Thêm phòng ban
                   </Button>
                 </DialogTrigger>
-                <DialogContent>
+                <DialogContent className="sm:max-w-md">
                   <DialogHeader>
                     <DialogTitle>Thêm phòng ban</DialogTitle>
+                    <DialogDescription>Tạo phòng ban mới trong cơ cấu đại lý.</DialogDescription>
                   </DialogHeader>
                   <div className="grid gap-3 py-2">
                     <div className="grid gap-1.5">
                       <Label>Mã phòng ban *</Label>
                       <Input
                         value={deptCode}
+                        className="font-mono"
                         placeholder="VD: CSKH"
                         onChange={(e) => setDeptCode(e.target.value)}
                       />
@@ -230,6 +245,7 @@ export default function ErpOrgPage() {
                       onClick={() => createDeptMut.mutate()}
                       disabled={!deptCode.trim() || !deptName.trim() || createDeptMut.isPending}
                     >
+                      {createDeptMut.isPending && <ErpSubmitSpinner />}
                       Lưu
                     </Button>
                   </DialogFooter>
@@ -244,9 +260,12 @@ export default function ErpOrgPage() {
                     Thêm nhân sự
                   </Button>
                 </DialogTrigger>
-                <DialogContent>
+                <DialogContent className="sm:max-w-md">
                   <DialogHeader>
                     <DialogTitle>Tạo hồ sơ nhân sự từ tài khoản</DialogTitle>
+                    <DialogDescription>
+                      Liên kết tài khoản hệ thống vào phòng ban và chức vụ.
+                    </DialogDescription>
                   </DialogHeader>
                   <div className="grid gap-3 py-2">
                     <div className="grid gap-1.5">
@@ -271,7 +290,7 @@ export default function ErpOrgPage() {
                           <SelectValue placeholder="Chọn phòng ban" />
                         </SelectTrigger>
                         <SelectContent>
-                          {departmentsQuery.data?.items.map((d) => (
+                          {departments.map((d) => (
                             <SelectItem key={d.id} value={d.id}>
                               {d.name}
                             </SelectItem>
@@ -292,6 +311,7 @@ export default function ErpOrgPage() {
                       onClick={() => createEmpMut.mutate()}
                       disabled={!empUserId || createEmpMut.isPending}
                     >
+                      {createEmpMut.isPending && <ErpSubmitSpinner />}
                       Lưu
                     </Button>
                   </DialogFooter>
@@ -306,15 +326,22 @@ export default function ErpOrgPage() {
                     Thêm quy tắc duyệt
                   </Button>
                 </DialogTrigger>
-                <DialogContent>
+                <DialogContent className="sm:max-w-lg">
                   <DialogHeader>
                     <DialogTitle>Thêm quy tắc phê duyệt</DialogTitle>
+                    <DialogDescription>
+                      Thiết lập ngưỡng giá trị hoặc phần trăm bắt buộc phê duyệt.
+                    </DialogDescription>
                   </DialogHeader>
                   <div className="grid gap-3 py-2">
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div className="grid gap-1.5">
                         <Label>Mã quy tắc *</Label>
-                        <Input value={ruleCode} onChange={(e) => setRuleCode(e.target.value)} />
+                        <Input
+                          value={ruleCode}
+                          className="font-mono"
+                          onChange={(e) => setRuleCode(e.target.value)}
+                        />
                       </div>
                       <div className="grid gap-1.5">
                         <Label>Phân hệ</Label>
@@ -339,7 +366,7 @@ export default function ErpOrgPage() {
                       <Label>Tên quy tắc *</Label>
                       <Input value={ruleName} onChange={(e) => setRuleName(e.target.value)} />
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div className="grid gap-1.5">
                         <Label>Ngưỡng % (nếu có)</Label>
                         <Input
@@ -370,6 +397,7 @@ export default function ErpOrgPage() {
                       onClick={() => createRuleMut.mutate()}
                       disabled={!ruleCode.trim() || !ruleName.trim() || createRuleMut.isPending}
                     >
+                      {createRuleMut.isPending && <ErpSubmitSpinner />}
                       Lưu
                     </Button>
                   </DialogFooter>
@@ -380,30 +408,66 @@ export default function ErpOrgPage() {
         }
       />
 
+      {/* KPI Strip */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <ErpStatCard
+          tone="primary"
+          label="Phòng ban"
+          value={departments.length}
+          icon={<Building2 className="size-4" />}
+        />
+        <ErpStatCard
+          tone="info"
+          label="Tổng nhân sự"
+          value={employees.length}
+          icon={<Users className="size-4" />}
+        />
+        <ErpStatCard
+          tone="success"
+          value={activeEmpCount}
+          label="Nhân sự hoạt động"
+          icon={<CheckCircle2 className="size-4" />}
+        />
+        <ErpStatCard
+          tone="warning"
+          value={rules.length}
+          label="Quy tắc phê duyệt"
+          icon={<ShieldAlert className="size-4" />}
+          sub={`Đang bật: ${rules.filter((r) => r.isActive).length}`}
+        />
+      </div>
+
       <Tabs value={tab} className="space-y-4" onValueChange={setTab}>
         <TabsList>
           <TabsTrigger className="gap-1.5" value="departments">
             <Building2 className="size-4" />
             Phòng ban
+            <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[10px] tabular-nums">
+              {departments.length}
+            </Badge>
           </TabsTrigger>
           <TabsTrigger value="employees" className="gap-1.5">
             <Users className="size-4" />
             Nhân sự
+            <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[10px] tabular-nums">
+              {employees.length}
+            </Badge>
           </TabsTrigger>
           <TabsTrigger value="approvals" className="gap-1.5">
             <ShieldAlert className="size-4" />
             Quy tắc phê duyệt
+            <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[10px] tabular-nums">
+              {rules.length}
+            </Badge>
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="departments">
-          <Card>
+          <Card className="gap-0 overflow-hidden py-0">
+            <ErpToolbar countLabel="phòng ban" count={departments.length} />
             <CardContent className="p-0">
               {departmentsQuery.isLoading ? (
-                <div className="space-y-2 p-6">
-                  <Skeleton className="h-8 w-full" />
-                  <Skeleton className="h-8 w-full" />
-                </div>
+                <ErpTableSkeleton cols={6} rows={5} />
               ) : departmentsQuery.isError ? (
                 <div className="p-6">
                   <ErrorState
@@ -412,12 +476,21 @@ export default function ErpOrgPage() {
                     title="Không tải được danh sách phòng ban"
                   />
                 </div>
-              ) : !departmentsQuery.data?.items.length ? (
-                <EmptyState title="Chưa có phòng ban nào" />
+              ) : !departments.length ? (
+                <EmptyState
+                  title="Chưa có phòng ban nào"
+                  icon={<Building2 className="size-5" />}
+                  action={
+                    <Button size="sm" onClick={() => setDeptOpen(true)}>
+                      <Plus className="size-4" />
+                      Thêm phòng ban
+                    </Button>
+                  }
+                />
               ) : (
                 <Table>
                   <TableHeader>
-                    <TableRow>
+                    <TableRow className="bg-muted/35 hover:bg-muted/35">
                       <TableHead>Mã</TableHead>
                       <TableHead>Tên phòng ban</TableHead>
                       <TableHead>Quản lý</TableHead>
@@ -427,28 +500,37 @@ export default function ErpOrgPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {departmentsQuery.data.items.map((dept) => (
+                    {departments.map((dept) => (
                       <TableRow key={dept.id} className={!dept.isActive ? 'opacity-60' : undefined}>
-                        <TableCell className="font-mono text-xs font-medium">{dept.code}</TableCell>
+                        <TableCell className="text-muted-foreground font-mono text-xs font-medium">
+                          {dept.code}
+                        </TableCell>
                         <TableCell>
                           <div className="font-medium">{dept.name}</div>
                           {dept.description && (
                             <div className="text-muted-foreground text-xs">{dept.description}</div>
                           )}
                         </TableCell>
-                        <TableCell>{dept.manager?.fullName ?? '—'}</TableCell>
-                        <TableCell className="text-right">{dept._count.employees}</TableCell>
+                        <TableCell className="text-sm">{dept.manager?.fullName ?? '—'}</TableCell>
+                        <TableCell className="text-right font-medium tabular-nums">
+                          {dept._count.employees}
+                        </TableCell>
                         <TableCell>
-                          <Badge variant={dept.isActive ? 'default' : 'secondary'}>
-                            {dept.isActive ? 'Hoạt động' : 'Ngừng'}
-                          </Badge>
+                          <ErpStatusBadge
+                            label={dept.isActive ? 'Hoạt động' : 'Ngừng'}
+                            variant={dept.isActive ? 'success' : 'secondary'}
+                          />
                         </TableCell>
                         <TableCell className="text-right">
                           <Button
                             size="sm"
                             variant="ghost"
                             onClick={() => toggleDeptMut.mutate(dept)}
-                            className={dept.isActive ? 'text-destructive' : 'text-emerald-600'}
+                            className={
+                              dept.isActive
+                                ? 'text-destructive hover:text-destructive'
+                                : 'text-emerald-600 hover:text-emerald-700'
+                            }
                           >
                             <Power className="size-3.5" />
                             {dept.isActive ? 'Ngừng' : 'Mở lại'}
@@ -464,13 +546,11 @@ export default function ErpOrgPage() {
         </TabsContent>
 
         <TabsContent value="employees">
-          <Card>
+          <Card className="gap-0 overflow-hidden py-0">
+            <ErpToolbar countLabel="nhân sự" count={employees.length} />
             <CardContent className="p-0">
               {employeesQuery.isLoading ? (
-                <div className="space-y-2 p-6">
-                  <Skeleton className="h-8 w-full" />
-                  <Skeleton className="h-8 w-full" />
-                </div>
+                <ErpTableSkeleton cols={6} rows={5} />
               ) : employeesQuery.isError ? (
                 <div className="p-6">
                   <ErrorState
@@ -479,12 +559,21 @@ export default function ErpOrgPage() {
                     title="Không tải được danh sách nhân sự"
                   />
                 </div>
-              ) : !employeesQuery.data?.items.length ? (
-                <EmptyState title="Chưa có hồ sơ nhân sự" />
+              ) : !employees.length ? (
+                <EmptyState
+                  title="Chưa có hồ sơ nhân sự"
+                  icon={<Users className="size-5" />}
+                  action={
+                    <Button size="sm" onClick={() => setEmpOpen(true)}>
+                      <Plus className="size-4" />
+                      Thêm nhân sự
+                    </Button>
+                  }
+                />
               ) : (
                 <Table>
                   <TableHeader>
-                    <TableRow>
+                    <TableRow className="bg-muted/35 hover:bg-muted/35">
                       <TableHead>Mã NV</TableHead>
                       <TableHead>Họ tên</TableHead>
                       <TableHead>Phòng ban</TableHead>
@@ -494,15 +583,24 @@ export default function ErpOrgPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {employeesQuery.data.items.map((emp) => (
+                    {employees.map((emp) => (
                       <TableRow key={emp.id} className={!emp.isActive ? 'opacity-60' : undefined}>
-                        <TableCell className="font-mono text-xs">{emp.employeeCode}</TableCell>
-                        <TableCell>
-                          <div className="font-medium">{emp.user.fullName ?? emp.user.email}</div>
-                          <div className="text-muted-foreground text-xs">{emp.user.email}</div>
+                        <TableCell className="text-muted-foreground font-mono text-xs">
+                          {emp.employeeCode}
                         </TableCell>
-                        <TableCell>{emp.department?.name ?? '—'}</TableCell>
-                        <TableCell>{emp.position ?? '—'}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2.5">
+                            <ErpInitialsAvatar name={emp.user.fullName ?? emp.user.email} />
+                            <div>
+                              <div className="font-medium">
+                                {emp.user.fullName ?? emp.user.email}
+                              </div>
+                              <div className="text-muted-foreground text-xs">{emp.user.email}</div>
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-sm">{emp.department?.name ?? '—'}</TableCell>
+                        <TableCell className="text-sm">{emp.position ?? '—'}</TableCell>
                         <TableCell>
                           <div className="flex flex-wrap gap-1">
                             {emp.user.roles.map(({ role }) => (
@@ -517,7 +615,11 @@ export default function ErpOrgPage() {
                             size="sm"
                             variant="ghost"
                             onClick={() => toggleEmpMut.mutate(emp)}
-                            className={emp.isActive ? 'text-destructive' : 'text-emerald-600'}
+                            className={
+                              emp.isActive
+                                ? 'text-destructive hover:text-destructive'
+                                : 'text-emerald-600 hover:text-emerald-700'
+                            }
                           >
                             <Power className="size-3.5" />
                             {emp.isActive ? 'Ngừng' : 'Mở lại'}
@@ -533,13 +635,11 @@ export default function ErpOrgPage() {
         </TabsContent>
 
         <TabsContent value="approvals">
-          <Card>
+          <Card className="gap-0 overflow-hidden py-0">
+            <ErpToolbar count={rules.length} countLabel="quy tắc" />
             <CardContent className="p-0">
               {rulesQuery.isLoading ? (
-                <div className="space-y-2 p-6">
-                  <Skeleton className="h-8 w-full" />
-                  <Skeleton className="h-8 w-full" />
-                </div>
+                <ErpTableSkeleton cols={6} rows={5} />
               ) : rulesQuery.isError ? (
                 <div className="p-6">
                   <ErrorState
@@ -548,12 +648,21 @@ export default function ErpOrgPage() {
                     title="Không tải được quy tắc phê duyệt"
                   />
                 </div>
-              ) : !rulesQuery.data?.length ? (
-                <EmptyState title="Chưa có quy tắc phê duyệt" />
+              ) : !rules.length ? (
+                <EmptyState
+                  title="Chưa có quy tắc phê duyệt"
+                  icon={<ShieldAlert className="size-5" />}
+                  action={
+                    <Button size="sm" onClick={() => setRuleOpen(true)}>
+                      <Plus className="size-4" />
+                      Thêm quy tắc duyệt
+                    </Button>
+                  }
+                />
               ) : (
                 <Table>
                   <TableHeader>
-                    <TableRow>
+                    <TableRow className="bg-muted/35 hover:bg-muted/35">
                       <TableHead>Mã</TableHead>
                       <TableHead>Tên quy tắc</TableHead>
                       <TableHead>Phân hệ</TableHead>
@@ -563,9 +672,11 @@ export default function ErpOrgPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {rulesQuery.data.map((rule) => (
+                    {rules.map((rule) => (
                       <TableRow key={rule.id} className={!rule.isActive ? 'opacity-60' : undefined}>
-                        <TableCell className="font-mono text-xs">{rule.code}</TableCell>
+                        <TableCell className="text-muted-foreground font-mono text-xs">
+                          {rule.code}
+                        </TableCell>
                         <TableCell>
                           <div className="font-medium">{rule.name}</div>
                           {rule.description && (
@@ -573,11 +684,13 @@ export default function ErpOrgPage() {
                           )}
                         </TableCell>
                         <TableCell>
-                          <Badge variant="secondary">
-                            {MODULE_LABELS[rule.module] ?? rule.module}
-                          </Badge>
+                          <ErpStatusBadge
+                            dot={false}
+                            variant="info"
+                            label={MODULE_LABELS[rule.module] ?? rule.module}
+                          />
                         </TableCell>
-                        <TableCell className="text-right font-medium">
+                        <TableCell className="text-right font-semibold tabular-nums">
                           {rule.thresholdPercent !== null
                             ? `> ${rule.thresholdPercent}%`
                             : rule.thresholdAmount !== null
@@ -592,7 +705,11 @@ export default function ErpOrgPage() {
                             size="sm"
                             variant="ghost"
                             onClick={() => toggleRuleMut.mutate(rule)}
-                            className={rule.isActive ? 'text-destructive' : 'text-emerald-600'}
+                            className={
+                              rule.isActive
+                                ? 'text-destructive hover:text-destructive'
+                                : 'text-emerald-600 hover:text-emerald-700'
+                            }
                           >
                             <Power className="size-3.5" />
                             {rule.isActive ? 'Tắt' : 'Bật'}

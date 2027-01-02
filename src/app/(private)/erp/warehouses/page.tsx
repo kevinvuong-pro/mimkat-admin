@@ -2,8 +2,8 @@
 
 import { toast } from 'sonner';
 import { useState } from 'react';
-import { Plus, Power, Pencil, Warehouse } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Car, Plus, Power, Pencil, Wrench, Warehouse, CheckCircle2 } from 'lucide-react';
 
 import {
   Table,
@@ -20,6 +20,7 @@ import {
   DialogHeader,
   DialogContent,
   DialogTrigger,
+  DialogDescription,
 } from '@/components/ui/dialog';
 import {
   Select,
@@ -28,13 +29,20 @@ import {
   SelectContent,
   SelectTrigger,
 } from '@/components/ui/select';
-import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
+import {
+  ErpToolbar,
+  ErpStatCard,
+  ErpFilterPills,
+  ErpStatusBadge,
+  ErpSubmitSpinner,
+  ErpTableSkeleton,
+} from '@/app/(private)/erp/_components/erp-ui';
 import { Card, CardContent } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
+import { SearchInput } from '@/components/ui/search-input';
 import type { ErpWarehouse, WarehouseType } from '@/types/api/erp';
 import { EmptyState, ErrorState } from '@/components/ui/state-display';
 import { listWarehouses, createWarehouse, updateWarehouse } from '@/services/erp';
@@ -45,14 +53,22 @@ const WAREHOUSE_TYPE_LABELS: Record<string, string> = {
   SPARE_PARTS: 'Kho phụ tùng',
 };
 
+const WAREHOUSE_TYPE_VARIANT: Record<string, 'info' | 'warning' | 'secondary'> = {
+  VEHICLE: 'info',
+  MIXED: 'secondary',
+  SPARE_PARTS: 'warning',
+};
+
 export default function ErpWarehousesPage() {
   const queryClient = useQueryClient();
 
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
   const [address, setAddress] = useState('');
   const [capacity, setCapacity] = useState('');
+  const [typeFilter, setTypeFilter] = useState('ALL');
   const [type, setType] = useState<WarehouseType>('VEHICLE');
   const [editing, setEditing] = useState<null | ErpWarehouse>(null);
 
@@ -113,6 +129,18 @@ export default function ErpWarehousesPage() {
     },
   });
 
+  const allWarehouses = query.data?.items ?? [];
+  const activeCount = allWarehouses.filter((w) => w.isActive).length;
+  const vehicleWhCount = allWarehouses.filter((w) => w.type === 'VEHICLE').length;
+  const partsWhCount = allWarehouses.filter((w) => w.type === 'SPARE_PARTS').length;
+  const qSearch = search.trim().toLowerCase();
+  const filteredWarehouses = allWarehouses.filter((w) => {
+    const matchType = typeFilter === 'ALL' || w.type === typeFilter;
+    const matchText =
+      !qSearch || w.code.toLowerCase().includes(qSearch) || w.name.toLowerCase().includes(qSearch);
+    return matchType && matchText;
+  });
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -133,19 +161,23 @@ export default function ErpWarehousesPage() {
                 Thêm kho
               </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="sm:max-w-lg">
               <DialogHeader>
                 <DialogTitle>
                   {editing ? `Sửa kho ${editing.code}` : 'Thêm kho bãi mới'}
                 </DialogTitle>
+                <DialogDescription>
+                  Khai báo vị trí lưu trữ xe vật lý hoặc phụ tùng.
+                </DialogDescription>
               </DialogHeader>
               <div className="grid gap-3 py-2">
                 {!editing && (
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="grid gap-1.5">
                       <Label>Mã kho *</Label>
                       <Input
                         value={code}
+                        className="font-mono"
                         placeholder="VD: KHO-GIAO-XE"
                         onChange={(e) => setCode(e.target.value)}
                       />
@@ -169,7 +201,7 @@ export default function ErpWarehousesPage() {
                   <Label>Tên kho *</Label>
                   <Input value={name} onChange={(e) => setName(e.target.value)} />
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="grid gap-1.5">
                     <Label>Sức chứa</Label>
                     <Input
@@ -192,6 +224,7 @@ export default function ErpWarehousesPage() {
                   onClick={() => saveMut.mutate()}
                   disabled={(!editing && !code.trim()) || !name.trim() || saveMut.isPending}
                 >
+                  {saveMut.isPending && <ErpSubmitSpinner />}
                   {saveMut.isPending ? 'Đang lưu...' : 'Lưu kho'}
                 </Button>
               </DialogFooter>
@@ -200,13 +233,57 @@ export default function ErpWarehousesPage() {
         }
       />
 
-      <Card>
+      {/* KPI Strip */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <ErpStatCard
+          tone="primary"
+          label="Tổng số kho"
+          value={allWarehouses.length}
+          icon={<Warehouse className="size-4" />}
+        />
+        <ErpStatCard
+          tone="success"
+          value={activeCount}
+          label="Đang hoạt động"
+          icon={<CheckCircle2 className="size-4" />}
+        />
+        <ErpStatCard
+          tone="info"
+          label="Kho xe"
+          value={vehicleWhCount}
+          icon={<Car className="size-4" />}
+        />
+        <ErpStatCard
+          tone="warning"
+          label="Kho phụ tùng"
+          value={partsWhCount}
+          icon={<Wrench className="size-4" />}
+        />
+      </div>
+
+      <Card className="gap-0 overflow-hidden py-0">
+        <ErpToolbar countLabel="kho" count={filteredWarehouses.length}>
+          <SearchInput
+            value={search}
+            className="w-60"
+            onChange={setSearch}
+            clearLabel="Xóa tìm kiếm"
+            onClear={() => setSearch('')}
+            placeholder="Tìm mã kho, tên kho..."
+          />
+          <ErpFilterPills
+            value={typeFilter}
+            onChange={setTypeFilter}
+            options={[
+              { value: 'ALL', label: 'Tất cả', count: allWarehouses.length },
+              { label: 'Kho xe', value: 'VEHICLE', count: vehicleWhCount },
+              { label: 'Phụ tùng', count: partsWhCount, value: 'SPARE_PARTS' },
+            ]}
+          />
+        </ErpToolbar>
         <CardContent className="p-0">
           {query.isLoading ? (
-            <div className="space-y-2 p-6">
-              <Skeleton className="h-8 w-full" />
-              <Skeleton className="h-8 w-full" />
-            </div>
+            <ErpTableSkeleton cols={7} rows={5} />
           ) : query.isError ? (
             <div className="p-6">
               <ErrorState
@@ -215,12 +292,28 @@ export default function ErpWarehousesPage() {
                 title="Không tải được danh sách kho bãi"
               />
             </div>
-          ) : !query.data?.items.length ? (
-            <EmptyState title="Chưa có kho bãi nào" />
+          ) : !filteredWarehouses.length ? (
+            <EmptyState
+              title="Chưa có kho bãi nào"
+              icon={<Warehouse className="size-5" />}
+              description="Thêm kho trưng bày, bãi xe hoặc kho phụ tùng mới."
+              action={
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    resetForm();
+                    setOpen(true);
+                  }}
+                >
+                  <Plus className="size-4" />
+                  Thêm kho
+                </Button>
+              }
+            />
           ) : (
             <Table>
               <TableHeader>
-                <TableRow>
+                <TableRow className="bg-muted/35 hover:bg-muted/35">
                   <TableHead>Mã kho</TableHead>
                   <TableHead>Tên kho</TableHead>
                   <TableHead>Loại kho</TableHead>
@@ -231,9 +324,11 @@ export default function ErpWarehousesPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {query.data.items.map((w) => (
+                {filteredWarehouses.map((w) => (
                   <TableRow key={w.id} className={!w.isActive ? 'opacity-60' : undefined}>
-                    <TableCell className="font-mono text-xs">{w.code}</TableCell>
+                    <TableCell className="text-muted-foreground font-mono text-xs">
+                      {w.code}
+                    </TableCell>
                     <TableCell>
                       <div className="font-medium">{w.name}</div>
                       {w.address && (
@@ -241,14 +336,21 @@ export default function ErpWarehousesPage() {
                       )}
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline">{WAREHOUSE_TYPE_LABELS[w.type] ?? w.type}</Badge>
+                      <ErpStatusBadge
+                        dot={false}
+                        label={WAREHOUSE_TYPE_LABELS[w.type] ?? w.type}
+                        variant={WAREHOUSE_TYPE_VARIANT[w.type] ?? 'secondary'}
+                      />
                     </TableCell>
-                    <TableCell>{w.manager?.fullName ?? '—'}</TableCell>
-                    <TableCell className="text-right">{w.capacity ?? '—'}</TableCell>
+                    <TableCell className="text-sm">{w.manager?.fullName ?? '—'}</TableCell>
+                    <TableCell className="text-right font-medium tabular-nums">
+                      {w.capacity !== null ? w.capacity.toLocaleString('vi-VN') : '—'}
+                    </TableCell>
                     <TableCell>
-                      <Badge variant={w.isActive ? 'default' : 'secondary'}>
-                        {w.isActive ? 'Hoạt động' : 'Đã ngừng'}
-                      </Badge>
+                      <ErpStatusBadge
+                        label={w.isActive ? 'Hoạt động' : 'Đã ngừng'}
+                        variant={w.isActive ? 'success' : 'secondary'}
+                      />
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">
@@ -260,7 +362,11 @@ export default function ErpWarehousesPage() {
                           size="sm"
                           variant="ghost"
                           onClick={() => toggleActiveMut.mutate(w)}
-                          className={w.isActive ? 'text-destructive' : 'text-emerald-600'}
+                          className={
+                            w.isActive
+                              ? 'text-destructive hover:text-destructive'
+                              : 'text-emerald-600 hover:text-emerald-700'
+                          }
                         >
                           <Power className="size-3.5" />
                           {w.isActive ? 'Ngừng' : 'Mở lại'}

@@ -2,8 +2,8 @@
 
 import { toast } from 'sonner';
 import { useState } from 'react';
-import { Plus, Wallet } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Plus, Clock, Wallet, TrendingUp, ReceiptText, TrendingDown } from 'lucide-react';
 
 import {
   Table,
@@ -20,6 +20,7 @@ import {
   DialogHeader,
   DialogContent,
   DialogTrigger,
+  DialogDescription,
 } from '@/components/ui/dialog';
 import {
   Select,
@@ -32,15 +33,25 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
+import {
+  ErpToolbar,
+  ErpStatCard,
+  ErpFilterPills,
+  ErpProgressBar,
+  ErpStatusBadge,
+  ErpSubmitSpinner,
+  ErpTableSkeleton,
+  ErpStatGridSkeleton,
+} from '@/app/(private)/erp/_components/erp-ui';
 import { apiClient } from '@/lib/api/api-client';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Card, CardContent } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
 import { executeRequest } from '@/lib/api/error-handler';
+import { SearchInput } from '@/components/ui/search-input';
 import { recordFinanceTransaction } from '@/services/erp-ops';
 import type { PaginatedData } from '@/types/api/api-response';
 import { formatVnd, formatDate } from '@/lib/formatting/formatters';
 import { EmptyState, ErrorState } from '@/components/ui/state-display';
-import { Card, CardTitle, CardHeader, CardContent } from '@/components/ui/card';
 import { Tabs, TabsList, TabsContent, TabsTrigger } from '@/components/ui/tabs';
 
 interface FinanceSummary {
@@ -98,9 +109,11 @@ export default function ErpFinancePage() {
 
   const [note, setNote] = useState('');
   const [amount, setAmount] = useState('');
+  const [search, setSearch] = useState('');
   // Record receipt/payment dialog
   const [txOpen, setTxOpen] = useState(false);
   const [linkedDocId, setLinkedDocId] = useState('');
+  const [typeFilter, setTypeFilter] = useState('ALL');
   const [referenceCode, setReferenceCode] = useState('');
   const [txType, setTxType] = useState<'PAYMENT' | 'RECEIPT'>('RECEIPT');
   const [category, setCategory] = useState<
@@ -168,6 +181,19 @@ export default function ErpFinancePage() {
     },
   });
 
+  const allTxs = txQuery.data?.items ?? [];
+  const allReceivables = receivablesQuery.data?.items ?? [];
+  const qSearch = search.trim().toLowerCase();
+  const filteredTxs = allTxs.filter((t) => {
+    const matchType = typeFilter === 'ALL' || t.type === typeFilter;
+    const matchText =
+      !qSearch ||
+      t.transactionCode.toLowerCase().includes(qSearch) ||
+      (t.note?.toLowerCase().includes(qSearch) ?? false) ||
+      (t.referenceCode?.toLowerCase().includes(qSearch) ?? false);
+    return matchType && matchText;
+  });
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -182,12 +208,15 @@ export default function ErpFinancePage() {
                 Lập phiếu thu / chi
               </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="sm:max-w-lg">
               <DialogHeader>
                 <DialogTitle>Lập phiếu thu / chi mới</DialogTitle>
+                <DialogDescription>
+                  Ghi nhận giao dịch sổ quỹ và tự động đối soát công nợ nếu chọn chứng từ.
+                </DialogDescription>
               </DialogHeader>
               <div className="grid gap-3 py-2">
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="grid gap-1.5">
                     <Label>Loại phiếu</Label>
                     <Select
@@ -231,7 +260,7 @@ export default function ErpFinancePage() {
                       value={linkedDocId}
                       onValueChange={(id) => {
                         setLinkedDocId(id);
-                        const found = receivablesQuery.data?.items.find((r) => r.documentId === id);
+                        const found = allReceivables.find((r) => r.documentId === id);
                         if (found) {
                           setAmount(String(found.remainingAmount));
                           setCategory(
@@ -244,7 +273,7 @@ export default function ErpFinancePage() {
                         <SelectValue placeholder="Chọn đơn hàng / RO còn công nợ" />
                       </SelectTrigger>
                       <SelectContent>
-                        {receivablesQuery.data?.items.map((r) => (
+                        {allReceivables.map((r) => (
                           <SelectItem key={r.documentId} value={r.documentId}>
                             {r.documentCode} — {r.customerName} (Còn: {formatVnd(r.remainingAmount)}
                             )
@@ -254,7 +283,7 @@ export default function ErpFinancePage() {
                     </Select>
                   </div>
                 )}
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="grid gap-1.5">
                     <Label>Hạng mục</Label>
                     <Select
@@ -299,6 +328,7 @@ export default function ErpFinancePage() {
                   onClick={() => recordMut.mutate()}
                   disabled={!amount || Number(amount) <= 0 || recordMut.isPending}
                 >
+                  {recordMut.isPending && <ErpSubmitSpinner />}
                   {recordMut.isPending ? 'Đang lưu...' : 'Xác nhận lưu phiếu'}
                 </Button>
               </DialogFooter>
@@ -307,60 +337,91 @@ export default function ErpFinancePage() {
         }
       />
 
-      {summaryQuery.data && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-muted-foreground text-xs font-medium">Tổng thu</CardTitle>
-            </CardHeader>
-            <CardContent className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
-              {formatVnd(summaryQuery.data.totalReceipts)}
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-muted-foreground text-xs font-medium">Tổng chi</CardTitle>
-            </CardHeader>
-            <CardContent className="text-2xl font-bold text-rose-600 dark:text-rose-400">
-              {formatVnd(summaryQuery.data.totalPayments)}
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-muted-foreground text-xs font-medium">
-                Dòng tiền ròng
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="text-2xl font-bold">
-              {formatVnd(summaryQuery.data.netCashFlow)}
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-muted-foreground text-xs font-medium">
-                Công nợ phải thu
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="text-2xl font-bold text-amber-600 dark:text-amber-400">
-              {formatVnd(summaryQuery.data.totalReceivables)}
-            </CardContent>
-          </Card>
+      {summaryQuery.isLoading ? (
+        <ErpStatGridSkeleton count={4} />
+      ) : summaryQuery.data ? (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <ErpStatCard
+            tone="success"
+            label="Tổng thu"
+            sub="Tất cả phiếu thu"
+            icon={<TrendingUp className="size-4" />}
+            value={formatVnd(summaryQuery.data.totalReceipts)}
+          />
+          <ErpStatCard
+            tone="danger"
+            label="Tổng chi"
+            sub="Tất cả phiếu chi"
+            icon={<TrendingDown className="size-4" />}
+            value={formatVnd(summaryQuery.data.totalPayments)}
+          />
+          <ErpStatCard
+            label="Dòng tiền ròng"
+            sub="Tổng thu − Tổng chi"
+            icon={<Wallet className="size-4" />}
+            value={formatVnd(summaryQuery.data.netCashFlow)}
+            tone={summaryQuery.data.netCashFlow >= 0 ? 'primary' : 'danger'}
+          />
+          <ErpStatCard
+            tone="warning"
+            label="Công nợ phải thu"
+            icon={<Clock className="size-4" />}
+            sub={`${allReceivables.length} chứng từ còn nợ`}
+            value={formatVnd(summaryQuery.data.totalReceivables)}
+          />
         </div>
-      )}
+      ) : null}
 
       <Tabs className="space-y-4" defaultValue="transactions">
         <TabsList>
-          <TabsTrigger value="transactions">Sổ thu chi</TabsTrigger>
-          <TabsTrigger value="receivables">Công nợ phải thu</TabsTrigger>
+          <TabsTrigger className="gap-1.5" value="transactions">
+            <ReceiptText className="size-4" />
+            Sổ thu chi
+            <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[10px] tabular-nums">
+              {allTxs.length}
+            </Badge>
+          </TabsTrigger>
+          <TabsTrigger className="gap-1.5" value="receivables">
+            <Clock className="size-4" />
+            Công nợ phải thu
+            <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[10px] tabular-nums">
+              {allReceivables.length}
+            </Badge>
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="transactions">
-          <Card>
+          <Card className="gap-0 overflow-hidden py-0">
+            <ErpToolbar countLabel="giao dịch" count={filteredTxs.length}>
+              <SearchInput
+                value={search}
+                className="w-60"
+                onChange={setSearch}
+                clearLabel="Xóa tìm kiếm"
+                onClear={() => setSearch('')}
+                placeholder="Tìm mã phiếu, ghi chú, tham chiếu..."
+              />
+              <ErpFilterPills
+                value={typeFilter}
+                onChange={setTypeFilter}
+                options={[
+                  { value: 'ALL', label: 'Tất cả', count: allTxs.length },
+                  {
+                    value: 'RECEIPT',
+                    label: 'Phiếu thu',
+                    count: allTxs.filter((t) => t.type === 'RECEIPT').length,
+                  },
+                  {
+                    value: 'PAYMENT',
+                    label: 'Phiếu chi',
+                    count: allTxs.filter((t) => t.type === 'PAYMENT').length,
+                  },
+                ]}
+              />
+            </ErpToolbar>
             <CardContent className="p-0">
               {txQuery.isLoading ? (
-                <div className="p-6">
-                  <Skeleton className="h-24 w-full" />
-                </div>
+                <ErpTableSkeleton cols={7} rows={6} />
               ) : txQuery.isError ? (
                 <div className="p-6">
                   <ErrorState
@@ -369,12 +430,22 @@ export default function ErpFinancePage() {
                     title="Không tải được sổ thu chi"
                   />
                 </div>
-              ) : !txQuery.data?.items.length ? (
-                <EmptyState title="Chưa có giao dịch thu chi" />
+              ) : !filteredTxs.length ? (
+                <EmptyState
+                  title="Chưa có giao dịch thu chi"
+                  icon={<ReceiptText className="size-5" />}
+                  description="Lập phiếu thu hoặc phiếu chi mới để ghi nhận dòng tiền."
+                  action={
+                    <Button size="sm" onClick={() => setTxOpen(true)}>
+                      <Plus className="size-4" />
+                      Lập phiếu thu / chi
+                    </Button>
+                  }
+                />
               ) : (
                 <Table>
                   <TableHeader>
-                    <TableRow>
+                    <TableRow className="bg-muted/35 hover:bg-muted/35">
                       <TableHead>Mã phiếu</TableHead>
                       <TableHead>Loại</TableHead>
                       <TableHead>Hạng mục</TableHead>
@@ -385,29 +456,45 @@ export default function ErpFinancePage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {txQuery.data.items.map((t) => (
-                      <TableRow key={t.id}>
-                        <TableCell className="font-mono text-xs">{t.transactionCode}</TableCell>
-                        <TableCell>
-                          <Badge variant={t.type === 'RECEIPT' ? 'default' : 'destructive'}>
-                            {t.type === 'RECEIPT' ? 'Thu' : 'Chi'}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-xs">
-                          {FINANCE_CATEGORY_LABELS[t.category] ?? t.category}
-                        </TableCell>
-                        <TableCell className="text-xs">
-                          {PAYMENT_METHOD_LABELS[t.method] ?? t.method}
-                        </TableCell>
-                        <TableCell className="text-right font-medium">
-                          {formatVnd(t.amount)}
-                        </TableCell>
-                        <TableCell className="text-xs">{t.note ?? '—'}</TableCell>
-                        <TableCell className="text-xs">
-                          {formatDate(t.transactionDate, 'vi')}
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                    {filteredTxs.map((t) => {
+                      const isReceipt = t.type === 'RECEIPT';
+                      return (
+                        <TableRow key={t.id}>
+                          <TableCell className="text-muted-foreground font-mono text-xs font-medium">
+                            {t.transactionCode}
+                          </TableCell>
+                          <TableCell>
+                            <ErpStatusBadge
+                              softDanger={!isReceipt}
+                              label={isReceipt ? 'Thu' : 'Chi'}
+                              variant={isReceipt ? 'success' : 'destructive'}
+                            />
+                          </TableCell>
+                          <TableCell className="text-xs font-medium">
+                            {FINANCE_CATEGORY_LABELS[t.category] ?? t.category}
+                          </TableCell>
+                          <TableCell className="text-muted-foreground text-xs">
+                            {PAYMENT_METHOD_LABELS[t.method] ?? t.method}
+                          </TableCell>
+                          <TableCell
+                            className={`text-right font-semibold tabular-nums ${
+                              isReceipt
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : 'text-destructive'
+                            }`}
+                          >
+                            {isReceipt ? '+' : '−'}
+                            {formatVnd(t.amount)}
+                          </TableCell>
+                          <TableCell className="text-muted-foreground text-xs">
+                            {t.note ?? '—'}
+                          </TableCell>
+                          <TableCell className="text-muted-foreground text-xs tabular-nums">
+                            {formatDate(t.transactionDate, 'vi')}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
               )}
@@ -416,31 +503,38 @@ export default function ErpFinancePage() {
         </TabsContent>
 
         <TabsContent value="receivables">
-          <Card>
+          <Card className="gap-0 overflow-hidden py-0">
+            <ErpToolbar countLabel="chứng từ còn nợ" count={allReceivables.length}>
+              <span className="text-muted-foreground text-xs">
+                Nhấn “Thu tiền” để lập phiếu thu và đối soát tự động
+              </span>
+            </ErpToolbar>
             <CardContent className="p-0">
               {receivablesQuery.isLoading ? (
-                <div className="p-6">
-                  <Skeleton className="h-24 w-full" />
-                </div>
-              ) : !receivablesQuery.data?.items.length ? (
-                <EmptyState title="Không có công nợ phải thu" />
+                <ErpTableSkeleton cols={6} rows={5} />
+              ) : !allReceivables.length ? (
+                <EmptyState
+                  title="Không có công nợ phải thu"
+                  icon={<Wallet className="size-5" />}
+                  description="Tất cả đơn hàng bán xe và lệnh sửa chữa đã được thanh toán đầy đủ."
+                />
               ) : (
                 <Table>
                   <TableHeader>
-                    <TableRow>
+                    <TableRow className="bg-muted/35 hover:bg-muted/35">
                       <TableHead>Chứng từ</TableHead>
                       <TableHead>Khách hàng</TableHead>
                       <TableHead className="text-right">Tổng tiền</TableHead>
-                      <TableHead className="text-right">Đã thu</TableHead>
+                      <TableHead className="min-w-[140px] text-right">Đã thu / Tiến độ</TableHead>
                       <TableHead className="text-right">Còn nợ</TableHead>
                       <TableHead className="text-right">Thao tác</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {receivablesQuery.data.items.map((r) => (
+                    {allReceivables.map((r) => (
                       <TableRow key={r.documentId}>
                         <TableCell>
-                          <div className="font-mono text-xs font-medium">{r.documentCode}</div>
+                          <div className="font-mono text-xs font-semibold">{r.documentCode}</div>
                           <div className="text-muted-foreground text-xs">
                             {SOURCE_TYPE_LABELS[r.sourceType] ?? r.sourceType}
                           </div>
@@ -449,9 +543,22 @@ export default function ErpFinancePage() {
                           <div className="font-medium">{r.customerName}</div>
                           <div className="text-muted-foreground text-xs">{r.customerPhone}</div>
                         </TableCell>
-                        <TableCell className="text-right">{formatVnd(r.totalAmount)}</TableCell>
-                        <TableCell className="text-right">{formatVnd(r.paidAmount)}</TableCell>
-                        <TableCell className="text-right font-semibold text-amber-600 dark:text-amber-400">
+                        <TableCell className="text-right tabular-nums">
+                          {formatVnd(r.totalAmount)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="space-y-1">
+                            <div className="text-xs font-medium text-emerald-700 tabular-nums dark:text-emerald-400">
+                              {formatVnd(r.paidAmount)}
+                            </div>
+                            <ErpProgressBar
+                              tone="success"
+                              max={r.totalAmount}
+                              value={r.paidAmount}
+                            />
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right font-semibold text-amber-700 tabular-nums dark:text-amber-400">
                           {formatVnd(r.remainingAmount)}
                         </TableCell>
                         <TableCell className="text-right">

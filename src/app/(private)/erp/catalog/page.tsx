@@ -2,7 +2,7 @@
 
 import { toast } from 'sonner';
 import { useState } from 'react';
-import { Car, Plus, Power, Layers, Package } from 'lucide-react';
+import { Car, Tag, Plus, Power, Layers, Package } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import {
@@ -34,6 +34,7 @@ import {
   DialogHeader,
   DialogContent,
   DialogTrigger,
+  DialogDescription,
 } from '@/components/ui/dialog';
 import {
   Select,
@@ -46,7 +47,13 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
+import {
+  ErpToolbar,
+  ErpStatCard,
+  ErpStatusBadge,
+  ErpSubmitSpinner,
+  ErpTableSkeleton,
+} from '@/app/(private)/erp/_components/erp-ui';
 import { formatVnd } from '@/lib/formatting/formatters';
 import { Card, CardContent } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
@@ -60,6 +67,14 @@ const FUEL_LABELS: Record<string, string> = {
   ELECTRIC: 'Điện',
   GASOLINE: 'Xăng',
   HYBRID: 'Hybrid',
+};
+
+const FUEL_VARIANT: Record<string, 'info' | 'outline' | 'success' | 'warning' | 'secondary'> = {
+  PHEV: 'info',
+  HYBRID: 'info',
+  DIESEL: 'warning',
+  ELECTRIC: 'success',
+  GASOLINE: 'secondary',
 };
 
 const TRANS_LABELS: Record<string, string> = {
@@ -241,6 +256,11 @@ export default function ErpCatalogPage() {
     },
   });
 
+  const brands = brandsQuery.data?.items ?? [];
+  const models = modelsQuery.data?.items ?? [];
+  const versions = versionsQuery.data?.items ?? [];
+  const accessories = accessoriesQuery.data?.items ?? [];
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -249,14 +269,6 @@ export default function ErpCatalogPage() {
         description="Quản lý hãng xe, dòng xe, phiên bản, thông số kỹ thuật, giá niêm yết (VND) và phụ kiện."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <SearchInput
-              value={search}
-              className="w-56"
-              onChange={setSearch}
-              clearLabel="Xóa tìm kiếm"
-              onClear={() => setSearch('')}
-              placeholder="Tìm xe, phiên bản, phụ kiện..."
-            />
             {tab === 'brands' && (
               <Dialog open={brandOpen} onOpenChange={setBrandOpen}>
                 <DialogTrigger asChild>
@@ -265,14 +277,19 @@ export default function ErpCatalogPage() {
                     Thêm hãng xe
                   </Button>
                 </DialogTrigger>
-                <DialogContent>
+                <DialogContent className="sm:max-w-md">
                   <DialogHeader>
                     <DialogTitle>Thêm hãng xe</DialogTitle>
+                    <DialogDescription>Khai báo thương hiệu xe đang phân phối.</DialogDescription>
                   </DialogHeader>
                   <div className="grid gap-3 py-2">
                     <div className="grid gap-1.5">
                       <Label>Mã hãng *</Label>
-                      <Input value={brandCode} onChange={(e) => setBrandCode(e.target.value)} />
+                      <Input
+                        value={brandCode}
+                        className="font-mono"
+                        onChange={(e) => setBrandCode(e.target.value)}
+                      />
                     </div>
                     <div className="grid gap-1.5">
                       <Label>Tên hãng *</Label>
@@ -294,6 +311,7 @@ export default function ErpCatalogPage() {
                       onClick={() => createBrandMut.mutate()}
                       disabled={!brandCode.trim() || !brandName.trim() || createBrandMut.isPending}
                     >
+                      {createBrandMut.isPending && <ErpSubmitSpinner />}
                       Lưu
                     </Button>
                   </DialogFooter>
@@ -308,9 +326,12 @@ export default function ErpCatalogPage() {
                     Thêm dòng xe
                   </Button>
                 </DialogTrigger>
-                <DialogContent>
+                <DialogContent className="sm:max-w-md">
                   <DialogHeader>
                     <DialogTitle>Thêm dòng xe</DialogTitle>
+                    <DialogDescription>
+                      Liên kết dòng xe mới với hãng xe tương ứng.
+                    </DialogDescription>
                   </DialogHeader>
                   <div className="grid gap-3 py-2">
                     <div className="grid gap-1.5">
@@ -320,7 +341,7 @@ export default function ErpCatalogPage() {
                           <SelectValue placeholder="Chọn hãng xe" />
                         </SelectTrigger>
                         <SelectContent>
-                          {brandsQuery.data?.items.map((b) => (
+                          {brands.map((b) => (
                             <SelectItem key={b.id} value={b.id}>
                               {b.name}
                             </SelectItem>
@@ -330,7 +351,11 @@ export default function ErpCatalogPage() {
                     </div>
                     <div className="grid gap-1.5">
                       <Label>Mã dòng xe *</Label>
-                      <Input value={modelCode} onChange={(e) => setModelCode(e.target.value)} />
+                      <Input
+                        value={modelCode}
+                        className="font-mono"
+                        onChange={(e) => setModelCode(e.target.value)}
+                      />
                     </div>
                     <div className="grid gap-1.5">
                       <Label>Tên dòng xe *</Label>
@@ -340,6 +365,7 @@ export default function ErpCatalogPage() {
                       <Label>Phân khúc</Label>
                       <Input
                         value={modelSegment}
+                        placeholder="VD: Sedan hạng B, SUV..."
                         onChange={(e) => setModelSegment(e.target.value)}
                       />
                     </div>
@@ -357,6 +383,7 @@ export default function ErpCatalogPage() {
                         createModelMut.isPending
                       }
                     >
+                      {createModelMut.isPending && <ErpSubmitSpinner />}
                       Lưu
                     </Button>
                   </DialogFooter>
@@ -371,9 +398,12 @@ export default function ErpCatalogPage() {
                     Thêm phiên bản
                   </Button>
                 </DialogTrigger>
-                <DialogContent>
+                <DialogContent className="sm:max-w-lg">
                   <DialogHeader>
                     <DialogTitle>Thêm phiên bản xe</DialogTitle>
+                    <DialogDescription>
+                      Cấu hình thông số kỹ thuật và bảng giá bán lẻ.
+                    </DialogDescription>
                   </DialogHeader>
                   <div className="grid gap-3 py-2">
                     <div className="grid gap-1.5">
@@ -383,7 +413,7 @@ export default function ErpCatalogPage() {
                           <SelectValue placeholder="Chọn dòng xe" />
                         </SelectTrigger>
                         <SelectContent>
-                          {modelsQuery.data?.items.map((m) => (
+                          {models.map((m) => (
                             <SelectItem key={m.id} value={m.id}>
                               {m.brand.name} {m.name}
                             </SelectItem>
@@ -391,10 +421,14 @@ export default function ErpCatalogPage() {
                         </SelectContent>
                       </Select>
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div className="grid gap-1.5">
                         <Label>Mã phiên bản *</Label>
-                        <Input value={verCode} onChange={(e) => setVerCode(e.target.value)} />
+                        <Input
+                          value={verCode}
+                          className="font-mono"
+                          onChange={(e) => setVerCode(e.target.value)}
+                        />
                       </div>
                       <div className="grid gap-1.5">
                         <Label>Năm SX</Label>
@@ -409,7 +443,7 @@ export default function ErpCatalogPage() {
                       <Label>Tên phiên bản *</Label>
                       <Input value={verName} onChange={(e) => setVerName(e.target.value)} />
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div className="grid gap-1.5">
                         <Label>Hộp số</Label>
                         <Select
@@ -447,7 +481,7 @@ export default function ErpCatalogPage() {
                         </Select>
                       </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div className="grid gap-1.5">
                         <Label>Giá niêm yết (VND) *</Label>
                         <Input
@@ -480,6 +514,7 @@ export default function ErpCatalogPage() {
                         createVerMut.isPending
                       }
                     >
+                      {createVerMut.isPending && <ErpSubmitSpinner />}
                       Lưu
                     </Button>
                   </DialogFooter>
@@ -494,20 +529,27 @@ export default function ErpCatalogPage() {
                     Thêm phụ kiện
                   </Button>
                 </DialogTrigger>
-                <DialogContent>
+                <DialogContent className="sm:max-w-md">
                   <DialogHeader>
                     <DialogTitle>Thêm phụ kiện</DialogTitle>
+                    <DialogDescription>
+                      Khai báo phụ kiện bán kèm khi lập báo giá xe.
+                    </DialogDescription>
                   </DialogHeader>
                   <div className="grid gap-3 py-2">
                     <div className="grid gap-1.5">
                       <Label>Mã phụ kiện *</Label>
-                      <Input value={accCode} onChange={(e) => setAccCode(e.target.value)} />
+                      <Input
+                        value={accCode}
+                        className="font-mono"
+                        onChange={(e) => setAccCode(e.target.value)}
+                      />
                     </div>
                     <div className="grid gap-1.5">
                       <Label>Tên phụ kiện *</Label>
                       <Input value={accName} onChange={(e) => setAccName(e.target.value)} />
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div className="grid gap-1.5">
                         <Label>Nhóm</Label>
                         <Input
@@ -535,6 +577,7 @@ export default function ErpCatalogPage() {
                         !accCode.trim() || !accName.trim() || !accPrice || createAccMut.isPending
                       }
                     >
+                      {createAccMut.isPending && <ErpSubmitSpinner />}
                       Lưu
                     </Button>
                   </DialogFooter>
@@ -545,34 +588,82 @@ export default function ErpCatalogPage() {
         }
       />
 
+      {/* KPI Strip */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <ErpStatCard
+          tone="primary"
+          label="Phiên bản xe"
+          value={versions.length}
+          icon={<Car className="size-4" />}
+          sub={`Đang bán: ${versions.filter((v) => v.isActive).length}`}
+        />
+        <ErpStatCard
+          tone="info"
+          label="Hãng xe"
+          value={brands.length}
+          icon={<Layers className="size-4" />}
+        />
+        <ErpStatCard
+          tone="warning"
+          label="Dòng xe"
+          value={models.length}
+          icon={<Tag className="size-4" />}
+        />
+        <ErpStatCard
+          tone="success"
+          label="Phụ kiện"
+          value={accessories.length}
+          icon={<Package className="size-4" />}
+        />
+      </div>
+
       <Tabs value={tab} className="space-y-4" onValueChange={setTab}>
         <TabsList>
           <TabsTrigger value="versions" className="gap-1.5">
             <Car className="size-4" />
             Phiên bản & Giá
+            <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[10px] tabular-nums">
+              {versions.length}
+            </Badge>
           </TabsTrigger>
           <TabsTrigger value="brands" className="gap-1.5">
             <Layers className="size-4" />
             Hãng xe
+            <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[10px] tabular-nums">
+              {brands.length}
+            </Badge>
           </TabsTrigger>
           <TabsTrigger value="models" className="gap-1.5">
-            <Car className="size-4" />
+            <Tag className="size-4" />
             Dòng xe
+            <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[10px] tabular-nums">
+              {models.length}
+            </Badge>
           </TabsTrigger>
           <TabsTrigger className="gap-1.5" value="accessories">
             <Package className="size-4" />
             Phụ kiện
+            <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[10px] tabular-nums">
+              {accessories.length}
+            </Badge>
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="versions">
-          <Card>
+          <Card className="gap-0 overflow-hidden py-0">
+            <ErpToolbar countLabel="phiên bản" count={versions.length}>
+              <SearchInput
+                value={search}
+                className="w-60"
+                onChange={setSearch}
+                clearLabel="Xóa tìm kiếm"
+                onClear={() => setSearch('')}
+                placeholder="Tìm xe, phiên bản, phụ kiện..."
+              />
+            </ErpToolbar>
             <CardContent className="p-0">
               {versionsQuery.isLoading ? (
-                <div className="space-y-2 p-6">
-                  <Skeleton className="h-8 w-full" />
-                  <Skeleton className="h-8 w-full" />
-                </div>
+                <ErpTableSkeleton cols={8} rows={6} />
               ) : versionsQuery.isError ? (
                 <div className="p-6">
                   <ErrorState
@@ -581,12 +672,22 @@ export default function ErpCatalogPage() {
                     title="Không tải được danh sách phiên bản xe"
                   />
                 </div>
-              ) : !versionsQuery.data?.items.length ? (
-                <EmptyState title="Chưa có phiên bản xe phù hợp" />
+              ) : !versions.length ? (
+                <EmptyState
+                  icon={<Car className="size-5" />}
+                  title="Chưa có phiên bản xe phù hợp"
+                  description="Thêm phiên bản xe mới kèm thông số kỹ thuật và giá bán."
+                  action={
+                    <Button size="sm" onClick={() => setVerOpen(true)}>
+                      <Plus className="size-4" />
+                      Thêm phiên bản
+                    </Button>
+                  }
+                />
               ) : (
                 <Table>
                   <TableHeader>
-                    <TableRow>
+                    <TableRow className="bg-muted/35 hover:bg-muted/35">
                       <TableHead>Mã</TableHead>
                       <TableHead>Xe & Phiên bản</TableHead>
                       <TableHead>Năm</TableHead>
@@ -598,46 +699,76 @@ export default function ErpCatalogPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {versionsQuery.data.items.map((v) => (
-                      <TableRow key={v.id} className={!v.isActive ? 'opacity-60' : undefined}>
-                        <TableCell className="font-mono text-xs">{v.code}</TableCell>
-                        <TableCell>
-                          <div className="font-medium">
-                            {v.model.brand.name} {v.model.name} {v.name}
-                          </div>
-                          <div className="text-muted-foreground text-xs">
-                            {v.model.segment ?? '—'} · {v.seats ?? '—'} chỗ
-                          </div>
-                        </TableCell>
-                        <TableCell>{v.modelYear}</TableCell>
-                        <TableCell className="text-xs">
-                          <div>{v.engineSpec ?? '—'}</div>
-                          <div className="text-muted-foreground">
-                            {TRANS_LABELS[v.transmission] ?? v.transmission}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline">{FUEL_LABELS[v.fuelType] ?? v.fuelType}</Badge>
-                        </TableCell>
-                        <TableCell className="text-right font-medium">
-                          {formatVnd(v.listPrice)}
-                        </TableCell>
-                        <TableCell className="text-right text-emerald-600 dark:text-emerald-400">
-                          {v.promoPrice ? formatVnd(v.promoPrice) : '—'}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => toggleVerMut.mutate(v)}
-                            className={v.isActive ? 'text-destructive' : 'text-emerald-600'}
-                          >
-                            <Power className="size-3.5" />
-                            {v.isActive ? 'Ngừng' : 'Mở lại'}
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                    {versions.map((v) => {
+                      const hasPromo = Boolean(v.promoPrice && v.promoPrice < v.listPrice);
+                      const discPct =
+                        hasPromo && v.listPrice > 0
+                          ? Math.round(((v.listPrice - (v.promoPrice ?? 0)) / v.listPrice) * 100)
+                          : 0;
+                      return (
+                        <TableRow key={v.id} className={!v.isActive ? 'opacity-60' : undefined}>
+                          <TableCell className="text-muted-foreground font-mono text-xs">
+                            {v.code}
+                          </TableCell>
+                          <TableCell>
+                            <div className="font-medium">
+                              {v.model.brand.name} {v.model.name} {v.name}
+                            </div>
+                            <div className="text-muted-foreground text-xs">
+                              {v.model.segment ?? '—'} · {v.seats ?? '—'} chỗ
+                            </div>
+                          </TableCell>
+                          <TableCell className="tabular-nums">{v.modelYear}</TableCell>
+                          <TableCell className="text-xs">
+                            <div>{v.engineSpec ?? '—'}</div>
+                            <div className="text-muted-foreground">
+                              {TRANS_LABELS[v.transmission] ?? v.transmission}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <ErpStatusBadge
+                              dot={false}
+                              label={FUEL_LABELS[v.fuelType] ?? v.fuelType}
+                              variant={FUEL_VARIANT[v.fuelType] ?? 'outline'}
+                            />
+                          </TableCell>
+                          <TableCell className="text-right font-medium tabular-nums">
+                            {formatVnd(v.listPrice)}
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums">
+                            {v.promoPrice ? (
+                              <div className="inline-flex items-center gap-1.5">
+                                <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                                  {formatVnd(v.promoPrice)}
+                                </span>
+                                {discPct > 0 && (
+                                  <Badge variant="success" className="px-1.5 py-0 text-[10px]">
+                                    -{discPct}%
+                                  </Badge>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-muted-foreground">—</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => toggleVerMut.mutate(v)}
+                              className={
+                                v.isActive
+                                  ? 'text-destructive hover:text-destructive'
+                                  : 'text-emerald-600 hover:text-emerald-700'
+                              }
+                            >
+                              <Power className="size-3.5" />
+                              {v.isActive ? 'Ngừng' : 'Mở lại'}
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
               )}
@@ -646,18 +777,26 @@ export default function ErpCatalogPage() {
         </TabsContent>
 
         <TabsContent value="brands">
-          <Card>
+          <Card className="gap-0 overflow-hidden py-0">
+            <ErpToolbar countLabel="hãng xe" count={brands.length} />
             <CardContent className="p-0">
               {brandsQuery.isLoading ? (
-                <div className="p-6">
-                  <Skeleton className="h-24 w-full" />
-                </div>
-              ) : !brandsQuery.data?.items.length ? (
-                <EmptyState title="Chưa có hãng xe" />
+                <ErpTableSkeleton cols={6} rows={5} />
+              ) : !brands.length ? (
+                <EmptyState
+                  title="Chưa có hãng xe"
+                  icon={<Layers className="size-5" />}
+                  action={
+                    <Button size="sm" onClick={() => setBrandOpen(true)}>
+                      <Plus className="size-4" />
+                      Thêm hãng xe
+                    </Button>
+                  }
+                />
               ) : (
                 <Table>
                   <TableHeader>
-                    <TableRow>
+                    <TableRow className="bg-muted/35 hover:bg-muted/35">
                       <TableHead>Mã</TableHead>
                       <TableHead>Hãng xe</TableHead>
                       <TableHead>Xuất xứ</TableHead>
@@ -667,23 +806,32 @@ export default function ErpCatalogPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {brandsQuery.data.items.map((b) => (
+                    {brands.map((b) => (
                       <TableRow key={b.id} className={!b.isActive ? 'opacity-60' : undefined}>
-                        <TableCell className="font-mono text-xs">{b.code}</TableCell>
+                        <TableCell className="text-muted-foreground font-mono text-xs">
+                          {b.code}
+                        </TableCell>
                         <TableCell className="font-medium">{b.name}</TableCell>
                         <TableCell>{b.country ?? '—'}</TableCell>
-                        <TableCell className="text-right">{b._count.models}</TableCell>
+                        <TableCell className="text-right font-medium tabular-nums">
+                          {b._count.models}
+                        </TableCell>
                         <TableCell>
-                          <Badge variant={b.isActive ? 'default' : 'secondary'}>
-                            {b.isActive ? 'Đang bán' : 'Ngừng'}
-                          </Badge>
+                          <ErpStatusBadge
+                            label={b.isActive ? 'Đang bán' : 'Ngừng'}
+                            variant={b.isActive ? 'success' : 'secondary'}
+                          />
                         </TableCell>
                         <TableCell className="text-right">
                           <Button
                             size="sm"
                             variant="ghost"
                             onClick={() => toggleBrandMut.mutate(b)}
-                            className={b.isActive ? 'text-destructive' : 'text-emerald-600'}
+                            className={
+                              b.isActive
+                                ? 'text-destructive hover:text-destructive'
+                                : 'text-emerald-600 hover:text-emerald-700'
+                            }
                           >
                             <Power className="size-3.5" />
                             {b.isActive ? 'Ngừng' : 'Mở lại'}
@@ -699,18 +847,35 @@ export default function ErpCatalogPage() {
         </TabsContent>
 
         <TabsContent value="models">
-          <Card>
+          <Card className="gap-0 overflow-hidden py-0">
+            <ErpToolbar countLabel="dòng xe" count={models.length}>
+              <SearchInput
+                value={search}
+                className="w-60"
+                onChange={setSearch}
+                clearLabel="Xóa tìm kiếm"
+                placeholder="Tìm dòng xe..."
+                onClear={() => setSearch('')}
+              />
+            </ErpToolbar>
             <CardContent className="p-0">
               {modelsQuery.isLoading ? (
-                <div className="p-6">
-                  <Skeleton className="h-24 w-full" />
-                </div>
-              ) : !modelsQuery.data?.items.length ? (
-                <EmptyState title="Chưa có dòng xe" />
+                <ErpTableSkeleton cols={6} rows={5} />
+              ) : !models.length ? (
+                <EmptyState
+                  title="Chưa có dòng xe"
+                  icon={<Tag className="size-5" />}
+                  action={
+                    <Button size="sm" onClick={() => setModelOpen(true)}>
+                      <Plus className="size-4" />
+                      Thêm dòng xe
+                    </Button>
+                  }
+                />
               ) : (
                 <Table>
                   <TableHeader>
-                    <TableRow>
+                    <TableRow className="bg-muted/35 hover:bg-muted/35">
                       <TableHead>Mã</TableHead>
                       <TableHead>Hãng</TableHead>
                       <TableHead>Dòng xe</TableHead>
@@ -720,19 +885,29 @@ export default function ErpCatalogPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {modelsQuery.data.items.map((m) => (
+                    {models.map((m) => (
                       <TableRow key={m.id} className={!m.isActive ? 'opacity-60' : undefined}>
-                        <TableCell className="font-mono text-xs">{m.code}</TableCell>
+                        <TableCell className="text-muted-foreground font-mono text-xs">
+                          {m.code}
+                        </TableCell>
                         <TableCell>{m.brand.name}</TableCell>
                         <TableCell className="font-medium">{m.name}</TableCell>
-                        <TableCell>{m.segment ?? '—'}</TableCell>
-                        <TableCell className="text-right">{m._count.versions}</TableCell>
+                        <TableCell className="text-muted-foreground text-sm">
+                          {m.segment ?? '—'}
+                        </TableCell>
+                        <TableCell className="text-right font-medium tabular-nums">
+                          {m._count.versions}
+                        </TableCell>
                         <TableCell className="text-right">
                           <Button
                             size="sm"
                             variant="ghost"
                             onClick={() => toggleModelMut.mutate(m)}
-                            className={m.isActive ? 'text-destructive' : 'text-emerald-600'}
+                            className={
+                              m.isActive
+                                ? 'text-destructive hover:text-destructive'
+                                : 'text-emerald-600 hover:text-emerald-700'
+                            }
                           >
                             <Power className="size-3.5" />
                             {m.isActive ? 'Ngừng' : 'Mở lại'}
@@ -748,18 +923,35 @@ export default function ErpCatalogPage() {
         </TabsContent>
 
         <TabsContent value="accessories">
-          <Card>
+          <Card className="gap-0 overflow-hidden py-0">
+            <ErpToolbar countLabel="phụ kiện" count={accessories.length}>
+              <SearchInput
+                value={search}
+                className="w-60"
+                onChange={setSearch}
+                clearLabel="Xóa tìm kiếm"
+                onClear={() => setSearch('')}
+                placeholder="Tìm phụ kiện..."
+              />
+            </ErpToolbar>
             <CardContent className="p-0">
               {accessoriesQuery.isLoading ? (
-                <div className="p-6">
-                  <Skeleton className="h-24 w-full" />
-                </div>
-              ) : !accessoriesQuery.data?.items.length ? (
-                <EmptyState title="Chưa có phụ kiện" />
+                <ErpTableSkeleton cols={6} rows={5} />
+              ) : !accessories.length ? (
+                <EmptyState
+                  title="Chưa có phụ kiện"
+                  icon={<Package className="size-5" />}
+                  action={
+                    <Button size="sm" onClick={() => setAccOpen(true)}>
+                      <Plus className="size-4" />
+                      Thêm phụ kiện
+                    </Button>
+                  }
+                />
               ) : (
                 <Table>
                   <TableHeader>
-                    <TableRow>
+                    <TableRow className="bg-muted/35 hover:bg-muted/35">
                       <TableHead>Mã</TableHead>
                       <TableHead>Tên phụ kiện</TableHead>
                       <TableHead>Nhóm</TableHead>
@@ -769,15 +961,19 @@ export default function ErpCatalogPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {accessoriesQuery.data.items.map((a) => (
+                    {accessories.map((a) => (
                       <TableRow key={a.id} className={!a.isActive ? 'opacity-60' : undefined}>
-                        <TableCell className="font-mono text-xs">{a.code}</TableCell>
+                        <TableCell className="text-muted-foreground font-mono text-xs">
+                          {a.code}
+                        </TableCell>
                         <TableCell className="font-medium">{a.name}</TableCell>
-                        <TableCell>{a.category ?? '—'}</TableCell>
-                        <TableCell className="text-right font-medium">
+                        <TableCell className="text-muted-foreground text-sm">
+                          {a.category ?? '—'}
+                        </TableCell>
+                        <TableCell className="text-right font-medium tabular-nums">
                           {formatVnd(a.unitPrice)}
                         </TableCell>
-                        <TableCell className="text-muted-foreground text-right">
+                        <TableCell className="text-muted-foreground text-right tabular-nums">
                           {a.costPrice ? formatVnd(a.costPrice) : '—'}
                         </TableCell>
                         <TableCell className="text-right">
@@ -785,7 +981,11 @@ export default function ErpCatalogPage() {
                             size="sm"
                             variant="ghost"
                             onClick={() => toggleAccMut.mutate(a)}
-                            className={a.isActive ? 'text-destructive' : 'text-emerald-600'}
+                            className={
+                              a.isActive
+                                ? 'text-destructive hover:text-destructive'
+                                : 'text-emerald-600 hover:text-emerald-700'
+                            }
                           >
                             <Power className="size-3.5" />
                             {a.isActive ? 'Ngừng' : 'Mở lại'}

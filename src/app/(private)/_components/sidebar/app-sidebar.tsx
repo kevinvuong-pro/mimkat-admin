@@ -94,7 +94,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       : []),
   ];
 
-  const erpFoundationItems = [
+  const erpSalesItems = [
     ...(hasPermission(permissions, 'erp_reports', 'read')
       ? [{ icon: LayoutDashboard, url: '/erp/dashboard', title: 'Bảng điều hành ERP' }]
       : []),
@@ -104,6 +104,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     ...(hasPermission(permissions, 'erp_sales', 'read')
       ? [{ url: '/erp/sales', icon: ClipboardList, title: 'Bán hàng & Báo giá' }]
       : []),
+  ];
+
+  const erpOpsItems = [
     ...(hasPermission(permissions, 'erp_inventory', 'read')
       ? [{ icon: Boxes, title: 'Kho xe (VIN)', url: '/erp/inventory' }]
       : []),
@@ -116,56 +119,32 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     ...(hasPermission(permissions, 'erp_parts', 'read')
       ? [{ icon: Wrench, url: '/erp/parts', title: 'Kho phụ tùng' }]
       : []),
+  ];
+
+  const erpFinanceItems = [
     ...(hasPermission(permissions, 'erp_finance', 'read')
       ? [{ icon: Wallet, url: '/erp/finance', title: 'Tài chính & Thu chi' }]
       : []),
     ...(hasPermission(permissions, 'erp_reports', 'read')
       ? [{ icon: BarChart3, url: '/erp/reports', title: 'Báo cáo & Xuất Excel' }]
       : []),
+  ];
+
+  const erpMasterItems = [
     ...(hasPermission(permissions, 'erp_catalog', 'read')
-      ? [
-          {
-            icon: Car,
-            url: '/erp/catalog',
-            title: 'Danh mục xe',
-          },
-        ]
+      ? [{ icon: Car, url: '/erp/catalog', title: 'Danh mục xe' }]
       : []),
     ...(hasPermission(permissions, 'erp_customers', 'read')
-      ? [
-          {
-            icon: Users,
-            title: 'Khách hàng',
-            url: '/erp/customers',
-          },
-        ]
+      ? [{ icon: Users, title: 'Khách hàng', url: '/erp/customers' }]
       : []),
     ...(hasPermission(permissions, 'erp_suppliers', 'read')
-      ? [
-          {
-            icon: Truck,
-            title: 'Nhà cung cấp',
-            url: '/erp/suppliers',
-          },
-        ]
+      ? [{ icon: Truck, title: 'Nhà cung cấp', url: '/erp/suppliers' }]
       : []),
     ...(hasPermission(permissions, 'erp_warehouses', 'read')
-      ? [
-          {
-            icon: Warehouse,
-            title: 'Kho bãi',
-            url: '/erp/warehouses',
-          },
-        ]
+      ? [{ icon: Warehouse, title: 'Kho bãi', url: '/erp/warehouses' }]
       : []),
     ...(hasPermission(permissions, 'erp_org', 'read')
-      ? [
-          {
-            icon: Building2,
-            url: '/erp/org',
-            title: 'Tổ chức & Nhân sự',
-          },
-        ]
+      ? [{ icon: Building2, url: '/erp/org', title: 'Tổ chức & Nhân sự' }]
       : []),
   ];
 
@@ -229,19 +208,22 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               items: workspaceItems,
               label: t.shell.workspace,
             },
-            ...(erpFoundationItems.length > 0
-              ? [
-                  {
-                    id: 2,
-                    label: 'Nghiệp vụ ERP',
-                    items: erpFoundationItems,
-                  },
-                ]
+            ...(erpSalesItems.length > 0
+              ? [{ id: 2, items: erpSalesItems, label: 'Kinh doanh & CRM' }]
+              : []),
+            ...(erpOpsItems.length > 0
+              ? [{ id: 3, items: erpOpsItems, label: 'Kho vận & Xưởng' }]
+              : []),
+            ...(erpFinanceItems.length > 0
+              ? [{ id: 4, items: erpFinanceItems, label: 'Tài chính & Báo cáo' }]
+              : []),
+            ...(erpMasterItems.length > 0
+              ? [{ id: 5, items: erpMasterItems, label: 'Danh mục nền' }]
               : []),
             ...(adminItems.length > 0
               ? [
                   {
-                    id: 3,
+                    id: 6,
                     items: adminItems,
                     label: t.shell.administration,
                   },
