@@ -15,8 +15,10 @@ import {
 import Link from 'next/link';
 import Image from 'next/image';
 import { useSyncExternalStore } from 'react';
+import { useQuery } from '@tanstack/react-query';
 
 import { Badge } from '@/components/ui/badge';
+import { getHealth } from '@/services/health';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/providers/i18n-provider';
 import { PwaInstallManager } from '@/components/pwa/pwa-install-manager';
@@ -150,6 +152,12 @@ function GenealogyTreePreview() {
 
 export default function Home() {
   const { t } = useI18n();
+
+  useQuery({
+    staleTime: 60_000,
+    queryKey: ['health'],
+    queryFn: getHealth,
+  });
 
   const hasToken = useSyncExternalStore(
     subscribeNoop,

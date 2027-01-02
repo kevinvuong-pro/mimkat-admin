@@ -49,11 +49,13 @@ describe('api-client helpers', () => {
     expect(isRefreshEndpoint('/auth/logout')).toBe(true);
     expect(isRefreshEndpoint('/auth/register')).toBe(true);
     expect(isRefreshEndpoint('/verification/forgot-password')).toBe(true);
+    expect(isRefreshEndpoint('/health')).toBe(true);
     expect(isRefreshEndpoint('/users/me')).toBe(false);
     expect(isRefreshEndpoint()).toBe(false);
 
     expect(isPublicAuthEndpoint('/auth/register')).toBe(true);
     expect(isPublicAuthEndpoint('/verification/email')).toBe(true);
+    expect(isPublicAuthEndpoint('/health')).toBe(true);
     expect(isPublicAuthEndpoint('/auth/logout')).toBe(false);
     expect(isPublicAuthEndpoint('/users/me')).toBe(false);
   });

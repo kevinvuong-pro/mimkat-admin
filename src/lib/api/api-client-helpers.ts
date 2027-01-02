@@ -163,7 +163,13 @@ const isTerminalRefreshError = (error: unknown): boolean => {
   return false;
 };
 
-const PUBLIC_AUTH_PATHS = ['/auth/login', '/auth/refresh', '/auth/register', '/verification/'];
+const PUBLIC_AUTH_PATHS = [
+  '/auth/login',
+  '/auth/refresh',
+  '/auth/register',
+  '/verification/',
+  '/health',
+];
 const SKIP_REFRESH_PATHS = [...PUBLIC_AUTH_PATHS, '/auth/logout'];
 
 const isPublicAuthEndpoint = (url?: string): boolean =>
