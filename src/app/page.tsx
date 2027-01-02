@@ -20,8 +20,10 @@ export default function Home() {
   const { t } = useI18n();
 
   useQuery({
+    retry: true,
     queryKey: ['health'],
     queryFn: checkHealth,
+    retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 10_000),
   });
 
   const hasToken = useSyncExternalStore(
