@@ -3,9 +3,11 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { useSyncExternalStore } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Bell, ArrowRight, ShieldCheck, MessageCircle } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { checkHealth } from '@/services/health';
 import { useI18n } from '@/providers/i18n-provider';
 import { getAccessToken } from '@/lib/auth/auth-token-storage';
 import { PwaInstallManager } from '@/components/pwa/pwa-install-manager';
@@ -16,6 +18,11 @@ const getClientAuthSnapshot = () => Boolean(getAccessToken());
 
 export default function Home() {
   const { t } = useI18n();
+
+  useQuery({
+    queryKey: ['health'],
+    queryFn: checkHealth,
+  });
 
   const hasToken = useSyncExternalStore(
     subscribeNoop,
